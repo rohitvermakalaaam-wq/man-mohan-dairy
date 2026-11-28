@@ -4,144 +4,200 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Man Mohan Dairy | Admin Dashboard</title>
+  <meta name="theme-color" content="#174b35">
+  <title>Man Mohan Dairy | Admin Panel</title>
   <link rel="stylesheet" href="admin.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand">
-      <span class="logo">MM</span>
-      <div>
-        <strong>MAN MOHAN</strong>
-        <small>DAIRY ADMIN</small>
-      </div>
-    </div>
 
-    <nav>
-      <a href="#dashboard" class="active">Dashboard</a>
-      <a href="#products">Products</a>
-      <a href="#orders">Orders</a>
-      <a href="#customers">Customers</a>
-      <a href="#reports">Reports</a>
-    </nav>
+  <!-- LOGIN -->
+  <section id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="brand-logo">MM</div>
+      <p class="eyebrow">MAN MOHAN DAIRY</p>
+      <h1>Admin Login</h1>
+      <p>Sign in with your authorised administrator account.</p>
 
-    <p class="sidebar-note">Admin Demo Panel</p>
-  </aside>
+      <form id="loginForm">
+        <label for="adminEmail">Email Address</label>
+        <input id="adminEmail" type="email" autocomplete="username" required>
 
-  <main class="main">
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">MAN MOHAN DAIRY</p>
-        <h1>Admin Dashboard</h1>
-      </div>
-      <span class="admin-label">Administrator</span>
-    </header>
+        <label for="adminPassword">Password</label>
+        <input id="adminPassword" type="password"
+          autocomplete="current-password" required>
 
-    <section id="dashboard">
-      <h2>Overview</h2>
-      <div class="stats">
-        <article class="stat-card">
-          <span>Total Orders</span>
-          <strong id="totalOrders">24</strong>
-        </article>
-        <article class="stat-card">
-          <span>Products</span>
-          <strong id="totalProducts">8</strong>
-        </article>
-        <article class="stat-card">
-          <span>Customers</span>
-          <strong>18</strong>
-        </article>
-        <article class="stat-card">
-          <span>Today's Sales</span>
-          <strong>₹4,250</strong>
-        </article>
-      </div>
-    </section>
-
-    <section id="products" class="panel">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">CATALOGUE</p>
-          <h2>Manage Products</h2>
-        </div>
-        <button id="addProductBtn">+ Add Product</button>
-      </div>
-
-      <form id="productForm" class="product-form" hidden>
-        <input id="productName" type="text" placeholder="Product name" required>
-        <input id="productPrice" type="number" min="1" placeholder="Price (₹)" required>
-        <button type="submit">Save Product</button>
-        <button type="button" id="cancelProductBtn" class="secondary">Cancel</button>
+        <button type="submit" id="loginButton">Sign In</button>
       </form>
+      <p id="loginMessage" class="message" role="status"></p>
+    </div>
+  </section>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Product</th>
-              <th>Price</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="productList"></tbody>
-        </table>
+  <!-- ADMIN APPLICATION -->
+  <div id="adminApp" class="admin-app" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">MM</div>
+        <div>
+          <strong>MAN MOHAN</strong>
+          <small>DAIRY ADMIN</small>
+        </div>
       </div>
-    </section>
 
-    <section id="orders" class="panel">
-      <p class="eyebrow">RECENT ACTIVITY</p>
-      <h2>Recent Orders</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Order ID</th>
-              <th>Customer</th>
-              <th>Amount</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>#MM001</td>
-              <td>Demo Customer</td>
-              <td>₹500</td>
-              <td><span class="status">Delivered</span></td>
-            </tr>
-            <tr>
-              <td>#MM002</td>
-              <td>Demo Customer</td>
-              <td>₹320</td>
-              <td><span class="pending">Pending</span></td>
-            </tr>
-            <tr>
-              <td>#MM003</td>
-              <td>Demo Customer</td>
-              <td>₹450</td>
-              <td><span class="pending">Processing</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+      <nav class="navigation">
+        <a href="#dashboard" class="active">Dashboard</a>
+        <a href="#products">Products</a>
+        <a href="#orders">Orders</a>
+        <a href="#customers">Customers</a>
+      </nav>
 
-    <section id="customers" class="panel">
-      <p class="eyebrow">CUSTOMER OVERVIEW</p>
-      <h2>Customers</h2>
-      <p class="muted">18 demo customers. Real customer accounts are not connected.</p>
-    </section>
+      <button id="logoutButton" class="logout-button">Logout</button>
+    </aside>
 
-    <section id="reports" class="panel">
-      <p class="eyebrow">BUSINESS SUMMARY</p>
-      <h2>Sales Reports</h2>
-      <p class="muted">Demo sales today: ₹4,250</p>
-      <p class="muted">This is sample information, not actual business revenue.</p>
-    </section>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">MAN MOHAN DAIRY</p>
+          <h1>Admin Dashboard</h1>
+        </div>
+        <span id="adminEmailLabel" class="admin-email"></span>
+      </header>
 
-    <footer>© 2026 Man Mohan Dairy · Admin Demo</footer>
-  </main>
+      <div id="appMessage" class="message" role="status"></div>
 
+      <!-- DASHBOARD -->
+      <section id="dashboard" class="panel-section">
+        <h2>Business Overview</h2>
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span>Total Products</span>
+            <strong id="totalProducts">—</strong>
+          </article>
+          <article class="stat-card">
+            <span>Total Orders</span>
+            <strong id="totalOrders">—</strong>
+          </article>
+          <article class="stat-card">
+            <span>Registered Customers</span>
+            <strong id="totalCustomers">—</strong>
+          </article>
+          <article class="stat-card">
+            <span>Delivered Sales</span>
+            <strong id="totalSales">—</strong>
+          </article>
+        </div>
+        <p class="muted">Figures are loaded from your Supabase database.</p>
+      </section>
+
+      <!-- PRODUCTS -->
+      <section id="products" class="panel-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">CATALOGUE</p>
+            <h2>Manage Products</h2>
+          </div>
+          <button id="showProductFormButton" type="button">+ Add Product</button>
+        </div>
+
+        <form id="productForm" class="product-form" hidden>
+          <h3 id="productFormTitle">Add New Product</h3>
+          <input id="productId" type="hidden">
+
+          <label for="productName">Product Name</label>
+          <input id="productName" type="text" required maxlength="100">
+
+          <label for="productDescription">Description</label>
+          <textarea id="productDescription" rows="3"></textarea>
+
+          <label for="productPrice">Price (₹)</label>
+          <input id="productPrice" type="number" min="0.01"
+            step="0.01" required>
+
+          <label for="productUnit">Unit (e.g. 500 ml)</label>
+          <input id="productUnit" type="text" value="500 ml" required>
+
+          <label for="productImage">Image URL (optional)</label>
+          <input id="productImage" type="url">
+
+          <label class="availability-label">
+            <input id="productAvailable" type="checkbox" checked>
+            Available for customers
+          </label>
+
+          <div class="form-actions">
+            <button type="submit" id="saveProductButton">Save Product</button>
+            <button type="button" id="cancelProductButton">Cancel</button>
+          </div>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Unit</th>
+                <th>Price</th>
+                <th>Availability</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="productList">
+              <tr><td colspan="5">Loading products...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ORDERS -->
+      <section id="orders" class="panel-section">
+        <p class="eyebrow">CUSTOMER ACTIVITY</p>
+        <h2>Real Customer Orders</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Items</th>
+                <th>Amount</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Update</th>
+              </tr>
+            </thead>
+            <tbody id="orderList">
+              <tr><td colspan="7">Loading orders...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CUSTOMERS -->
+      <section id="customers" class="panel-section">
+        <p class="eyebrow">CUSTOMER INFORMATION</p>
+        <h2>Registered Customers</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Address</th>
+                <th>City</th>
+                <th>PIN Code</th>
+              </tr>
+            </thead>
+            <tbody id="customerList">
+              <tr><td colspan="5">Loading customers...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>© 2026 Man Mohan Dairy · Admin Panel</footer>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="admin.js"></script>
 </body>
 </html>
