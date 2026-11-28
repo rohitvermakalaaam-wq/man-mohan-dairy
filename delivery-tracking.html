@@ -1,0 +1,234 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174b35">
+<title>Delivery Tracking | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}
+header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h2{margin:0;font-size:21px}
+a{color:white;text-decoration:none}
+main{max-width:900px;margin:25px auto;padding:0 15px}
+.card{background:white;border-radius:12px;padding:20px;margin-bottom:17px;box-shadow:0 3px 14px #0000000c}
+h2,h3{color:#174b35}
+.order{border:1px solid #e1e9e3;border-radius:10px;padding:17px;margin:14px 0}
+.status{display:inline-block;background:#edf5ef;color:#174b35;padding:6px 11px;border-radius:20px;font-size:13px;font-weight:bold}
+.muted{color:#718078;font-size:13px}
+button{border:0;background:#174b35;color:white;padding:11px 17px;border-radius:8px;font-weight:bold;cursor:pointer}
+.error{background:#fff0ee;color:#a52219;padding:12px;border-radius:7px}
+.empty{color:#718078;padding:15px 0}
+.line{border-left:3px solid #dce8df;margin:15px 0 15px 8px;padding-left:18px}
+.step{margin:13px 0}
+.done{color:#176b38;font-weight:bold}
+.pending{color:#718078}
+footer{text-align:center;padding:25px;color:#718078;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <h2>Man Mohan Dairy</h2>
+  <div>
+    <a href="dashboard.html">My Dashboard</a>
+    &nbsp; | &nbsp;
+    <button onclick="logout()">Logout</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>My Delivery Tracking</h2>
+    <p class="muted">Track the delivery progress of your orders.</p>
+    <button onclick="loadTracking()">Refresh Tracking</button>
+    <p class="muted" id="lastUpdated">Checking your orders...</p>
+  </section>
+
+  <section class="card">
+    <div id="trackingList">
+      <p class="empty">Loading delivery information...</p>
+    </div>
+  </section>
+</main>
+
+<footer>© Man Mohan Dairy. All rights reserved.</footer>
+
+<script>
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+
+const db = supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentUser = null;
+let channel = null;
+
+function esc(value){
+  return String(value ?? "").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  })[c]);
+}
+
+function money(value){
+  return "₹"+Number(value||0).toFixed(2);
+}
+
+function formatDate(value){
+  if(!value)return "—";
+  const d=new Date(value);
+  return Number.isNaN(d.getTime())?"—":d.toLocaleString("en-IN");
+}
+
+async function checkLogin(){
+  const {data,error}=await db.auth.getSession();
+
+  if(error || !data.session){
+    location.href="account.html";
+    return false;
+  }
+
+  currentUser=data.session.user;
+  return true;
+}
+
+function renderProgress(status){
+  const steps=[
+    "Not Assigned",
+    "Assigned",
+    "Picked Up",
+    "Out for Delivery",
+    "Delivered"
+  ];
+
+  if(status==="Delivery Failed"){
+    return `
+      <div class="error">
+        Delivery attempt was unsuccessful. Please contact Man Mohan Dairy.
+      </div>`;
+  }
+
+  const current=steps.indexOf(status);
+
+  return `
+    <div class="line">
+      ${steps.map((step,index)=>`
+        <div class="step ${index<=current?"done":"pending"}">
+          ${index<=current?"✓":"○"} ${step}
+        </div>
+      `).join("")}
+    </div>`;
+}
+
+async function loadTracking(){
+  const box=document.getElementById("trackingList");
+  box.innerHTML='<p class="empty">Refreshing delivery information...</p>';
+
+  const {data:orders,error:orderError}=await db
+    .from("orders")
+    .select("id,total_amount,status,created_at")
+    .eq("customer_id",currentUser.id)
+    .order("created_at",{ascending:false});
+
+  if(orderError){
+    box.innerHTML=`<p class="error">${esc(orderError.message)}</p>`;
+    return;
+  }
+
+  if(!orders || orders.length===0){
+    box.innerHTML='<p class="empty">You have not placed any orders yet.</p>';
+    return;
+  }
+
+  const ids=orders.map(o=>o.id);
+
+  const {data:deliveries,error:deliveryError}=await db
+    .from("deliveries")
+    .select("id,order_id,delivery_person,delivery_phone,delivery_status,delivery_note,assigned_at,out_for_delivery_at,delivered_at,updated_at")
+    .in("order_id",ids);
+
+  if(deliveryError){
+    box.innerHTML=`<p class="error">Delivery information could not be loaded: ${esc(deliveryError.message)}</p>`;
+    return;
+  }
+
+  const deliveryMap={};
+  (deliveries||[]).forEach(d=>{
+    deliveryMap[String(d.order_id)]=d;
+  });
+
+  box.innerHTML=orders.map(order=>{
+    const d=deliveryMap[String(order.id)];
+
+    if(!d){
+      return `
+        <div class="order">
+          <h3>Order #${esc(order.id)}</h3>
+          <p>Order Amount: <b>${money(order.total_amount)}</b></p>
+          <span class="status">Delivery Not Assigned</span>
+          <p class="muted">Your delivery details will appear here once assigned.</p>
+        </div>`;
+    }
+
+    const status=d.delivery_status||"Not Assigned";
+
+    return `
+      <div class="order">
+        <h3>Order #${esc(order.id)}</h3>
+        <p>Order Date: ${formatDate(order.created_at)}</p>
+        <p>Order Amount: <b>${money(order.total_amount)}</b></p>
+        <p>Order Status: <span class="status">${esc(order.status)}</span></p>
+        <p>Delivery Status: <span class="status">${esc(status)}</span></p>
+
+        <h3>Delivery Progress</h3>
+        ${renderProgress(status)}
+
+        <h3>Delivery Person</h3>
+        <p>Name: <b>${esc(d.delivery_person||"Not assigned yet")}</b></p>
+        <p>Phone: <b>${esc(d.delivery_phone||"Not available")}</b></p>
+
+        ${d.delivery_note?`
+          <p><b>Delivery Note:</b> ${esc(d.delivery_note)}</p>
+        `:""}
+
+        <p class="muted">Last updated: ${formatDate(d.updated_at)}</p>
+      </div>`;
+  }).join("");
+
+  document.getElementById("lastUpdated").textContent=
+    "Last refreshed: "+new Date().toLocaleTimeString("en-IN");
+}
+
+async function logout(){
+  if(channel){
+    await db.removeChannel(channel);
+    channel=null;
+  }
+
+  await db.auth.signOut();
+  location.href="account.html";
+}
+
+async function init(){
+  const allowed=await checkLogin();
+  if(!allowed)return;
+
+  await loadTracking();
+
+  channel=db.channel("customer-delivery-"+currentUser.id)
+    .on("postgres_changes",{
+      event:"*",
+      schema:"public",
+      table:"deliveries"
+    },()=>{
+      loadTracking();
+    })
+    .subscribe();
+}
+
+init();
+</script>
+</body>
+</html>
