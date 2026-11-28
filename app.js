@@ -7,9 +7,14 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let products = [];
 let activeCategory = "All";
 let cart = {};
+let currentUser = null;
+let placingOrder = false;
 
 const grid = document.getElementById("productGrid");
 const empty = document.getElementById("emptyState");
+const drawer = document.getElementById("cartDrawer");
+const overlay = document.getElementById("overlay");
+const modal = document.getElementById("noticeModal");
 
 const money = n => "₹" + Number(n).toLocaleString("en-IN");
 
@@ -47,7 +52,7 @@ async function loadProducts() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("Supabase error:", error);
+    console.error(error);
     grid.innerHTML = "<p>Products load nahi ho paaye. Please try again.</p>";
     return;
   }
@@ -93,7 +98,7 @@ function renderProducts() {
         <p>${escapeHTML(p.unit)}</p>
         <div class="product-bottom">
           <span class="price">${money(p.price)} <small>/ item</small></span>
-          <button class="add-btn" data-add="${p.id}" aria-label="Add ${escapeHTML(p.name)} to cart">+</button>
+          <button class="add-btn" data-add="${escapeHTML(p.id)}">+</button>
         </div>
       </div>
     </article>
@@ -125,9 +130,9 @@ function renderCart() {
               <small>${money(p.price)} each</small>
             </div>
             <div class="qty">
-              <button data-qty="${id}" data-delta="-1">−</button>
+              <button data-qty="${escapeHTML(id)}" data-delta="-1">−</button>
               <b>${q}</b>
-              <button data-qty="${id}" data-delta="1">+</button>
+              <button data-qty="${escapeHTML(id)}" data-delta="1">+</button>
             </div>
           </div>
         `;
@@ -152,7 +157,9 @@ grid.addEventListener("click", e => {
   renderCart();
 
   button.textContent = "✓";
-  setTimeout(() => button.textContent = "+", 650);
+  setTimeout(() => {
+    if (button.isConnected) button.textContent = "+";
+  }, 650);
 });
 
 document.getElementById("cartItems").addEventListener("click", e => {
@@ -182,9 +189,6 @@ document.getElementById("filters").addEventListener("click", e => {
 
 document.getElementById("searchInput").addEventListener("input", renderProducts);
 
-const drawer = document.getElementById("cartDrawer");
-const overlay = document.getElementById("overlay");
-
 function openCart() {
   drawer.classList.add("open");
   overlay.classList.add("open");
@@ -201,8 +205,6 @@ document.getElementById("cartOpen").addEventListener("click", openCart);
 document.getElementById("cartClose").addEventListener("click", closeCart);
 overlay.addEventListener("click", closeCart);
 
-const modal = document.getElementById("noticeModal");
-
 function openModal() {
   modal.classList.add("open");
 }
@@ -211,9 +213,131 @@ function closeModal() {
   modal.classList.remove("open");
 }
 
-document.getElementById("checkoutBtn").addEventListener("click", openModal);
-document.getElementById("modalClose").addEventListener("click", closeModal);
-document.getElementById("modalOkay").addEventListener("click", closeModal);
+async function startCheckout() {
+  const entries = Object.entries(cart).filter(([, q]) => q > 0);
+
+  if (!entries.length) {
+    alert("Your cart is empty. Please add products first.");
+    return;
+  }
+
+  const { data, error } = await db.auth.getUser();
+
+  if (error || !data.user) {
+    alert("Please login before placing an order.");
+    window.location.href = "account.html";
+    return;
+  }
+
+  currentUser = data.user;
+
+  const { data: profile, error: profileError } = await db
+    .from("customer_profiles")
+    .select("*")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+
+  if (profileError) {
+    alert("Could not load your delivery address: " + profileError.message);
+    return;
+  }
+
+  if (!profile || !profile.full_name || !profile.phone ||
+      !profile.address_line || !profile.area ||
+      !profile.city || !profile.pincode) {
+    alert("Please complete your delivery address in My Account first.");
+    window.location.href = "dashboard.html";
+    return;
+  }
+
+  const total = entries.reduce((sum, [id, q]) => {
+    const p = products.find(x => String(x.id) === id);
+    return sum + (p ? p.price * q : 0);
+  }, 0);
+
+  modal.innerHTML = `
+    <button class="close-btn modal-close" data-modal-close aria-label="Close">×</button>
+    <span class="modal-icon">🥛</span>
+    <h2>Confirm Your Order</h2>
+    <p><strong>Delivery Address</strong></p>
+    <p>
+      ${escapeHTML(profile.full_name)}<br>
+      ${escapeHTML(profile.phone)}<br>
+      ${escapeHTML(profile.address_line)}<br>
+      ${escapeHTML(profile.area)}, ${escapeHTML(profile.city)}<br>
+      PIN: ${escapeHTML(profile.pincode)}
+    </p>
+    <p><strong>Order Total: ${money(total)}</strong></p>
+    <p>Payment and delivery timing will be confirmed separately by the store.</p>
+    <p id="checkoutMessage" role="status"></p>
+    <button class="primary-btn" data-place-order>Place Order</button>
+  `;
+
+  openModal();
+}
+
+async function placeOrder(button) {
+  if (placingOrder) return;
+
+  const entries = Object.entries(cart).filter(([, q]) => q > 0);
+
+  if (!entries.length) {
+    closeModal();
+    return;
+  }
+
+  placingOrder = true;
+  button.disabled = true;
+  button.textContent = "Placing order...";
+
+  const items = entries.map(([id, quantity]) => ({
+    product_id: Number(id),
+    quantity: Number(quantity)
+  }));
+
+  const { data, error } = await db.rpc("create_customer_order", {
+    p_items: items
+  });
+
+  placingOrder = false;
+
+  if (error) {
+    console.error("Order error:", error);
+    const message = document.getElementById("checkoutMessage");
+    if (message) message.textContent = "Order failed: " + error.message;
+    button.disabled = false;
+    button.textContent = "Try Again";
+    return;
+  }
+
+  cart = {};
+  renderCart();
+  closeCart();
+
+  modal.innerHTML = `
+    <span class="modal-icon">✓</span>
+    <h2>Order Placed Successfully!</h2>
+    <p>Your order number is <strong>#${escapeHTML(data)}</strong>.</p>
+    <p>Your order status is Pending. The store will confirm it separately.</p>
+    <button class="primary-btn" data-modal-close>Continue Shopping</button>
+    <p><a href="dashboard.html">View My Orders</a></p>
+  `;
+
+  openModal();
+}
+
+document.getElementById("checkoutBtn")
+  .addEventListener("click", startCheckout);
+
+modal.addEventListener("click", e => {
+  if (e.target.closest("[data-modal-close]")) {
+    closeModal();
+    return;
+  }
+
+  const button = e.target.closest("[data-place-order]");
+  if (button) placeOrder(button);
+});
 
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") {
