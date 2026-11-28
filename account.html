@@ -1,0 +1,183 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer Account | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f5f7ef;color:#243b2a}
+header{background:#174d32;color:white;padding:20px;text-align:center}
+header h2{margin:0}
+main{max-width:440px;margin:35px auto;padding:20px}
+.card{background:white;padding:25px;border-radius:16px;box-shadow:0 5px 25px #0001}
+h1{font-size:25px;margin-top:0}
+input{width:100%;padding:14px;margin:9px 0;border:1px solid #ddd;border-radius:9px;font-size:15px}
+button{width:100%;padding:14px;margin-top:12px;border:0;border-radius:9px;background:#17613a;color:white;font-size:16px;font-weight:bold;cursor:pointer}
+.secondary{background:#e9f1e9;color:#174d32}
+.switch{text-align:center;margin-top:18px}
+.switch a{color:#17613a;font-weight:bold;cursor:pointer}
+#message{margin-top:15px;font-size:14px;line-height:1.5}
+.hidden{display:none}
+footer{text-align:center;color:#777;font-size:13px;margin-top:25px}
+</style>
+</head>
+<body>
+<header><h2>🥛 Man Mohan Dairy</h2></header>
+<main>
+<div class="card">
+<section id="authSection">
+<h1 id="heading">Create Account</h1>
+<p id="subtitle">Register to shop with us.</p>
+
+<form id="authForm">
+<input id="name" placeholder="Full Name" autocomplete="name">
+<input id="email" type="email" placeholder="Email Address" required autocomplete="email">
+<input id="password" type="password" placeholder="Password (minimum 8 characters)" required minlength="8" autocomplete="new-password">
+<button id="submitButton" type="submit">Create Account</button>
+</form>
+
+<div class="switch">
+<span id="switchText">Already have an account?</span>
+<a id="switchButton">Login</a>
+</div>
+<div id="message" role="status"></div>
+</section>
+
+<section id="accountSection" class="hidden">
+<h1>My Account</h1>
+<p>Welcome to Man Mohan Dairy!</p>
+<p><strong>Name:</strong> <span id="profileName"></span></p>
+<p><strong>Email:</strong> <span id="profileEmail"></span></p>
+<button id="logoutButton">Logout</button>
+<div id="accountMessage" role="status"></div>
+</section>
+</div>
+<footer>Man Mohan Dairy · Customer Account</footer>
+</main>
+
+<script>
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let isSignup = true;
+
+const form = document.getElementById("authForm");
+const message = document.getElementById("message");
+
+function showMessage(text, success=false) {
+  message.textContent = text;
+  message.style.color = success ? "green" : "#b42318";
+}
+
+function setMode(signup) {
+  isSignup = signup;
+  document.getElementById("heading").textContent =
+    signup ? "Create Account" : "Customer Login";
+  document.getElementById("subtitle").textContent =
+    signup ? "Register to shop with us." : "Login to your account.";
+  document.getElementById("name").classList.toggle("hidden", !signup);
+  document.getElementById("name").required = signup;
+  document.getElementById("password").autocomplete =
+    signup ? "new-password" : "current-password";
+  document.getElementById("submitButton").textContent =
+    signup ? "Create Account" : "Login";
+  document.getElementById("switchText").textContent =
+    signup ? "Already have an account? " : "New customer? ";
+  document.getElementById("switchButton").textContent =
+    signup ? "Login" : "Sign Up";
+  showMessage("");
+}
+
+document.getElementById("switchButton").addEventListener("click", () => {
+  setMode(!isSignup);
+});
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = document.getElementById("submitButton");
+  button.disabled = true;
+  button.textContent = "Please wait...";
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  try {
+    if (isSignup) {
+      const name = document.getElementById("name").value.trim();
+      const { data, error } = await db.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name: name },
+          emailRedirectTo: window.location.origin +
+            window.location.pathname
+        }
+      });
+      if (error) throw error;
+
+      if (data.session) {
+        showMessage("Account created successfully!", true);
+        await showAccount(data.session.user);
+      } else {
+        showMessage("Registration received! Please check your email to confirm your account.", true);
+      }
+    } else {
+      const { data, error } = await db.auth.signInWithPassword({
+        email, password
+      });
+      if (error) throw error;
+      await showAccount(data.user);
+    }
+  } catch (error) {
+    showMessage(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = isSignup ? "Create Account" : "Login";
+  }
+});
+
+async function showAccount(user) {
+  document.getElementById("authSection").classList.add("hidden");
+  document.getElementById("accountSection").classList.remove("hidden");
+  document.getElementById("profileName").textContent =
+    user.user_metadata?.full_name || "Customer";
+  document.getElementById("profileEmail").textContent = user.email || "";
+}
+
+document.getElementById("logoutButton").addEventListener("click", async () => {
+  const { error } = await db.auth.signOut();
+  if (error) {
+    document.getElementById("accountMessage").textContent = error.message;
+    return;
+  }
+  document.getElementById("accountSection").classList.add("hidden");
+  document.getElementById("authSection").classList.remove("hidden");
+  form.reset();
+  setMode(false);
+});
+
+async function checkSession() {
+  const { data, error } = await db.auth.getSession();
+  if (error) {
+    showMessage(error.message);
+    return;
+  }
+  if (data.session) await showAccount(data.session.user);
+}
+
+db.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT" || !session) {
+    document.getElementById("accountSection").classList.add("hidden");
+    document.getElementById("authSection").classList.remove("hidden");
+  }
+});
+
+setMode(true);
+checkSession();
+</script>
+</body>
+</html>
