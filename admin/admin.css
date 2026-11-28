@@ -1,0 +1,166 @@
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f5f7f1;
+  color: #173f30;
+}
+
+.sidebar {
+  background: #174b37;
+  color: white;
+  padding: 25px;
+}
+
+.sidebar h2 {
+  font-size: 23px;
+  margin-bottom: 8px;
+}
+
+.sidebar p {
+  color: #d6e5d8;
+  font-size: 12px;
+  letter-spacing: 2px;
+  margin-bottom: 25px;
+}
+
+.sidebar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sidebar a {
+  color: white;
+  text-decoration: none;
+  padding: 10px;
+  border-radius: 7px;
+}
+
+.sidebar a:hover {
+  background: #28664c;
+}
+
+.back-link {
+  display: inline-block;
+  margin-top: 22px;
+}
+
+.main {
+  padding: 25px;
+  max-width: 1200px;
+  margin: auto;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+header h1 {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+header p {
+  color: #718078;
+}
+
+.admin-label {
+  background: #e1ebd9;
+  padding: 10px 15px;
+  border-radius: 20px;
+}
+
+section {
+  background: white;
+  padding: 22px;
+  margin-bottom: 22px;
+  border-radius: 14px;
+  box-shadow: 0 3px 15px #173f3010;
+}
+
+section h2 {
+  margin-bottom: 18px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  margin-top: 18px;
+}
+
+.stat-card {
+  background: #eef4e9;
+  padding: 20px;
+  border-radius: 12px;
+}
+
+.stat-card p {
+  color: #718078;
+  margin-bottom: 12px;
+}
+
+.stat-card h2 {
+  margin: 0;
+  font-size: 25px;
+}
+
+.form-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+input {
+  padding: 13px;
+  border: 1px solid #d5ded5;
+  border-radius: 8px;
+  flex: 1;
+  min-width: 130px;
+}
+
+button {
+  background: #174b37;
+  color: white;
+  border: none;
+  padding: 13px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#productList,
+#orderList,
+#customerList {
+  margin-top: 18px;
+}
+
+footer {
+  text-align: center;
+  color: #718078;
+  padding: 25px;
+}
+
+@media (max-width: 650px) {
+  .main {
+    padding: 15px;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  header h1 {
+    font-size: 22px;
+  }
+}
