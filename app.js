@@ -139,7 +139,7 @@ function renderProducts() {
 
           <div class="product-bottom">
             <span class="price">
-              ${money(p.price)} <small>/ item</small>
+              ${money(p.price)} <small>/ ${escapeHTML(p.unit)}</small>
             </span>
 
             <button
