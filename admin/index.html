@@ -1,0 +1,147 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Man Mohan Dairy | Admin Dashboard</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo">MM</span>
+      <div>
+        <strong>MAN MOHAN</strong>
+        <small>DAIRY ADMIN</small>
+      </div>
+    </div>
+
+    <nav>
+      <a href="#dashboard" class="active">Dashboard</a>
+      <a href="#products">Products</a>
+      <a href="#orders">Orders</a>
+      <a href="#customers">Customers</a>
+      <a href="#reports">Reports</a>
+    </nav>
+
+    <p class="sidebar-note">Admin Demo Panel</p>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">MAN MOHAN DAIRY</p>
+        <h1>Admin Dashboard</h1>
+      </div>
+      <span class="admin-label">Administrator</span>
+    </header>
+
+    <section id="dashboard">
+      <h2>Overview</h2>
+      <div class="stats">
+        <article class="stat-card">
+          <span>Total Orders</span>
+          <strong id="totalOrders">24</strong>
+        </article>
+        <article class="stat-card">
+          <span>Products</span>
+          <strong id="totalProducts">8</strong>
+        </article>
+        <article class="stat-card">
+          <span>Customers</span>
+          <strong>18</strong>
+        </article>
+        <article class="stat-card">
+          <span>Today's Sales</span>
+          <strong>₹4,250</strong>
+        </article>
+      </div>
+    </section>
+
+    <section id="products" class="panel">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">CATALOGUE</p>
+          <h2>Manage Products</h2>
+        </div>
+        <button id="addProductBtn">+ Add Product</button>
+      </div>
+
+      <form id="productForm" class="product-form" hidden>
+        <input id="productName" type="text" placeholder="Product name" required>
+        <input id="productPrice" type="number" min="1" placeholder="Price (₹)" required>
+        <button type="submit">Save Product</button>
+        <button type="button" id="cancelProductBtn" class="secondary">Cancel</button>
+      </form>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Price</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="productList"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="orders" class="panel">
+      <p class="eyebrow">RECENT ACTIVITY</p>
+      <h2>Recent Orders</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Amount</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>#MM001</td>
+              <td>Demo Customer</td>
+              <td>₹500</td>
+              <td><span class="status">Delivered</span></td>
+            </tr>
+            <tr>
+              <td>#MM002</td>
+              <td>Demo Customer</td>
+              <td>₹320</td>
+              <td><span class="pending">Pending</span></td>
+            </tr>
+            <tr>
+              <td>#MM003</td>
+              <td>Demo Customer</td>
+              <td>₹450</td>
+              <td><span class="pending">Processing</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="customers" class="panel">
+      <p class="eyebrow">CUSTOMER OVERVIEW</p>
+      <h2>Customers</h2>
+      <p class="muted">18 demo customers. Real customer accounts are not connected.</p>
+    </section>
+
+    <section id="reports" class="panel">
+      <p class="eyebrow">BUSINESS SUMMARY</p>
+      <h2>Sales Reports</h2>
+      <p class="muted">Demo sales today: ₹4,250</p>
+      <p class="muted">This is sample information, not actual business revenue.</p>
+    </section>
+
+    <footer>© 2026 Man Mohan Dairy · Admin Demo</footer>
+  </main>
+
+  <script src="admin.js"></script>
+</body>
+</html>
