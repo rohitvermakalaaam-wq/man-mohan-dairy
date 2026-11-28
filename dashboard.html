@@ -1,0 +1,122 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Dashboard | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f7ef;color:#24402d}
+header{background:#174b35;color:white;padding:20px;text-align:center}
+main{max-width:850px;margin:30px auto;padding:15px}
+.card{background:white;border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 4px 18px #0001}
+h1,h2{margin-top:0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.stat{background:#edf5eb;padding:18px;border-radius:12px}
+.stat strong{display:block;font-size:25px;margin-top:8px}
+button{padding:12px 18px;background:#17613a;color:white;border:0;border-radius:8px;cursor:pointer}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee;font-size:14px}
+.empty{color:#777;text-align:center;padding:20px}
+#message{color:#a33}
+@media(max-width:500px){.stats{grid-template-columns:1fr}th,td{font-size:12px;padding:9px 4px}}
+</style>
+</head>
+<body>
+<header><h2>🥛 Man Mohan Dairy</h2><p>Customer Dashboard</p></header>
+<main>
+<div class="card">
+<h1>Welcome, <span id="customerName">Customer</span>!</h1>
+<p id="customerEmail"></p>
+<button id="logout">Logout</button>
+<p id="message"></p>
+</div>
+
+<div class="card">
+<h2>My Overview</h2>
+<div class="stats">
+<div class="stat">Total Orders<strong id="totalOrders">0</strong></div>
+<div class="stat">Delivered Orders<strong id="deliveredOrders">0</strong></div>
+</div>
+</div>
+
+<div class="card">
+<h2>My Orders</h2>
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Order ID</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead>
+<tbody id="ordersList"><tr><td colspan="4" class="empty">Loading orders...</td></tr></tbody>
+</table>
+</div>
+</div>
+<a href="index.html">← Back to Store</a>
+</main>
+
+<script>
+const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY="sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+async function initDashboard(){
+ const {data,error}=await db.auth.getUser();
+
+ if(error || !data.user){
+   window.location.href="account.html";
+   return;
+ }
+
+ const user=data.user;
+ document.getElementById("customerName").textContent=
+   user.user_metadata?.full_name || "Customer";
+ document.getElementById("customerEmail").textContent=user.email || "";
+
+ const {data:orders,error:orderError}=await db
+   .from("orders")
+   .select("id,total_amount,status,created_at")
+   .eq("customer_id",user.id)
+   .order("created_at",{ascending:false});
+
+ if(orderError){
+   document.getElementById("message").textContent=
+     "Orders could not be loaded: "+orderError.message;
+   document.getElementById("ordersList").innerHTML=
+     '<tr><td colspan="4">Unable to load orders.</td></tr>';
+   return;
+ }
+
+ const list=orders || [];
+ document.getElementById("totalOrders").textContent=list.length;
+ document.getElementById("deliveredOrders").textContent=
+   list.filter(o=>o.status==="Delivered").length;
+
+ const tbody=document.getElementById("ordersList");
+
+ if(!list.length){
+   tbody.innerHTML='<tr><td colspan="4" class="empty">No orders yet. Your orders will appear here.</td></tr>';
+   return;
+ }
+
+ tbody.innerHTML=list.map(o=>`
+ <tr>
+ <td>#${Number(o.id)}</td>
+ <td>${new Date(o.created_at).toLocaleDateString("en-IN")}</td>
+ <td>₹${Number(o.total_amount).toLocaleString("en-IN")}</td>
+ <td>${o.status}</td>
+ </tr>`).join("");
+}
+
+document.getElementById("logout").addEventListener("click",async()=>{
+ const {error}=await db.auth.signOut();
+ if(error){
+   document.getElementById("message").textContent=error.message;
+   return;
+ }
+ window.location.href="account.html";
+});
+
+initDashboard();
+</script>
+</body>
+</html>
