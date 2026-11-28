@@ -17,21 +17,51 @@ h1,h2{margin-top:0}
 .stat{background:#edf5eb;padding:18px;border-radius:12px}
 .stat strong{display:block;font-size:25px;margin-top:8px}
 button{padding:12px 18px;background:#17613a;color:white;border:0;border-radius:8px;cursor:pointer}
+input{width:100%;padding:12px;margin:7px 0 15px;border:1px solid #ccc;border-radius:8px;font-size:15px}
+label{font-weight:bold;font-size:14px}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee;font-size:14px}
 .empty{color:#777;text-align:center;padding:20px}
-#message{color:#a33}
+#message,#profileMessage{color:#a33}
 @media(max-width:500px){.stats{grid-template-columns:1fr}th,td{font-size:12px;padding:9px 4px}}
 </style>
 </head>
 <body>
 <header><h2>🥛 Man Mohan Dairy</h2><p>Customer Dashboard</p></header>
 <main>
+
 <div class="card">
 <h1>Welcome, <span id="customerName">Customer</span>!</h1>
 <p id="customerEmail"></p>
 <button id="logout">Logout</button>
 <p id="message"></p>
+</div>
+
+<div class="card">
+<h2>My Profile & Delivery Address</h2>
+
+<form id="profileForm">
+<label>Full Name</label>
+<input id="fullName" type="text" required placeholder="Enter your full name">
+
+<label>Mobile Number</label>
+<input id="phone" type="tel" required maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number">
+
+<label>House / Street Address</label>
+<input id="address" type="text" required placeholder="House number, street">
+
+<label>Area</label>
+<input id="area" type="text" required placeholder="Enter your area">
+
+<label>City</label>
+<input id="city" type="text" required placeholder="Enter your city">
+
+<label>PIN Code</label>
+<input id="pincode" type="text" required maxlength="6" pattern="[0-9]{6}" placeholder="6-digit PIN code">
+
+<button id="saveProfile" type="submit">Save Profile</button>
+<p id="profileMessage" role="status"></p>
+</form>
 </div>
 
 <div class="card">
@@ -51,6 +81,7 @@ th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee;font-size:14
 </table>
 </div>
 </div>
+
 <a href="index.html">← Back to Store</a>
 </main>
 
@@ -59,43 +90,110 @@ const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
 const SUPABASE_KEY="sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
+let currentUser=null;
+
+async function loadProfile(){
+ const {data,error}=await db
+  .from("customer_profiles")
+  .select("*")
+  .eq("user_id",currentUser.id)
+  .maybeSingle();
+
+ if(error){
+  document.getElementById("profileMessage").textContent=
+   "Profile load error: "+error.message;
+  return;
+ }
+
+ if(data){
+  document.getElementById("fullName").value=data.full_name || "";
+  document.getElementById("phone").value=data.phone || "";
+  document.getElementById("address").value=data.address_line || "";
+  document.getElementById("area").value=data.area || "";
+  document.getElementById("city").value=data.city || "";
+  document.getElementById("pincode").value=data.pincode || "";
+ }
+}
+
+async function saveProfile(e){
+ e.preventDefault();
+
+ const message=document.getElementById("profileMessage");
+ const button=document.getElementById("saveProfile");
+
+ button.disabled=true;
+ button.textContent="Saving...";
+ message.textContent="";
+
+ const profile={
+  user_id:currentUser.id,
+  full_name:document.getElementById("fullName").value.trim(),
+  phone:document.getElementById("phone").value.trim(),
+  address_line:document.getElementById("address").value.trim(),
+  area:document.getElementById("area").value.trim(),
+  city:document.getElementById("city").value.trim(),
+  pincode:document.getElementById("pincode").value.trim(),
+  updated_at:new Date().toISOString()
+ };
+
+ const {error}=await db
+  .from("customer_profiles")
+  .upsert(profile,{onConflict:"user_id"});
+
+ button.disabled=false;
+ button.textContent="Save Profile";
+
+ if(error){
+  message.textContent="Error: "+error.message;
+  return;
+ }
+
+ document.getElementById("customerName").textContent=profile.full_name;
+ message.style.color="green";
+ message.textContent="Profile saved successfully!";
+}
+
 async function initDashboard(){
  const {data,error}=await db.auth.getUser();
 
  if(error || !data.user){
-   window.location.href="account.html";
-   return;
+  window.location.href="account.html";
+  return;
  }
 
- const user=data.user;
+ currentUser=data.user;
+
  document.getElementById("customerName").textContent=
-   user.user_metadata?.full_name || "Customer";
- document.getElementById("customerEmail").textContent=user.email || "";
+  currentUser.user_metadata?.full_name || "Customer";
+ document.getElementById("customerEmail").textContent=
+  currentUser.email || "";
+
+ await loadProfile();
 
  const {data:orders,error:orderError}=await db
-   .from("orders")
-   .select("id,total_amount,status,created_at")
-   .eq("customer_id",user.id)
-   .order("created_at",{ascending:false});
+  .from("orders")
+  .select("id,total_amount,status,created_at")
+  .eq("customer_id",currentUser.id)
+  .order("created_at",{ascending:false});
 
  if(orderError){
-   document.getElementById("message").textContent=
-     "Orders could not be loaded: "+orderError.message;
-   document.getElementById("ordersList").innerHTML=
-     '<tr><td colspan="4">Unable to load orders.</td></tr>';
-   return;
+  document.getElementById("message").textContent=
+   "Orders could not be loaded: "+orderError.message;
+  document.getElementById("ordersList").innerHTML=
+   '<tr><td colspan="4">Unable to load orders.</td></tr>';
+  return;
  }
 
  const list=orders || [];
  document.getElementById("totalOrders").textContent=list.length;
  document.getElementById("deliveredOrders").textContent=
-   list.filter(o=>o.status==="Delivered").length;
+  list.filter(o=>o.status==="Delivered").length;
 
  const tbody=document.getElementById("ordersList");
 
  if(!list.length){
-   tbody.innerHTML='<tr><td colspan="4" class="empty">No orders yet. Your orders will appear here.</td></tr>';
-   return;
+  tbody.innerHTML='<tr><td colspan="4" class="empty">No orders yet. Your orders will appear here.</td></tr>';
+  return;
  }
 
  tbody.innerHTML=list.map(o=>`
@@ -107,11 +205,14 @@ async function initDashboard(){
  </tr>`).join("");
 }
 
+document.getElementById("profileForm")
+ .addEventListener("submit",saveProfile);
+
 document.getElementById("logout").addEventListener("click",async()=>{
  const {error}=await db.auth.signOut();
  if(error){
-   document.getElementById("message").textContent=error.message;
-   return;
+  document.getElementById("message").textContent=error.message;
+  return;
  }
  window.location.href="account.html";
 });
