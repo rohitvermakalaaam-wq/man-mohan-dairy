@@ -443,7 +443,25 @@ function renderOrderTracking(list) {
     container.appendChild(card);
   });
 }
- 
+
+  
+function subscribeToOrderUpdates() {
+  db.channel("customer-live-orders")
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "orders",
+        filter: "customer_id=eq." + currentUser.id
+      },
+      async () => {
+        await loadOrders();
+      }
+    )
+    .subscribe();
+}
+  
  async function initDashboard(){
  const {data,error}=await db.auth.getUser();
 
@@ -464,6 +482,7 @@ function renderOrderTracking(list) {
  await loadNotifications();
  await loadOrders();
 subscribeToNotifications();
+subscribeToOrderUpdates();
 }
  
 document.getElementById("profileForm")
