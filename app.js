@@ -52,9 +52,9 @@ async function loadProducts() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error(error);
-    grid.innerHTML = "<p>Products load nahi ho paaye. Please try again.</p>";
-    return;
+  console.error(error);
+  grid.innerHTML = `<p>Products error: ${escapeHTML(error.message)}</p>`;
+  return;
   }
 
   products = (data || []).map(p => {
