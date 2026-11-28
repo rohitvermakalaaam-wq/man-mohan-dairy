@@ -29,7 +29,7 @@ function escapeHTML(value) {
 }
 
 function getCategory(name) {
-  const n = name.toLowerCase();
+  const n = String(name || "").toLowerCase();
 
   if (/milk|curd|paneer|butter|ghee|cheese/.test(n)) return "Dairy";
   if (/bread|egg|oats|cereal/.test(n)) return "Breakfast";
@@ -42,34 +42,69 @@ function getTag(category) {
          category === "Breakfast" ? "BREAKFAST" : "FRESH";
 }
 
+function isOutOfStock(product) {
+  return product.trackStock && product.stockQuantity <= 0;
+}
+
+function stockLabel(product) {
+  if (!product.trackStock) return "";
+
+  if (product.stockQuantity <= 0) {
+    return '<p class="stock-label stock-out">Out of Stock</p>';
+  }
+
+  if (product.stockQuantity <= product.lowStockThreshold) {
+    return `<p class="stock-label stock-low">Only ${product.stockQuantity} left</p>`;
+  }
+
+  return `<p class="stock-label stock-in">${product.stockQuantity} available</p>`;
+}
+
 async function loadProducts() {
   grid.innerHTML = "<p>Loading products...</p>";
 
   const { data, error } = await db
     .from("products")
     .select("*")
-    .eq("is_available", true)
     .order("created_at", { ascending: false });
 
   if (error) {
-  console.error(error);
-  grid.innerHTML = `<p>Products error: ${escapeHTML(error.message)}</p>`;
-  return;
+    console.error(error);
+    grid.innerHTML = `<p>Products error: ${escapeHTML(error.message)}</p>`;
+    return;
   }
 
-  products = (data || []).map(p => {
-    const category = getCategory(p.name);
+  products = (data || [])
+    .filter(p =>
+      p.is_available === true ||
+      (p.track_stock === true && Number(p.stock_quantity) <= 0)
+    )
+    .map(p => {
+      const category = getCategory(p.name);
 
-    return {
-      id: p.id,
-      name: p.name,
-      category,
-      unit: p.unit,
-      price: Number(p.price),
-      tag: getTag(category),
-      image: p.image_url || ""
-    };
-  });
+      return {
+        id: p.id,
+        name: p.name,
+        category,
+        unit: p.unit,
+        price: Number(p.price),
+        tag: getTag(category),
+        image: p.image_url || "",
+        trackStock: p.track_stock === true,
+        stockQuantity: Math.max(0, Number(p.stock_quantity) || 0),
+        lowStockThreshold: Math.max(0, Number(p.low_stock_threshold) || 0)
+      };
+    });
+
+  for (const [id, quantity] of Object.entries(cart)) {
+    const product = products.find(p => String(p.id) === id);
+
+    if (!product || isOutOfStock(product)) {
+      delete cart[id];
+    } else if (product.trackStock && quantity > product.stockQuantity) {
+      cart[id] = product.stockQuantity;
+    }
+  }
 
   renderProducts();
   renderCart();
@@ -85,30 +120,47 @@ function renderProducts() {
      p.category.toLowerCase().includes(term))
   );
 
-  grid.innerHTML = shown.map(p => `
-    <article class="product-card">
-      <div class="product-image">
-        ${p.image
-          ? `<img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" loading="lazy">`
-          : `<div class="image-placeholder">🥛</div>`}
-        <span class="product-tag">${escapeHTML(p.tag)}</span>
-      </div>
-      <div class="product-info">
-        <h3>${escapeHTML(p.name)}</h3>
-        <p>${escapeHTML(p.unit)}</p>
-        <div class="product-bottom">
-          <span class="price">${money(p.price)} <small>/ item</small></span>
-          <button class="add-btn" data-add="${escapeHTML(p.id)}">+</button>
+  grid.innerHTML = shown.map(p => {
+    const outOfStock = isOutOfStock(p);
+
+    return `
+      <article class="product-card">
+        <div class="product-image">
+          ${p.image
+            ? `<img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" loading="lazy">`
+            : `<div class="image-placeholder">🥛</div>`}
+          <span class="product-tag">${escapeHTML(p.tag)}</span>
         </div>
-      </div>
-    </article>
-  `).join("");
+
+        <div class="product-info">
+          <h3>${escapeHTML(p.name)}</h3>
+          <p>${escapeHTML(p.unit)}</p>
+          ${stockLabel(p)}
+
+          <div class="product-bottom">
+            <span class="price">
+              ${money(p.price)} <small>/ item</small>
+            </span>
+
+            <button
+              class="add-btn"
+              data-add="${escapeHTML(p.id)}"
+              ${outOfStock ? "disabled" : ""}
+              title="${outOfStock ? "Out of Stock" : "Add to Cart"}"
+            >${outOfStock ? "Out" : "+"}</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join("");
 
   empty.hidden = shown.length !== 0;
 
   if (products.length === 0) {
     empty.hidden = false;
     empty.textContent = "Abhi products available nahi hain.";
+  } else if (shown.length === 0) {
+    empty.textContent = "No products match your search.";
   }
 }
 
@@ -123,16 +175,24 @@ function renderCart() {
         const p = products.find(x => String(x.id) === id);
         if (!p) return "";
 
+        const plusDisabled = p.trackStock && q >= p.stockQuantity;
+
         return `
           <div class="cart-row">
             <div>
               <strong>${escapeHTML(p.name)}</strong>
               <small>${money(p.price)} each</small>
+              ${p.trackStock ? `<small>${p.stockQuantity} in stock</small>` : ""}
             </div>
+
             <div class="qty">
               <button data-qty="${escapeHTML(id)}" data-delta="-1">−</button>
               <b>${q}</b>
-              <button data-qty="${escapeHTML(id)}" data-delta="1">+</button>
+              <button
+                data-qty="${escapeHTML(id)}"
+                data-delta="1"
+                ${plusDisabled ? "disabled" : ""}
+              >+</button>
             </div>
           </div>
         `;
@@ -149,27 +209,52 @@ function renderCart() {
 
 grid.addEventListener("click", e => {
   const button = e.target.closest("[data-add]");
-  if (!button) return;
+  if (!button || button.disabled) return;
 
   const id = button.dataset.add;
-  cart[id] = (cart[id] || 0) + 1;
+  const product = products.find(p => String(p.id) === id);
 
+  if (!product || isOutOfStock(product)) return;
+
+  const nextQuantity = (cart[id] || 0) + 1;
+
+  if (product.trackStock && nextQuantity > product.stockQuantity) {
+    alert("Only " + product.stockQuantity + " units are available.");
+    return;
+  }
+
+  cart[id] = nextQuantity;
   renderCart();
 
   button.textContent = "✓";
+
   setTimeout(() => {
-    if (button.isConnected) button.textContent = "+";
+    if (button.isConnected) {
+      button.textContent = isOutOfStock(product) ? "Out" : "+";
+    }
   }, 650);
 });
 
 document.getElementById("cartItems").addEventListener("click", e => {
   const button = e.target.closest("[data-qty]");
-  if (!button) return;
+  if (!button || button.disabled) return;
 
   const id = button.dataset.qty;
-  cart[id] = (cart[id] || 0) + Number(button.dataset.delta);
+  const product = products.find(p => String(p.id) === id);
 
-  if (cart[id] <= 0) delete cart[id];
+  if (!product) return;
+
+  const nextQuantity =
+    (cart[id] || 0) + Number(button.dataset.delta);
+
+  if (nextQuantity <= 0) {
+    delete cart[id];
+  } else if (product.trackStock && nextQuantity > product.stockQuantity) {
+    alert("Only " + product.stockQuantity + " units are available.");
+    return;
+  } else {
+    cart[id] = nextQuantity;
+  }
 
   renderCart();
 });
@@ -187,7 +272,8 @@ document.getElementById("filters").addEventListener("click", e => {
   renderProducts();
 });
 
-document.getElementById("searchInput").addEventListener("input", renderProducts);
+document.getElementById("searchInput")
+  .addEventListener("input", renderProducts);
 
 function openCart() {
   drawer.classList.add("open");
@@ -221,6 +307,16 @@ async function startCheckout() {
     return;
   }
 
+  await loadProducts();
+
+  const refreshedEntries =
+    Object.entries(cart).filter(([, q]) => q > 0);
+
+  if (!refreshedEntries.length) {
+    alert("Your cart items are no longer available. Please update your cart.");
+    return;
+  }
+
   const { data, error } = await db.auth.getUser();
 
   if (error || !data.user) {
@@ -250,7 +346,7 @@ async function startCheckout() {
     return;
   }
 
-  const total = entries.reduce((sum, [id, q]) => {
+  const total = refreshedEntries.reduce((sum, [id, q]) => {
     const p = products.find(x => String(x.id) === id);
     return sum + (p ? p.price * q : 0);
   }, 0);
@@ -260,6 +356,7 @@ async function startCheckout() {
     <span class="modal-icon">🥛</span>
     <h2>Confirm Your Order</h2>
     <p><strong>Delivery Address</strong></p>
+
     <p>
       ${escapeHTML(profile.full_name)}<br>
       ${escapeHTML(profile.phone)}<br>
@@ -267,6 +364,7 @@ async function startCheckout() {
       ${escapeHTML(profile.area)}, ${escapeHTML(profile.city)}<br>
       PIN: ${escapeHTML(profile.pincode)}
     </p>
+
     <p><strong>Order Total: ${money(total)}</strong></p>
     <p>Payment and delivery timing will be confirmed separately by the store.</p>
     <p id="checkoutMessage" role="status"></p>
@@ -303,8 +401,13 @@ async function placeOrder(button) {
 
   if (error) {
     console.error("Order error:", error);
+
     const message = document.getElementById("checkoutMessage");
-    if (message) message.textContent = "Order failed: " + error.message;
+
+    if (message) {
+      message.textContent = "Order failed: " + error.message;
+    }
+
     button.disabled = false;
     button.textContent = "Try Again";
     return;
@@ -324,6 +427,8 @@ async function placeOrder(button) {
   `;
 
   openModal();
+
+  await loadProducts();
 }
 
 document.getElementById("checkoutBtn")
@@ -346,7 +451,9 @@ document.addEventListener("keydown", e => {
   }
 });
 
-document.getElementById("year").textContent = new Date().getFullYear();
+document.getElementById("year").textContent =
+  new Date().getFullYear();
 
 renderCart();
 loadProducts();
+        
