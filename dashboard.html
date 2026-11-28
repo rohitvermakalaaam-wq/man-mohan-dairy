@@ -84,6 +84,13 @@ th,td{font-size:12px;padding:9px 4px}
   }
 }
  
+
+.invoice-card{border:1px solid #e1e9df;border-radius:12px;padding:16px;margin:12px 0;background:#fbfdf9}
+.invoice-card h3{margin:0 0 8px;color:#174b35}
+.invoice-meta{display:flex;flex-wrap:wrap;gap:12px;color:#555;font-size:13px;margin-bottom:12px}
+.invoice-button{margin-top:10px}
+.invoice-items{font-size:13px;color:#555;margin:8px 0}
+.invoice-error{color:#a33}
 </style>
 </head>
 <body>
@@ -174,6 +181,11 @@ My Notifications
 </div>
  
  
+<div class="card">
+  <h2>My Order History & Invoices</h2>
+  <div id="invoiceHistory"><p class="empty">Loading order history...</p></div>
+</div>
+
 <a href="index.html">← Back to Store</a>
 </main>
 
@@ -352,6 +364,83 @@ renderOrderTracking(list);
  });
 }
  
+
+function escapeInvoiceText(value){
+ return String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
+
+async function loadOrderHistory(list){
+ const container=document.getElementById("invoiceHistory");
+ container.replaceChildren();
+ if(!list.length){
+  const empty=document.createElement("p");
+  empty.className="empty";
+  empty.textContent="Your order history will appear here after your first order.";
+  container.appendChild(empty);
+  return;
+ }
+ const {data:items,error}=await db.from("order_items")
+  .select("id,order_id,product_name,unit,quantity,unit_price,line_total")
+  .in("order_id",list.map(order=>order.id))
+  .order("id",{ascending:true});
+ if(error){
+  const message=document.createElement("p");
+  message.className="invoice-error";
+  message.textContent="Order item details could not be loaded: "+error.message;
+  container.appendChild(message);
+  return;
+ }
+ const itemsByOrder={};
+ (items||[]).forEach(item=>{
+  const key=String(item.order_id);
+  if(!itemsByOrder[key]) itemsByOrder[key]=[];
+  itemsByOrder[key].push(item);
+ });
+ list.forEach(order=>{
+  const card=document.createElement("div");
+  card.className="invoice-card";
+  const heading=document.createElement("h3");
+  heading.textContent="Order #"+order.id;
+  const meta=document.createElement("div");
+  meta.className="invoice-meta";
+  const date=document.createElement("span");
+  date.textContent="Date: "+new Date(order.created_at).toLocaleString("en-IN");
+  const status=document.createElement("span");
+  status.textContent="Status: "+order.status;
+  const amount=document.createElement("strong");
+  amount.textContent="Total: ₹"+Number(order.total_amount).toLocaleString("en-IN");
+  meta.append(date,status,amount);
+  const orderItems=itemsByOrder[String(order.id)]||[];
+  const summary=document.createElement("div");
+  summary.className="invoice-items";
+  summary.textContent=orderItems.length ? orderItems.map(item=>item.product_name+" × "+item.quantity+" "+(item.unit||"")).join(" • ") : "Item details are not available for this order.";
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="invoice-button";
+  button.textContent="View / Save Invoice as PDF";
+  button.disabled=!orderItems.length;
+  button.addEventListener("click",()=>printOrderInvoice(order,orderItems));
+  card.append(heading,meta,summary,button);
+  container.appendChild(card);
+ });
+}
+
+function printOrderInvoice(order,items){
+ const profileName=document.getElementById("fullName").value.trim()||"Customer";
+ const profilePhone=document.getElementById("phone").value.trim();
+ const profileAddress=["address","area","city","pincode"].map(id=>document.getElementById(id).value.trim()).filter(Boolean).join(", ");
+ const rows=items.map(item=>`<tr><td>${escapeInvoiceText(item.product_name)}</td><td>${escapeInvoiceText(item.unit||"-")}</td><td>${escapeInvoiceText(item.quantity)}</td><td>₹${Number(item.unit_price).toFixed(2)}</td><td>₹${Number(item.line_total).toFixed(2)}</td></tr>`).join("");
+ const invoiceWindow=window.open("","_blank","width=850,height=900");
+ if(!invoiceWindow){
+  document.getElementById("message").textContent="Invoice window was blocked. Allow pop-ups for this website and try again.";
+  return;
+ }
+ invoiceWindow.document.write(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Man Mohan Dairy Invoice #${escapeInvoiceText(order.id)}</title><style>
+ body{font-family:Arial,sans-serif;color:#222;margin:32px}header{border-bottom:3px solid #174b35;padding-bottom:14px;margin-bottom:22px}h1{color:#174b35;margin:0 0 6px}.muted{color:#666;font-size:13px}.details{margin:18px 0;line-height:1.7}table{width:100%;border-collapse:collapse;margin-top:22px}th,td{padding:11px 8px;border-bottom:1px solid #ddd;text-align:left;font-size:13px}th{background:#edf5eb}.total{text-align:right;font-size:19px;font-weight:bold;margin-top:20px}.thanks{margin-top:35px;color:#174b35}@media print{body{margin:18mm}.no-print{display:none}}
+ </style></head><body><header><h1>Man Mohan Dairy</h1><div class="muted">Customer Order Invoice</div></header><h2>Invoice for Order #${escapeInvoiceText(order.id)}</h2><div class="details"><strong>Order date:</strong> ${escapeInvoiceText(new Date(order.created_at).toLocaleString("en-IN"))}<br><strong>Order status:</strong> ${escapeInvoiceText(order.status)}<br><strong>Customer:</strong> ${escapeInvoiceText(profileName)}<br><strong>Phone:</strong> ${escapeInvoiceText(profilePhone||"Not provided")}<br><strong>Delivery address:</strong> ${escapeInvoiceText(profileAddress||"Not provided")}</div><table><thead><tr><th>Product</th><th>Unit</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table><div class="total">Order Total: ₹${Number(order.total_amount).toFixed(2)}</div><p class="thanks">Thank you for ordering from Man Mohan Dairy!</p><button class="no-print" onclick="window.print()">Print / Save as PDF</button></body></html>`);
+ invoiceWindow.document.close();
+}
+
 function subscribeToNotifications(){
  const container=document.getElementById("notificationsList");
 
