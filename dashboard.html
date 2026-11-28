@@ -33,6 +33,57 @@ th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee;font-size:14
 .stats{grid-template-columns:1fr}
 th,td{font-size:12px;padding:9px 4px}
 }
+
+.tracking-card {
+  background: #f8faf8;
+  border: 1px solid #dce8df;
+  border-radius: 12px;
+  padding: 15px;
+  margin: 12px 0;
+}
+
+.tracking-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.tracking-step {
+  flex: 1;
+  text-align: center;
+  font-size: 11px;
+  color: #888;
+}
+
+.tracking-dot {
+  width: 17px;
+  height: 17px;
+  margin: 0 auto 7px;
+  border-radius: 50%;
+  background: #d5d5d5;
+}
+
+.tracking-step.done .tracking-dot {
+  background: #21864b;
+}
+
+.tracking-step.done {
+  color: #21864b;
+  font-weight: bold;
+}
+
+.tracking-status {
+  font-weight: bold;
+  color: #174b35;
+}
+
+@media(max-width:500px) {
+  .tracking-step {
+    font-size: 9px;
+  }
+}
+ 
 </style>
 </head>
 <body>
@@ -115,6 +166,14 @@ My Notifications
 </div>
 </div>
 
+<div class="card">
+  <h2>My Order Tracking</h2>
+  <div id="trackingList">
+    <p class="empty">Loading tracking...</p>
+  </div>
+</div>
+ 
+ 
 <a href="index.html">← Back to Store</a>
 </main>
 
@@ -253,6 +312,9 @@ async function loadOrders(){
  }
 
  const list=orders || [];
+ 
+renderOrderTracking(list);
+ 
 
  document.getElementById("totalOrders").textContent=list.length;
  document.getElementById("deliveredOrders").textContent=
@@ -316,7 +378,73 @@ function subscribeToNotifications(){
   });
 }
  
-async function initDashboard(){
+
+function renderOrderTracking(list) {
+  const container = document.getElementById("trackingList");
+  container.innerHTML = "";
+
+  if (!list.length) {
+    container.textContent = "No orders to track yet.";
+    return;
+  }
+
+  const steps = [
+    "Pending",
+    "Confirmed",
+    "Processing",
+    "Out for Delivery",
+    "Delivered"
+  ];
+
+  list.forEach(order => {
+    const card = document.createElement("div");
+    card.className = "tracking-card";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Order #" + order.id;
+    card.appendChild(heading);
+
+    const status = document.createElement("p");
+    status.className = "tracking-status";
+    status.textContent = "Current Status: " + order.status;
+    card.appendChild(status);
+
+    if (order.status === "Cancelled") {
+      const message = document.createElement("p");
+      message.textContent = "This order has been cancelled.";
+      card.appendChild(message);
+    } else {
+      const current = steps.indexOf(order.status);
+      const progress = document.createElement("div");
+      progress.className = "tracking-steps";
+
+      steps.forEach((step, index) => {
+        const item = document.createElement("div");
+        item.className = "tracking-step";
+
+        if (current >= 0 && index <= current) {
+          item.classList.add("done");
+        }
+
+        const dot = document.createElement("div");
+        dot.className = "tracking-dot";
+
+        const label = document.createElement("span");
+        label.textContent = step;
+
+        item.appendChild(dot);
+        item.appendChild(label);
+        progress.appendChild(item);
+      });
+
+      card.appendChild(progress);
+    }
+
+    container.appendChild(card);
+  });
+}
+ 
+ async function initDashboard(){
  const {data,error}=await db.auth.getUser();
 
  if(error || !data.user){
