@@ -289,7 +289,33 @@ async function loadOrders(){
   tbody.appendChild(tr);
  });
 }
+ 
+function subscribeToNotifications(){
+ const container=document.getElementById("notificationsList");
 
+ db.channel("customer-live-notifications")
+  .on(
+   "postgres_changes",
+   {
+    event:"INSERT",
+    schema:"public",
+    table:"notifications",
+    filter:"user_id=eq."+currentUser.id
+   },
+   async(payload)=>{
+    await loadNotifications();
+
+    container.scrollIntoView({
+     behavior:"smooth",
+     block:"nearest"
+    });
+   }
+  )
+  .subscribe((status)=>{
+   console.log("Notification subscription:",status);
+  });
+}
+ 
 async function initDashboard(){
  const {data,error}=await db.auth.getUser();
 
@@ -310,7 +336,8 @@ async function initDashboard(){
  await loadNotifications();
  await loadOrders();
 }
-
+subscribeToNotifications();
+ 
 document.getElementById("profileForm")
  .addEventListener("submit",saveProfile);
 
