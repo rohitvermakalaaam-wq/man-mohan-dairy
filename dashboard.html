@@ -2,591 +2,497 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My Dashboard | Man Mohan Dairy</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f4f7ef;color:#24402d}
-header{background:#174b35;color:white;padding:20px;text-align:center}
-main{max-width:850px;margin:30px auto;padding:15px}
-.card{background:white;border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 4px 18px #0001}
-h1,h2{margin-top:0}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.stat{background:#edf5eb;padding:18px;border-radius:12px}
-.stat strong{display:block;font-size:25px;margin-top:8px}
-button{padding:12px 18px;background:#17613a;color:white;border:0;border-radius:8px;cursor:pointer}
-input{width:100%;padding:12px;margin:7px 0 15px;border:1px solid #ccc;border-radius:8px;font-size:15px}
-label{font-weight:bold;font-size:14px}
-table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee;font-size:14px}
-.empty{color:#777;text-align:center;padding:20px}
-#message,#profileMessage{color:#a33}
-.notification{padding:15px;border:1px solid #e5ebdf;border-radius:10px;margin-bottom:12px;background:#f9fcf7}
-.notification.unread{border-left:4px solid #17613a;background:#edf5eb}
-.notification h3{margin:0 0 8px;font-size:16px}
-.notification p{margin:0 0 8px;font-size:14px;line-height:1.5}
-.notification small{color:#777}
-.unread-count{background:#17613a;color:white;padding:4px 9px;border-radius:20px;font-size:12px}
-@media(max-width:500px){
-.stats{grid-template-columns:1fr}
-th,td{font-size:12px;padding:9px 4px}
-}
-
-.tracking-card {
-  background: #f8faf8;
-  border: 1px solid #dce8df;
-  border-radius: 12px;
-  padding: 15px;
-  margin: 12px 0;
-}
-
-.tracking-steps {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: 18px;
-}
-
-.tracking-step {
-  flex: 1;
-  text-align: center;
-  font-size: 11px;
-  color: #888;
-}
-
-.tracking-dot {
-  width: 17px;
-  height: 17px;
-  margin: 0 auto 7px;
-  border-radius: 50%;
-  background: #d5d5d5;
-}
-
-.tracking-step.done .tracking-dot {
-  background: #21864b;
-}
-
-.tracking-step.done {
-  color: #21864b;
-  font-weight: bold;
-}
-
-.tracking-status {
-  font-weight: bold;
-  color: #174b35;
-}
-
-@media(max-width:500px) {
-  .tracking-step {
-    font-size: 9px;
-  }
-}
- 
-
-.invoice-card{border:1px solid #e1e9df;border-radius:12px;padding:16px;margin:12px 0;background:#fbfdf9}
-.invoice-card h3{margin:0 0 8px;color:#174b35}
-.invoice-meta{display:flex;flex-wrap:wrap;gap:12px;color:#555;font-size:13px;margin-bottom:12px}
-.invoice-button{margin-top:10px}
-.invoice-items{font-size:13px;color:#555;margin:8px 0}
-.invoice-error{color:#a33}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174b35">
+  <title>My Dashboard | Man Mohan Dairy</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}
+    header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    header h1{font-size:21px;margin:0}
+    header a{color:white;text-decoration:none}
+    .wrap{max-width:1050px;margin:25px auto;padding:0 15px}
+    .welcome{margin-bottom:20px}
+    .welcome h2{margin:0 0 5px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+    .card{background:white;padding:20px;border-radius:13px;margin-bottom:18px;box-shadow:0 3px 14px #0000000c}
+    .card h2{font-size:19px;margin:0 0 16px;color:#174b35}
+    label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+    input,textarea{width:100%;padding:12px;border:1px solid #ccd7cf;border-radius:8px;font-size:15px}
+    textarea{min-height:75px;resize:vertical}
+    button{border:0;border-radius:8px;padding:11px 16px;background:#174b35;color:white;font-weight:600;cursor:pointer;margin-top:12px}
+    button.secondary{background:#e8f0eb;color:#174b35}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .muted{color:#718078;font-size:13px}
+    .notice{padding:12px;background:#edf5ef;border-radius:8px;margin:8px 0}
+    .order{border:1px solid #e1e9e3;padding:14px;border-radius:9px;margin:10px 0}
+    .status{display:inline-block;background:#edf5ef;color:#174b35;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;min-width:550px}
+    th,td{text-align:left;padding:12px;border-bottom:1px solid #e7ece8;font-size:14px}
+    th{background:#f5f8f5}
+    .empty{color:#78847c;padding:15px 0}
+    .error{color:#b42318;background:#fff0ee;padding:10px;border-radius:8px}
+    .success{color:#176b38;background:#edf8ef;padding:10px;border-radius:8px}
+    footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
+    @media(max-width:600px){header{padding:15px}.wrap{margin:16px auto}.card{padding:16px}}
+  </style>
 </head>
 <body>
 
 <header>
-<h2>🥛 Man Mohan Dairy</h2>
-<p>Customer Dashboard</p>
+  <h1>Man Mohan Dairy</h1>
+  <div>
+    <a href="index.html">Home</a>
+    &nbsp; | &nbsp;
+    <button class="secondary" onclick="logout()" style="margin:0">Logout</button>
+  </div>
 </header>
 
-<main>
+<main class="wrap">
+  <section class="welcome">
+    <h2>My Dashboard</h2>
+    <div class="muted" id="userEmail">Checking account...</div>
+  </section>
 
-<div class="card">
-<h1>Welcome, <span id="customerName">Customer</span>!</h1>
-<p id="customerEmail"></p>
-<button id="logout">Logout</button>
-<p id="message"></p>
-</div>
+  <div id="pageMessage"></div>
 
-<div class="card">
-<h2>My Profile & Delivery Address</h2>
-<form id="profileForm">
+  <div class="grid">
+    <section class="card">
+      <h2>My Profile</h2>
+      <form id="profileForm">
+        <label for="fullName">Full Name</label>
+        <input id="fullName" required maxlength="100">
 
-<label>Full Name</label>
-<input id="fullName" type="text" required placeholder="Enter your full name">
+        <label for="phone">Phone Number</label>
+        <input id="phone" type="tel" maxlength="20">
 
-<label>Mobile Number</label>
-<input id="phone" type="tel" required maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number">
+        <label for="addressLine">Address</label>
+        <textarea id="addressLine" maxlength="300"></textarea>
 
-<label>House / Street Address</label>
-<input id="address" type="text" required placeholder="House number, street">
+        <label for="area">Area / Locality</label>
+        <input id="area" maxlength="100">
 
-<label>Area</label>
-<input id="area" type="text" required placeholder="Enter your area">
+        <label for="city">City</label>
+        <input id="city" maxlength="100">
 
-<label>City</label>
-<input id="city" type="text" required placeholder="Enter your city">
+        <label for="pincode">PIN Code</label>
+        <input id="pincode" maxlength="10">
 
-<label>PIN Code</label>
-<input id="pincode" type="text" required maxlength="6" pattern="[0-9]{6}" placeholder="6-digit PIN code">
+        <button type="submit">Save Profile</button>
+        <div id="profileMessage" aria-live="polite"></div>
+      </form>
+    </section>
 
-<button id="saveProfile" type="submit">Save Profile</button>
-<p id="profileMessage" role="status"></p>
-</form>
-</div>
-
-<div class="card">
-<h2>My Overview</h2>
-<div class="stats">
-<div class="stat">Total Orders<strong id="totalOrders">0</strong></div>
-<div class="stat">Delivered Orders<strong id="deliveredOrders">0</strong></div>
-</div>
-</div>
-
-<div class="card">
-<h2>
-My Notifications
-<span id="unreadCount" class="unread-count">0 unread</span>
-</h2>
-<div id="notificationsList">
-<p class="empty">Loading notifications...</p>
-</div>
-</div>
-
-<div class="card">
-<h2>My Orders</h2>
-<div style="overflow-x:auto">
-<table>
-<thead>
-<tr>
-<th>Order ID</th>
-<th>Date</th>
-<th>Amount</th>
-<th>Status</th>
-</tr>
-</thead>
-<tbody id="ordersList">
-<tr><td colspan="4" class="empty">Loading orders...</td></tr>
-</tbody>
-</table>
-</div>
-</div>
-
-<div class="card">
-  <h2>My Order Tracking</h2>
-  <div id="trackingList">
-    <p class="empty">Loading tracking...</p>
+    <section class="card">
+      <h2>Notifications</h2>
+      <div id="notifications">
+        <p class="empty">Loading notifications...</p>
+      </div>
+    </section>
   </div>
-</div>
- 
- 
-<div class="card">
-  <h2>My Order History & Invoices</h2>
-  <div id="invoiceHistory"><p class="empty">Loading order history...</p></div>
-</div>
 
-<a href="index.html">← Back to Store</a>
+  <section class="card">
+    <h2>My Orders</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Order ID</th>
+            <th>Date</th>
+            <th>Total</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="ordersList">
+          <tr><td colspan="4" class="empty">Loading orders...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Live Order Tracking</h2>
+    <div id="orderTracking">
+      <p class="empty">Loading tracking information...</p>
+    </div>
+    <p class="muted">Order status updates appear here when the store updates your order.</p>
+  </section>
+
+  <section class="card">
+    <h2>Order History & Invoices</h2>
+    <div id="invoiceHistory">
+      <p class="empty">Loading order history...</p>
+    </div>
+  </section>
 </main>
 
+<footer>© Man Mohan Dairy. All rights reserved.</footer>
+
 <script>
-const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY="sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
-const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
 
-let currentUser=null;
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-async function loadProfile(){
- const {data,error}=await db
-  .from("customer_profiles")
-  .select("*")
-  .eq("user_id",currentUser.id)
-  .maybeSingle();
+let currentUser = null;
+let currentOrders = [];
+let orderItemsByOrder = {};
 
- if(error){
-  document.getElementById("profileMessage").textContent=
-   "Profile load error: "+error.message;
-  return;
- }
-
- if(data){
-  document.getElementById("fullName").value=data.full_name || "";
-  document.getElementById("phone").value=data.phone || "";
-  document.getElementById("address").value=data.address_line || "";
-  document.getElementById("area").value=data.area || "";
-  document.getElementById("city").value=data.city || "";
-  document.getElementById("pincode").value=data.pincode || "";
-  document.getElementById("customerName").textContent=
-   data.full_name || "Customer";
- }
+function el(id) {
+  return document.getElementById(id);
 }
 
-async function saveProfile(e){
- e.preventDefault();
-
- const message=document.getElementById("profileMessage");
- const button=document.getElementById("saveProfile");
-
- button.disabled=true;
- button.textContent="Saving...";
- message.textContent="";
-
- const profile={
-  user_id:currentUser.id,
-  full_name:document.getElementById("fullName").value.trim(),
-  phone:document.getElementById("phone").value.trim(),
-  address_line:document.getElementById("address").value.trim(),
-  area:document.getElementById("area").value.trim(),
-  city:document.getElementById("city").value.trim(),
-  pincode:document.getElementById("pincode").value.trim(),
-  updated_at:new Date().toISOString()
- };
-
- const {error}=await db
-  .from("customer_profiles")
-  .upsert(profile,{onConflict:"user_id"});
-
- button.disabled=false;
- button.textContent="Save Profile";
-
- if(error){
-  message.textContent="Error: "+error.message;
-  return;
- }
-
- document.getElementById("customerName").textContent=profile.full_name;
- message.style.color="green";
- message.textContent="Profile saved successfully!";
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#039;"
+  })[char]);
 }
 
-async function loadNotifications(){
- const container=document.getElementById("notificationsList");
- const count=document.getElementById("unreadCount");
-
- const {data,error}=await db
-  .from("notifications")
-  .select("id,title,message,is_read,created_at")
-  .eq("user_id",currentUser.id)
-  .order("created_at",{ascending:false})
-  .limit(50);
-
- if(error){
-  container.textContent="Notifications could not be loaded: "+error.message;
-  count.textContent="Unavailable";
-  return;
- }
-
- const notifications=data || [];
- const unread=notifications.filter(n=>!n.is_read).length;
-
- count.textContent=unread+" unread";
- container.replaceChildren();
-
- if(!notifications.length){
-  const empty=document.createElement("p");
-  empty.className="empty";
-  empty.textContent="No notifications yet. Your order updates will appear here.";
-  container.appendChild(empty);
-  return;
- }
-
- notifications.forEach(n=>{
-  const item=document.createElement("div");
-  item.className="notification"+(n.is_read?"":" unread");
-
-  const heading=document.createElement("h3");
-  heading.textContent=n.title || "Notification";
-
-  const message=document.createElement("p");
-  message.textContent=n.message || "";
-
-  const date=document.createElement("small");
-  date.textContent=new Date(n.created_at).toLocaleString("en-IN");
-
-  item.append(heading,message,date);
-  container.appendChild(item);
- });
+function money(value) {
+  return "₹" + Number(value || 0).toFixed(2);
 }
 
-async function loadOrders(){
- const {data:orders,error}=await db
-  .from("orders")
-  .select("id,total_amount,status,created_at")
-  .eq("customer_id",currentUser.id)
-  .order("created_at",{ascending:false});
-
- if(error){
-  document.getElementById("message").textContent=
-   "Orders could not be loaded: "+error.message;
-  document.getElementById("ordersList").innerHTML=
-   '<tr><td colspan="4">Unable to load orders.</td></tr>';
-  return;
- }
-
- const list=orders || [];
- 
-renderOrderTracking(list);
- 
-
- document.getElementById("totalOrders").textContent=list.length;
- document.getElementById("deliveredOrders").textContent=
-  list.filter(o=>o.status==="Delivered").length;
-
- const tbody=document.getElementById("ordersList");
- tbody.replaceChildren();
-
- if(!list.length){
-  const tr=document.createElement("tr");
-  const td=document.createElement("td");
-  td.colSpan=4;
-  td.className="empty";
-  td.textContent="No orders yet. Your orders will appear here.";
-  tr.appendChild(td);
-  tbody.appendChild(tr);
-  return;
- }
-
- list.forEach(o=>{
-  const tr=document.createElement("tr");
-
-  [
-   "#"+Number(o.id),
-   new Date(o.created_at).toLocaleDateString("en-IN"),
-   "₹"+Number(o.total_amount).toLocaleString("en-IN"),
-   o.status
-  ].forEach(value=>{
-   const td=document.createElement("td");
-   td.textContent=value;
-   tr.appendChild(td);
-  });
-
-  tbody.appendChild(tr);
- });
-}
- 
-
-function escapeInvoiceText(value){
- return String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+function showMessage(id, message, type) {
+  el(id).innerHTML = `<p class="${type}">${escapeHTML(message)}</p>`;
 }
 
-async function loadOrderHistory(list){
- const container=document.getElementById("invoiceHistory");
- container.replaceChildren();
- if(!list.length){
-  const empty=document.createElement("p");
-  empty.className="empty";
-  empty.textContent="Your order history will appear here after your first order.";
-  container.appendChild(empty);
-  return;
- }
- const {data:items,error}=await db.from("order_items")
-  .select("id,order_id,product_name,unit,quantity,unit_price,line_total")
-  .in("order_id",list.map(order=>order.id))
-  .order("id",{ascending:true});
- if(error){
-  const message=document.createElement("p");
-  message.className="invoice-error";
-  message.textContent="Order item details could not be loaded: "+error.message;
-  container.appendChild(message);
-  return;
- }
- const itemsByOrder={};
- (items||[]).forEach(item=>{
-  const key=String(item.order_id);
-  if(!itemsByOrder[key]) itemsByOrder[key]=[];
-  itemsByOrder[key].push(item);
- });
- list.forEach(order=>{
-  const card=document.createElement("div");
-  card.className="invoice-card";
-  const heading=document.createElement("h3");
-  heading.textContent="Order #"+order.id;
-  const meta=document.createElement("div");
-  meta.className="invoice-meta";
-  const date=document.createElement("span");
-  date.textContent="Date: "+new Date(order.created_at).toLocaleString("en-IN");
-  const status=document.createElement("span");
-  status.textContent="Status: "+order.status;
-  const amount=document.createElement("strong");
-  amount.textContent="Total: ₹"+Number(order.total_amount).toLocaleString("en-IN");
-  meta.append(date,status,amount);
-  const orderItems=itemsByOrder[String(order.id)]||[];
-  const summary=document.createElement("div");
-  summary.className="invoice-items";
-  summary.textContent=orderItems.length ? orderItems.map(item=>item.product_name+" × "+item.quantity+" "+(item.unit||"")).join(" • ") : "Item details are not available for this order.";
-  const button=document.createElement("button");
-  button.type="button";
-  button.className="invoice-button";
-  button.textContent="View / Save Invoice as PDF";
-  button.disabled=!orderItems.length;
-  button.addEventListener("click",()=>printOrderInvoice(order,orderItems));
-  card.append(heading,meta,summary,button);
-  container.appendChild(card);
- });
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("en-IN");
 }
 
-function printOrderInvoice(order,items){
- const profileName=document.getElementById("fullName").value.trim()||"Customer";
- const profilePhone=document.getElementById("phone").value.trim();
- const profileAddress=["address","area","city","pincode"].map(id=>document.getElementById(id).value.trim()).filter(Boolean).join(", ");
- const rows=items.map(item=>`<tr><td>${escapeInvoiceText(item.product_name)}</td><td>${escapeInvoiceText(item.unit||"-")}</td><td>${escapeInvoiceText(item.quantity)}</td><td>₹${Number(item.unit_price).toFixed(2)}</td><td>₹${Number(item.line_total).toFixed(2)}</td></tr>`).join("");
- const invoiceWindow=window.open("","_blank","width=850,height=900");
- if(!invoiceWindow){
-  document.getElementById("message").textContent="Invoice window was blocked. Allow pop-ups for this website and try again.";
-  return;
- }
- invoiceWindow.document.write(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Man Mohan Dairy Invoice #${escapeInvoiceText(order.id)}</title><style>
- body{font-family:Arial,sans-serif;color:#222;margin:32px}header{border-bottom:3px solid #174b35;padding-bottom:14px;margin-bottom:22px}h1{color:#174b35;margin:0 0 6px}.muted{color:#666;font-size:13px}.details{margin:18px 0;line-height:1.7}table{width:100%;border-collapse:collapse;margin-top:22px}th,td{padding:11px 8px;border-bottom:1px solid #ddd;text-align:left;font-size:13px}th{background:#edf5eb}.total{text-align:right;font-size:19px;font-weight:bold;margin-top:20px}.thanks{margin-top:35px;color:#174b35}@media print{body{margin:18mm}.no-print{display:none}}
- </style></head><body><header><h1>Man Mohan Dairy</h1><div class="muted">Customer Order Invoice</div></header><h2>Invoice for Order #${escapeInvoiceText(order.id)}</h2><div class="details"><strong>Order date:</strong> ${escapeInvoiceText(new Date(order.created_at).toLocaleString("en-IN"))}<br><strong>Order status:</strong> ${escapeInvoiceText(order.status)}<br><strong>Customer:</strong> ${escapeInvoiceText(profileName)}<br><strong>Phone:</strong> ${escapeInvoiceText(profilePhone||"Not provided")}<br><strong>Delivery address:</strong> ${escapeInvoiceText(profileAddress||"Not provided")}</div><table><thead><tr><th>Product</th><th>Unit</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table><div class="total">Order Total: ₹${Number(order.total_amount).toFixed(2)}</div><p class="thanks">Thank you for ordering from Man Mohan Dairy!</p><button class="no-print" onclick="window.print()">Print / Save as PDF</button></body></html>`);
- invoiceWindow.document.close();
+async function checkLogin() {
+  const { data, error } = await db.auth.getSession();
+
+  if (error || !data.session) {
+    window.location.href = "account.html";
+    return false;
+  }
+
+  currentUser = data.session.user;
+  el("userEmail").textContent = currentUser.email || "Customer account";
+  return true;
 }
 
-function subscribeToNotifications(){
- const container=document.getElementById("notificationsList");
+async function loadProfile() {
+  const { data, error } = await db
+    .from("customer_profiles")
+    .select("full_name,phone,address_line,area,city,pincode")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
 
- db.channel("customer-live-notifications")
-  .on(
-   "postgres_changes",
-   {
-    event:"INSERT",
-    schema:"public",
-    table:"notifications",
-    filter:"user_id=eq."+currentUser.id
-   },
-   async(payload)=>{
-    await loadNotifications();
-
-    container.scrollIntoView({
-     behavior:"smooth",
-     block:"nearest"
-    });
-   }
-  )
-  .subscribe((status)=>{
-   console.log("Notification subscription:",status);
-  });
-}
- 
-
-function renderOrderTracking(list) {
-  const container = document.getElementById("trackingList");
-  container.innerHTML = "";
-
-  if (!list.length) {
-    container.textContent = "No orders to track yet.";
+  if (error) {
+    showMessage("profileMessage", error.message, "error");
     return;
   }
 
-  const steps = [
-    "Pending",
-    "Confirmed",
-    "Processing",
-    "Out for Delivery",
-    "Delivered"
-  ];
+  if (!data) return;
 
-  list.forEach(order => {
-    const card = document.createElement("div");
-    card.className = "tracking-card";
-
-    const heading = document.createElement("h3");
-    heading.textContent = "Order #" + order.id;
-    card.appendChild(heading);
-
-    const status = document.createElement("p");
-    status.className = "tracking-status";
-    status.textContent = "Current Status: " + order.status;
-    card.appendChild(status);
-
-    if (order.status === "Cancelled") {
-      const message = document.createElement("p");
-      message.textContent = "This order has been cancelled.";
-      card.appendChild(message);
-    } else {
-      const current = steps.indexOf(order.status);
-      const progress = document.createElement("div");
-      progress.className = "tracking-steps";
-
-      steps.forEach((step, index) => {
-        const item = document.createElement("div");
-        item.className = "tracking-step";
-
-        if (current >= 0 && index <= current) {
-          item.classList.add("done");
-        }
-
-        const dot = document.createElement("div");
-        dot.className = "tracking-dot";
-
-        const label = document.createElement("span");
-        label.textContent = step;
-
-        item.appendChild(dot);
-        item.appendChild(label);
-        progress.appendChild(item);
-      });
-
-      card.appendChild(progress);
-    }
-
-    container.appendChild(card);
-  });
+  el("fullName").value = data.full_name || "";
+  el("phone").value = data.phone || "";
+  el("addressLine").value = data.address_line || "";
+  el("area").value = data.area || "";
+  el("city").value = data.city || "";
+  el("pincode").value = data.pincode || "";
 }
 
-  
+el("profileForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const profile = {
+    user_id: currentUser.id,
+    full_name: el("fullName").value.trim(),
+    phone: el("phone").value.trim(),
+    address_line: el("addressLine").value.trim(),
+    area: el("area").value.trim(),
+    city: el("city").value.trim(),
+    pincode: el("pincode").value.trim(),
+    updated_at: new Date().toISOString()
+  };
+
+  const { error } = await db
+    .from("customer_profiles")
+    .upsert(profile, { onConflict: "user_id" });
+
+  if (error) {
+    showMessage("profileMessage", error.message, "error");
+  } else {
+    showMessage("profileMessage", "Profile saved successfully.", "success");
+  }
+});
+
+async function loadNotifications() {
+  const { data, error } = await db
+    .from("notifications")
+    .select("id,title,message,is_read,created_at")
+    .eq("user_id", currentUser.id)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  if (error) {
+    el("notifications").innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    el("notifications").innerHTML =
+      '<p class="empty">No notifications yet.</p>';
+    return;
+  }
+
+  el("notifications").innerHTML = data.map(item => `
+    <div class="notice">
+      <strong>${escapeHTML(item.title || "Order Update")}</strong>
+      <p>${escapeHTML(item.message || "")}</p>
+      <div class="muted">${formatDate(item.created_at)}</div>
+    </div>
+  `).join("");
+}
+
+function renderOrderTracking(orders) {
+  if (!orders.length) {
+    el("orderTracking").innerHTML =
+      '<p class="empty">You have no orders to track yet.</p>';
+    return;
+  }
+
+  el("orderTracking").innerHTML = orders.slice(0, 5).map(order => `
+    <div class="order">
+      <strong>Order #${escapeHTML(order.id)}</strong>
+      <p>Status: <span class="status">${escapeHTML(order.status || "Pending")}</span></p>
+      <p class="muted">Placed: ${formatDate(order.created_at)}</p>
+      <p>Total: <strong>${money(order.total_amount)}</strong></p>
+    </div>
+  `).join("");
+}
+
+async function loadOrders() {
+  const { data, error } = await db
+    .from("orders")
+    .select("id,total_amount,status,created_at")
+    .eq("customer_id", currentUser.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    el("ordersList").innerHTML =
+      `<tr><td colspan="4" class="error">${escapeHTML(error.message)}</td></tr>`;
+    el("orderTracking").innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+    el("invoiceHistory").innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+    return;
+  }
+
+  currentOrders = data || [];
+
+  if (!currentOrders.length) {
+    el("ordersList").innerHTML =
+      '<tr><td colspan="4" class="empty">No orders found.</td></tr>';
+  } else {
+    el("ordersList").innerHTML = currentOrders.map(order => `
+      <tr>
+        <td>#${escapeHTML(order.id)}</td>
+        <td>${formatDate(order.created_at)}</td>
+        <td>${money(order.total_amount)}</td>
+        <td><span class="status">${escapeHTML(order.status || "Pending")}</span></td>
+      </tr>
+    `).join("");
+  }
+
+  renderOrderTracking(currentOrders);
+
+  // Important: load order history after orders are fetched.
+  await loadOrderHistory(currentOrders);
+}
+
+async function loadOrderHistory(orders) {
+  const container = el("invoiceHistory");
+
+  if (!orders.length) {
+    container.innerHTML = '<p class="empty">No order history available yet.</p>';
+    return;
+  }
+
+  const ids = orders.map(order => order.id);
+
+  const { data, error } = await db
+    .from("order_items")
+    .select("id,order_id,product_name,unit,quantity,unit_price,line_total")
+    .in("order_id", ids)
+    .order("id", { ascending: true });
+
+  if (error) {
+    container.innerHTML =
+      `<p class="error">Order item details could not be loaded: ${escapeHTML(error.message)}</p>`;
+    return;
+  }
+
+  orderItemsByOrder = {};
+
+  (data || []).forEach(item => {
+    if (!orderItemsByOrder[item.order_id]) {
+      orderItemsByOrder[item.order_id] = [];
+    }
+    orderItemsByOrder[item.order_id].push(item);
+  });
+
+  container.innerHTML = orders.map(order => {
+    const items = orderItemsByOrder[order.id] || [];
+    const hasItems = items.length > 0;
+
+    return `
+      <div class="order">
+        <strong>Order #${escapeHTML(order.id)}</strong>
+        <p class="muted">${formatDate(order.created_at)}</p>
+        <p>Status: <span class="status">${escapeHTML(order.status || "Pending")}</span></p>
+        <p>Total: <strong>${money(order.total_amount)}</strong></p>
+        <p class="muted">${hasItems ? items.length + " item(s)" : "Item details unavailable"}</p>
+        <button ${hasItems ? "" : "disabled"}
+          onclick="printOrderInvoice('${escapeHTML(order.id)}')">
+          Print / Save Invoice as PDF
+        </button>
+      </div>
+    `;
+  }).join("");
+}
+
+function printOrderInvoice(orderId) {
+  const order = currentOrders.find(item => String(item.id) === String(orderId));
+  const items = orderItemsByOrder[orderId] || [];
+
+  if (!order || !items.length) {
+    alert("Invoice details are not available for this order.");
+    return;
+  }
+
+  const customerName = el("fullName").value.trim() || currentUser.email || "Customer";
+  const address = [
+    el("addressLine").value,
+    el("area").value,
+    el("city").value,
+    el("pincode").value
+  ].filter(Boolean).join(", ");
+
+  const rows = items.map(item => `
+    <tr>
+      <td>${escapeHTML(item.product_name)}</td>
+      <td>${escapeHTML(item.unit || "")}</td>
+      <td>${escapeHTML(item.quantity)}</td>
+      <td>${money(item.unit_price)}</td>
+      <td>${money(item.line_total)}</td>
+    </tr>
+  `).join("");
+
+  const invoiceWindow = window.open("", "_blank");
+
+  if (!invoiceWindow) {
+    alert("Please allow pop-ups for this website to print your invoice.");
+    return;
+  }
+
+  invoiceWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Invoice - Order ${escapeHTML(order.id)}</title>
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>
+        body{font-family:Arial,sans-serif;color:#222;padding:25px}
+        h1{color:#174b35}
+        .line{border-top:2px solid #174b35;margin:18px 0}
+        table{width:100%;border-collapse:collapse;margin-top:20px}
+        th,td{padding:10px;border:1px solid #ddd;text-align:left}
+        th{background:#edf5ef}
+        .total{text-align:right;font-size:19px;font-weight:bold;margin-top:20px}
+        @media print{button{display:none}}
+      </style>
+    </head>
+    <body>
+      <h1>Man Mohan Dairy</h1>
+      <p>Customer Invoice</p>
+      <div class="line"></div>
+      <p><strong>Invoice / Order No:</strong> #${escapeHTML(order.id)}</p>
+      <p><strong>Date:</strong> ${formatDate(order.created_at)}</p>
+      <p><strong>Customer:</strong> ${escapeHTML(customerName)}</p>
+      <p><strong>Email:</strong> ${escapeHTML(currentUser.email || "")}</p>
+      <p><strong>Address:</strong> ${escapeHTML(address || "Not provided")}</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th><th>Unit</th><th>Qty</th><th>Price</th><th>Amount</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="total">Grand Total: ${money(order.total_amount)}</div>
+      <p>Order Status: ${escapeHTML(order.status || "Pending")}</p>
+      <div class="line"></div>
+      <p>Thank you for choosing Man Mohan Dairy!</p>
+      <button onclick="window.print()">Print / Save as PDF</button>
+    </body>
+    </html>
+  `);
+
+  invoiceWindow.document.close();
+}
+
 function subscribeToOrderUpdates() {
-  db.channel("customer-live-orders")
-    .on(
-      "postgres_changes",
-      {
-        event: "UPDATE",
-        schema: "public",
-        table: "orders",
-        filter: "customer_id=eq." + currentUser.id
-      },
-      async () => {
-        await loadOrders();
-      }
-    )
+  db.channel("customer-orders-" + currentUser.id)
+    .on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "orders",
+      filter: "customer_id=eq." + currentUser.id
+    }, () => {
+      loadOrders();
+      loadNotifications();
+    })
+    .subscribe();
+
+  db.channel("customer-notifications-" + currentUser.id)
+    .on("postgres_changes", {
+      event: "INSERT",
+      schema: "public",
+      table: "notifications",
+      filter: "user_id=eq." + currentUser.id
+    }, () => {
+      loadNotifications();
+    })
     .subscribe();
 }
-  
- async function initDashboard(){
- const {data,error}=await db.auth.getUser();
 
- if(error || !data.user){
-  window.location.href="account.html";
-  return;
- }
+async function logout() {
+  const { error } = await db.auth.signOut();
 
- currentUser=data.user;
+  if (error) {
+    alert("Logout failed: " + error.message);
+    return;
+  }
 
- document.getElementById("customerName").textContent=
-  currentUser.user_metadata?.full_name || "Customer";
-
- document.getElementById("customerEmail").textContent=
-  currentUser.email || "";
-
- await loadProfile();
- await loadNotifications();
- await loadOrders();
-subscribeToNotifications();
-subscribeToOrderUpdates();
+  window.location.href = "account.html";
 }
- 
-document.getElementById("profileForm")
- .addEventListener("submit",saveProfile);
 
-document.getElementById("logout").addEventListener("click",async()=>{
- const {error}=await db.auth.signOut();
+async function initDashboard() {
+  const loggedIn = await checkLogin();
+  if (!loggedIn) return;
 
- if(error){
-  document.getElementById("message").textContent=error.message;
-  return;
- }
+  await Promise.all([
+    loadProfile(),
+    loadNotifications(),
+    loadOrders()
+  ]);
 
- window.location.href="account.html";
-});
+  subscribeToOrderUpdates();
+}
 
 initDashboard();
 </script>
