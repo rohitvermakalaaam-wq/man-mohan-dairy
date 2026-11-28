@@ -23,11 +23,25 @@ table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee;font-size:14px}
 .empty{color:#777;text-align:center;padding:20px}
 #message,#profileMessage{color:#a33}
-@media(max-width:500px){.stats{grid-template-columns:1fr}th,td{font-size:12px;padding:9px 4px}}
+.notification{padding:15px;border:1px solid #e5ebdf;border-radius:10px;margin-bottom:12px;background:#f9fcf7}
+.notification.unread{border-left:4px solid #17613a;background:#edf5eb}
+.notification h3{margin:0 0 8px;font-size:16px}
+.notification p{margin:0 0 8px;font-size:14px;line-height:1.5}
+.notification small{color:#777}
+.unread-count{background:#17613a;color:white;padding:4px 9px;border-radius:20px;font-size:12px}
+@media(max-width:500px){
+.stats{grid-template-columns:1fr}
+th,td{font-size:12px;padding:9px 4px}
+}
 </style>
 </head>
 <body>
-<header><h2>🥛 Man Mohan Dairy</h2><p>Customer Dashboard</p></header>
+
+<header>
+<h2>🥛 Man Mohan Dairy</h2>
+<p>Customer Dashboard</p>
+</header>
+
 <main>
 
 <div class="card">
@@ -39,8 +53,8 @@ th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee;font-size:14
 
 <div class="card">
 <h2>My Profile & Delivery Address</h2>
-
 <form id="profileForm">
+
 <label>Full Name</label>
 <input id="fullName" type="text" required placeholder="Enter your full name">
 
@@ -73,11 +87,30 @@ th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee;font-size:14
 </div>
 
 <div class="card">
+<h2>
+My Notifications
+<span id="unreadCount" class="unread-count">0 unread</span>
+</h2>
+<div id="notificationsList">
+<p class="empty">Loading notifications...</p>
+</div>
+</div>
+
+<div class="card">
 <h2>My Orders</h2>
 <div style="overflow-x:auto">
 <table>
-<thead><tr><th>Order ID</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead>
-<tbody id="ordersList"><tr><td colspan="4" class="empty">Loading orders...</td></tr></tbody>
+<thead>
+<tr>
+<th>Order ID</th>
+<th>Date</th>
+<th>Amount</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody id="ordersList">
+<tr><td colspan="4" class="empty">Loading orders...</td></tr>
+</tbody>
 </table>
 </div>
 </div>
@@ -112,6 +145,8 @@ async function loadProfile(){
   document.getElementById("area").value=data.area || "";
   document.getElementById("city").value=data.city || "";
   document.getElementById("pincode").value=data.pincode || "";
+  document.getElementById("customerName").textContent=
+   data.full_name || "Customer";
  }
 }
 
@@ -153,6 +188,108 @@ async function saveProfile(e){
  message.textContent="Profile saved successfully!";
 }
 
+async function loadNotifications(){
+ const container=document.getElementById("notificationsList");
+ const count=document.getElementById("unreadCount");
+
+ const {data,error}=await db
+  .from("notifications")
+  .select("id,title,message,is_read,created_at")
+  .eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false})
+  .limit(50);
+
+ if(error){
+  container.textContent="Notifications could not be loaded: "+error.message;
+  count.textContent="Unavailable";
+  return;
+ }
+
+ const notifications=data || [];
+ const unread=notifications.filter(n=>!n.is_read).length;
+
+ count.textContent=unread+" unread";
+ container.replaceChildren();
+
+ if(!notifications.length){
+  const empty=document.createElement("p");
+  empty.className="empty";
+  empty.textContent="No notifications yet. Your order updates will appear here.";
+  container.appendChild(empty);
+  return;
+ }
+
+ notifications.forEach(n=>{
+  const item=document.createElement("div");
+  item.className="notification"+(n.is_read?"":" unread");
+
+  const heading=document.createElement("h3");
+  heading.textContent=n.title || "Notification";
+
+  const message=document.createElement("p");
+  message.textContent=n.message || "";
+
+  const date=document.createElement("small");
+  date.textContent=new Date(n.created_at).toLocaleString("en-IN");
+
+  item.append(heading,message,date);
+  container.appendChild(item);
+ });
+}
+
+async function loadOrders(){
+ const {data:orders,error}=await db
+  .from("orders")
+  .select("id,total_amount,status,created_at")
+  .eq("customer_id",currentUser.id)
+  .order("created_at",{ascending:false});
+
+ if(error){
+  document.getElementById("message").textContent=
+   "Orders could not be loaded: "+error.message;
+  document.getElementById("ordersList").innerHTML=
+   '<tr><td colspan="4">Unable to load orders.</td></tr>';
+  return;
+ }
+
+ const list=orders || [];
+
+ document.getElementById("totalOrders").textContent=list.length;
+ document.getElementById("deliveredOrders").textContent=
+  list.filter(o=>o.status==="Delivered").length;
+
+ const tbody=document.getElementById("ordersList");
+ tbody.replaceChildren();
+
+ if(!list.length){
+  const tr=document.createElement("tr");
+  const td=document.createElement("td");
+  td.colSpan=4;
+  td.className="empty";
+  td.textContent="No orders yet. Your orders will appear here.";
+  tr.appendChild(td);
+  tbody.appendChild(tr);
+  return;
+ }
+
+ list.forEach(o=>{
+  const tr=document.createElement("tr");
+
+  [
+   "#"+Number(o.id),
+   new Date(o.created_at).toLocaleDateString("en-IN"),
+   "₹"+Number(o.total_amount).toLocaleString("en-IN"),
+   o.status
+  ].forEach(value=>{
+   const td=document.createElement("td");
+   td.textContent=value;
+   tr.appendChild(td);
+  });
+
+  tbody.appendChild(tr);
+ });
+}
+
 async function initDashboard(){
  const {data,error}=await db.auth.getUser();
 
@@ -165,44 +302,13 @@ async function initDashboard(){
 
  document.getElementById("customerName").textContent=
   currentUser.user_metadata?.full_name || "Customer";
+
  document.getElementById("customerEmail").textContent=
   currentUser.email || "";
 
  await loadProfile();
-
- const {data:orders,error:orderError}=await db
-  .from("orders")
-  .select("id,total_amount,status,created_at")
-  .eq("customer_id",currentUser.id)
-  .order("created_at",{ascending:false});
-
- if(orderError){
-  document.getElementById("message").textContent=
-   "Orders could not be loaded: "+orderError.message;
-  document.getElementById("ordersList").innerHTML=
-   '<tr><td colspan="4">Unable to load orders.</td></tr>';
-  return;
- }
-
- const list=orders || [];
- document.getElementById("totalOrders").textContent=list.length;
- document.getElementById("deliveredOrders").textContent=
-  list.filter(o=>o.status==="Delivered").length;
-
- const tbody=document.getElementById("ordersList");
-
- if(!list.length){
-  tbody.innerHTML='<tr><td colspan="4" class="empty">No orders yet. Your orders will appear here.</td></tr>';
-  return;
- }
-
- tbody.innerHTML=list.map(o=>`
- <tr>
- <td>#${Number(o.id)}</td>
- <td>${new Date(o.created_at).toLocaleDateString("en-IN")}</td>
- <td>₹${Number(o.total_amount).toLocaleString("en-IN")}</td>
- <td>${o.status}</td>
- </tr>`).join("");
+ await loadNotifications();
+ await loadOrders();
 }
 
 document.getElementById("profileForm")
@@ -210,10 +316,12 @@ document.getElementById("profileForm")
 
 document.getElementById("logout").addEventListener("click",async()=>{
  const {error}=await db.auth.signOut();
+
  if(error){
   document.getElementById("message").textContent=error.message;
   return;
  }
+
  window.location.href="account.html";
 });
 
