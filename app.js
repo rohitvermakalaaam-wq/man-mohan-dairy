@@ -175,13 +175,16 @@ function renderCart() {
         const p = products.find(x => String(x.id) === id);
         if (!p) return "";
 
+        const itemTotal = p.price * q;
         const plusDisabled = p.trackStock && q >= p.stockQuantity;
 
         return `
           <div class="cart-row">
             <div>
               <strong>${escapeHTML(p.name)}</strong>
-              <small>${money(p.price)} each</small>
+              <small>${money(p.price)} / ${escapeHTML(p.unit)}</small>
+              <small>Quantity: ${q}</small>
+              <strong>Item Total: ${money(itemTotal)}</strong>
               ${p.trackStock ? `<small>${p.stockQuantity} in stock</small>` : ""}
             </div>
 
