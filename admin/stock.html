@@ -1,0 +1,306 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Management | Man Mohan Dairy</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f5;color:#19372a;font-family:Arial,sans-serif}
+header{background:#174b35;color:white;padding:20px}
+header h2{margin:0 0 6px}
+header p{margin:0;color:#d7e8dc}
+main{max-width:1100px;margin:25px auto;padding:0 15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat,.panel{background:white;padding:18px;border-radius:12px;box-shadow:0 2px 10px #0000000b}
+.stat strong{display:block;font-size:27px;margin-top:8px}
+.panel{margin-top:20px}
+input,button{font:inherit}
+input[type="search"],input[type="number"]{width:100%;padding:11px;border:1px solid #ccd8d0;border-radius:7px}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{padding:12px 9px;border-bottom:1px solid #e7ece8;text-align:left}
+th{background:#f5f8f6}
+td input{min-width:75px;max-width:105px}
+button{border:0;border-radius:7px;padding:10px 14px;background:#17633e;color:white;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.save{background:#17633e}
+.status{font-size:12px;font-weight:bold;padding:5px 8px;border-radius:20px;display:inline-block}
+.good{background:#e1f5e8;color:#17633e}
+.low{background:#fff0d4;color:#986000}
+.out{background:#ffe3e3;color:#a52323}
+.muted{color:#68776d;font-size:13px}
+.product-name{font-weight:bold}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.controls input{flex:1;min-width:180px}
+.error{color:#a52323}
+.success{color:#17633e}
+.toggle{width:18px;height:18px}
+#message{margin-top:12px;font-size:14px}
+.table-wrap{overflow-x:auto}
+@media(max-width:650px){
+.stats{grid-template-columns:1fr}
+th,td{padding:10px 7px;font-size:13px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>Man Mohan Dairy</h2>
+  <p>Admin Stock Management</p>
+</header>
+
+<main>
+
+  <div class="stats">
+    <div class="stat">
+      Total Products
+      <strong id="totalProducts">0</strong>
+    </div>
+    <div class="stat">
+      Low Stock
+      <strong id="lowStock">0</strong>
+    </div>
+    <div class="stat">
+      Out of Stock
+      <strong id="outStock">0</strong>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h3>Manage Product Stock</h3>
+    <div class="controls">
+      <input type="search" id="search" placeholder="Search product...">
+      <button onclick="loadProducts()">Refresh</button>
+    </div>
+
+    <p class="muted">
+      Stock tracking OFF रहने पर quantity के आधार पर product unavailable नहीं होगा।
+      Tracking ON करने पर stock zero होने पर product unavailable होगा।
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Quantity</th>
+            <th>Low Stock At</th>
+            <th>Track Stock</th>
+            <th>Status</th>
+            <th>Save</th>
+          </tr>
+        </thead>
+        <tbody id="stockTable">
+          <tr><td colspan="6">Loading products...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="message"></div>
+  </section>
+
+</main>
+
+<script>
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let products = [];
+
+function showMessage(message, type="") {
+  const box = document.getElementById("message");
+  box.className = type;
+  box.textContent = message;
+}
+
+async function checkAdmin() {
+  const {data:{session}, error} = await db.auth.getSession();
+
+  if (error || !session) {
+    document.body.innerHTML =
+      "<main><h2>Admin Login Required</h2><p>Please login through the Admin Panel first.</p><a href='index.html'>Go to Admin Login</a></main>";
+    return false;
+  }
+
+  const {data, error:adminError} = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+
+  if (adminError || !data) {
+    document.body.innerHTML =
+      "<main><h2>Access Denied</h2><p>You are not authorized to manage stock.</p></main>";
+    return false;
+  }
+
+  return true;
+}
+
+function getStockStatus(product) {
+  if (product.track_stock && product.stock_quantity <= 0) {
+    return '<span class="status out">Out of Stock</span>';
+  }
+
+  if (product.track_stock &&
+      product.stock_quantity <= product.low_stock_threshold) {
+    return '<span class="status low">Low Stock</span>';
+  }
+
+  return '<span class="status good">In Stock</span>';
+}
+
+function updateSummary() {
+  document.getElementById("totalProducts").textContent = products.length;
+
+  document.getElementById("lowStock").textContent =
+    products.filter(p =>
+      p.track_stock &&
+      p.stock_quantity > 0 &&
+      p.stock_quantity <= p.low_stock_threshold
+    ).length;
+
+  document.getElementById("outStock").textContent =
+    products.filter(p =>
+      p.track_stock && p.stock_quantity <= 0
+    ).length;
+}
+
+function renderProducts() {
+  const search = document.getElementById("search").value.toLowerCase();
+
+  const filtered = products.filter(p =>
+    (p.name || "").toLowerCase().includes(search)
+  );
+
+  const tbody = document.getElementById("stockTable");
+
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="6">No products found.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(p => `
+    <tr>
+      <td>
+        <div class="product-name">${escapeHTML(p.name || "")}</div>
+        <div class="muted">${escapeHTML(p.unit || "")}</div>
+      </td>
+
+      <td>
+        <input type="number" min="0"
+          id="qty-${p.id}"
+          value="${p.stock_quantity}">
+      </td>
+
+      <td>
+        <input type="number" min="0"
+          id="threshold-${p.id}"
+          value="${p.low_stock_threshold}">
+      </td>
+
+      <td>
+        <input class="toggle" type="checkbox"
+          id="track-${p.id}"
+          ${p.track_stock ? "checked" : ""}>
+      </td>
+
+      <td>${getStockStatus(p)}</td>
+
+      <td>
+        <button class="save" onclick="saveStock(${p.id})">
+          Save
+        </button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+}
+
+async function loadProducts() {
+  showMessage("Loading stock...");
+
+  const {data, error} = await db
+    .from("products")
+    .select("id,name,unit,stock_quantity,low_stock_threshold,track_stock,is_available")
+    .order("id", {ascending:true});
+
+  if (error) {
+    showMessage("Products error: " + error.message, "error");
+    return;
+  }
+
+  products = data || [];
+  updateSummary();
+  renderProducts();
+  showMessage("Stock information loaded.", "success");
+}
+
+async function saveStock(id) {
+  const quantityInput = document.getElementById("qty-" + id);
+  const thresholdInput = document.getElementById("threshold-" + id);
+  const trackInput = document.getElementById("track-" + id);
+
+  const quantity = Number(quantityInput.value);
+  const threshold = Number(thresholdInput.value);
+  const track = trackInput.checked;
+
+  if (!Number.isInteger(quantity) || quantity < 0 ||
+      !Number.isInteger(threshold) || threshold < 0) {
+    showMessage("Please enter valid non-negative whole numbers.", "error");
+    return;
+  }
+
+  const product = products.find(p => p.id === id);
+  if (!product) return;
+
+  const newAvailability = track && quantity <= 0
+    ? false
+    : product.is_available;
+
+  const {error} = await db
+    .from("products")
+    .update({
+      stock_quantity: quantity,
+      low_stock_threshold: threshold,
+      track_stock: track,
+      is_available: newAvailability
+    })
+    .eq("id", id);
+
+  if (error) {
+    showMessage("Save error: " + error.message, "error");
+    return;
+  }
+
+  showMessage("Stock updated successfully.", "success");
+  await loadProducts();
+}
+
+document.getElementById("search").addEventListener("input", renderProducts);
+
+(async function init() {
+  const allowed = await checkAdmin();
+  if (allowed) await loadProducts();
+})();
+</script>
+
+</body>
+</html>
