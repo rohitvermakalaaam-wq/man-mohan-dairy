@@ -28,12 +28,14 @@ button:disabled{opacity:.6;cursor:not-allowed}
 table{width:100%;border-collapse:collapse;min-width:650px}
 th,td{padding:12px;border-bottom:1px solid #e5ece6;text-align:left;font-size:14px}
 th{background:#f0f5f1}
-.notice{padding:12px;border-radius:7px;margin-bottom:14px;display:none}
+.notice{padding:12px;border-radius:7px;margin-bottom:14px;display:none;overflow-wrap:anywhere}
 .notice.error{background:#ffe9e7;color:#8c2119}
 .notice.success{background:#e5f5e9;color:#176335}
+.notice.warning{background:#fff3d9;color:#795000}
 .muted{color:#6b786f;font-size:13px}
 .empty{text-align:center;padding:22px;color:#6b786f}
 #loginBox{max-width:420px;margin:60px auto}
+.status{font-size:12px;color:#6b786f}
 @media(max-width:500px){header{padding:16px}.panel{padding:13px}}
 </style>
 </head>
@@ -53,7 +55,7 @@ th{background:#f0f5f1}
     <br><br>
     <input id="password" type="password" placeholder="Password">
     <br><br>
-    <button onclick="login()">Login</button>
+    <button id="loginButton" onclick="login()">Login</button>
   </section>
 
   <section id="paymentApp" style="display:none">
@@ -80,6 +82,7 @@ th{background:#f0f5f1}
 
     <div class="panel">
       <h3>Record Farmer Payment</h3>
+
       <form id="paymentForm">
         <div class="grid">
           <div>
@@ -88,14 +91,17 @@ th{background:#f0f5f1}
               <option value="">Loading farmers...</option>
             </select>
           </div>
+
           <div>
             <label for="paymentDate">Payment Date</label>
             <input type="date" id="paymentDate" required>
           </div>
+
           <div>
             <label for="paymentAmount">Payment Amount (₹)</label>
             <input type="number" id="paymentAmount" min="0.01" step="0.01" required placeholder="Enter amount">
           </div>
+
           <div>
             <label for="paymentMethod">Payment Method</label>
             <select id="paymentMethod" required>
@@ -105,16 +111,20 @@ th{background:#f0f5f1}
               <option value="Other">Other</option>
             </select>
           </div>
+
           <div>
             <label for="referenceNumber">Reference Number (Optional)</label>
-            <input id="referenceNumber" type="text" placeholder="Transaction/reference number">
+            <input id="referenceNumber" type="text" maxlength="150" placeholder="Transaction/reference number">
           </div>
         </div>
+
         <br>
         <label for="paymentNotes">Notes (Optional)</label>
         <textarea id="paymentNotes" maxlength="500" placeholder="Payment details"></textarea>
+
         <br><br>
         <p class="muted" id="farmerBalance">Select a farmer to see pending balance.</p>
+
         <button id="saveButton" type="submit">Save Payment</button>
       </form>
     </div>
@@ -148,6 +158,7 @@ th{background:#f0f5f1}
           </select>
         </div>
       </div>
+
       <br>
       <div class="table-wrap">
         <table>
@@ -165,6 +176,7 @@ th{background:#f0f5f1}
           </tbody>
         </table>
       </div>
+      <p class="status" id="historyCount"></p>
     </div>
 
     <button class="secondary" onclick="logout()">Logout</button>
@@ -178,11 +190,21 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let milkRecords = [];
 let paymentRecords = [];
+let supplierRecords = [];
 let farmers = [];
 let balances = [];
+let savingPayment = false;
 
 const $ = id => document.getElementById(id);
 const money = value => "₹" + Number(value || 0).toFixed(2);
+
+function localDate() {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -204,12 +226,41 @@ function hideNotice() {
   $("notice").style.display = "none";
 }
 
-async function initialise() {
-  const { data: { session } } = await db.auth.getSession();
+async function fetchAll(table, columns, orderColumn = "id") {
+  const pageSize = 1000;
+  let allRows = [];
+  let from = 0;
+
+  while (true) {
+    let query = db.from(table).select(columns);
+
+    if (orderColumn) {
+      query = query.order(orderColumn, { ascending: true });
+    }
+
+    const { data, error } = await query.range(from, from + pageSize - 1);
+
+    if (error) throw error;
+
+    const rows = data || [];
+    allRows = allRows.concat(rows);
+
+    if (rows.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return allRows;
+}
+
+async function checkAdmin() {
+  const { data: { session }, error: sessionError } = await db.auth.getSession();
+
+  if (sessionError) throw sessionError;
 
   if (!session) {
     $("loginBox").style.display = "block";
-    return;
+    $("paymentApp").style.display = "none";
+    return false;
   }
 
   const { data: admin, error } = await db
@@ -221,12 +272,24 @@ async function initialise() {
   if (error || !admin) {
     await db.auth.signOut();
     $("loginBox").style.display = "block";
-    $("loginMessage").textContent = "This account does not have admin access.";
-    return;
+    $("paymentApp").style.display = "none";
+    $("loginMessage").textContent =
+      error ? "Admin verification failed: " + error.message :
+      "This account does not have admin access.";
+    return false;
   }
 
+  return true;
+}
+
+async function initialise() {
+  const allowed = await checkAdmin();
+  if (!allowed) return;
+
+  $("loginBox").style.display = "none";
   $("paymentApp").style.display = "block";
-  $("paymentDate").value = new Date().toLocaleDateString("en-CA");
+  $("paymentDate").value = localDate();
+
   await loadData();
 }
 
@@ -239,15 +302,25 @@ async function login() {
     return;
   }
 
+  $("loginButton").disabled = true;
+  $("loginButton").textContent = "Logging in...";
+
   const { error } = await db.auth.signInWithPassword({ email, password });
+
+  $("loginButton").disabled = false;
+  $("loginButton").textContent = "Login";
 
   if (error) {
     $("loginMessage").textContent = error.message;
     return;
   }
 
-  $("loginMessage").textContent = "Login successful. Loading...";
-  await initialise();
+  try {
+    await initialise();
+  } catch (error) {
+    $("loginBox").style.display = "block";
+    $("loginMessage").textContent = error.message;
+  }
 }
 
 async function logout() {
@@ -258,36 +331,48 @@ async function logout() {
 async function loadData() {
   hideNotice();
 
-  const [milkResult, paymentResult] = await Promise.all([
-    db.from("milk_collections")
-      .select("farmer_id, farmer_name, quantity_litres, total_amount"),
-    db.from("farmer_payments")
-      .select("id, farmer_id, farmer_name, payment_date, amount, payment_method, reference_number, notes")
-      .order("payment_date", { ascending: false })
-      .order("id", { ascending: false })
-  ]);
+  try {
+    const [milk, payments, suppliers] = await Promise.all([
+      fetchAll(
+        "milk_collections",
+        "farmer_id,farmer_name,quantity_litres,total_amount",
+        "id"
+      ),
+      fetchAll(
+        "farmer_payments",
+        "id,farmer_id,farmer_name,payment_date,amount,payment_method,reference_number,notes",
+        "id"
+      ),
+      fetchAll(
+        "suppliers",
+        "id,name,is_active",
+        "id"
+      )
+    ]);
 
-  if (milkResult.error) {
-    notice("Milk collection records could not be loaded: " + milkResult.error.message, "error");
-    return;
+    milkRecords = milk;
+    paymentRecords = payments.sort((a, b) => {
+      const dateCompare = String(b.payment_date || "").localeCompare(String(a.payment_date || ""));
+      return dateCompare || Number(b.id || 0) - Number(a.id || 0);
+    });
+
+    supplierRecords = suppliers;
+
+    buildFarmerBalances();
+    renderAll();
+
+  } catch (error) {
+    notice("Data could not be loaded: " + error.message, "error");
   }
-
-  if (paymentResult.error) {
-    notice("Payment records could not be loaded: " + paymentResult.error.message, "error");
-    return;
-  }
-
-  milkRecords = milkResult.data || [];
-  paymentRecords = paymentResult.data || [];
-
-  buildFarmerBalances();
-  renderAll();
 }
 
 function farmerKey(record) {
-  return record.farmer_id !== null && record.farmer_id !== undefined
-    ? "id:" + record.farmer_id
-    : "name:" + String(record.farmer_name || "Unknown Farmer").trim().toLowerCase();
+  if (record.farmer_id !== null && record.farmer_id !== undefined) {
+    return "id:" + record.farmer_id;
+  }
+
+  return "name:" + String(record.farmer_name || "Unknown Farmer")
+    .trim().toLowerCase();
 }
 
 function buildFarmerBalances() {
@@ -295,18 +380,32 @@ function buildFarmerBalances() {
 
   function getEntry(record) {
     const key = farmerKey(record);
+
     if (!map.has(key)) {
       map.set(key, {
         key,
         farmer_id: record.farmer_id ?? null,
         farmer_name: record.farmer_name || "Unknown Farmer",
+        is_active: true,
         milkValue: 0,
         litres: 0,
         paid: 0
       });
     }
+
     return map.get(key);
   }
+
+  // Include every supplier, even if no transactions exist yet.
+  supplierRecords.forEach(supplier => {
+    const entry = getEntry({
+      farmer_id: supplier.id,
+      farmer_name: supplier.name
+    });
+
+    entry.farmer_name = supplier.name;
+    entry.is_active = supplier.is_active;
+  });
 
   milkRecords.forEach(record => {
     const entry = getEntry(record);
@@ -322,7 +421,9 @@ function buildFarmerBalances() {
   balances = [...map.values()].map(entry => ({
     ...entry,
     pending: entry.milkValue - entry.paid
-  })).sort((a, b) => a.farmer_name.localeCompare(b.farmer_name));
+  })).sort((a, b) =>
+    a.farmer_name.localeCompare(b.farmer_name)
+  );
 
   farmers = balances;
 }
@@ -340,16 +441,19 @@ function renderAll() {
   $("summaryRows").innerHTML = balances.length
     ? balances.map(f => `
         <tr>
-          <td>${escapeHTML(f.farmer_name)}</td>
+          <td>
+            ${escapeHTML(f.farmer_name)}
+            ${f.is_active === false ? '<br><span class="status">Inactive farmer</span>' : ""}
+          </td>
           <td>${money(f.milkValue)}</td>
           <td>${money(f.paid)}</td>
           <td>${money(f.pending)}</td>
         </tr>
       `).join("")
-    : '<tr><td colspan="4" class="empty">No farmer collection records found.</td></tr>';
+    : '<tr><td colspan="4" class="empty">No farmers found.</td></tr>';
 
-  const options = balances.map((f, index) =>
-    `<option value="${index}">${escapeHTML(f.farmer_name)}</option>`
+  const options = balances.map(f =>
+    `<option value="${escapeHTML(f.key)}">${escapeHTML(f.farmer_name)}${f.is_active === false ? " (Inactive)" : ""}</option>`
   ).join("");
 
   $("farmerSelect").innerHTML =
@@ -358,18 +462,32 @@ function renderAll() {
   $("historyFarmer").innerHTML =
     '<option value="">All Farmers</option>' + options;
 
+  updateFarmerBalance();
   renderHistory();
+}
+
+function getSelectedFarmer() {
+  const key = $("farmerSelect").value;
+  return farmers.find(f => f.key === key) || null;
+}
+
+function updateFarmerBalance() {
+  const farmer = getSelectedFarmer();
+
+  $("farmerBalance").textContent = farmer
+    ? "Milk value: " + money(farmer.milkValue) +
+      " | Paid: " + money(farmer.paid) +
+      " | Pending: " + money(farmer.pending)
+    : "Select a farmer to see pending balance.";
 }
 
 function renderHistory() {
   const selected = $("historyFarmer").value;
+
   let records = paymentRecords;
 
-  if (selected !== "") {
-    const farmer = farmers[Number(selected)];
-    if (farmer) {
-      records = records.filter(r => farmerKey(r) === farmer.key);
-    }
+  if (selected) {
+    records = records.filter(r => farmerKey(r) === selected);
   }
 
   $("historyRows").innerHTML = records.length
@@ -383,87 +501,104 @@ function renderHistory() {
         </tr>
       `).join("")
     : '<tr><td colspan="5" class="empty">No payment records found.</td></tr>';
+
+  $("historyCount").textContent =
+    records.length + " payment record(s)";
 }
 
-$("farmerSelect").addEventListener("change", () => {
-  const index = $("farmerSelect").value;
-  if (index === "") {
-    $("farmerBalance").textContent = "Select a farmer to see pending balance.";
-    return;
-  }
-
-  const farmer = farmers[Number(index)];
-  $("farmerBalance").textContent =
-    "Pending balance for " + farmer.farmer_name + ": " + money(farmer.pending);
-});
-
+$("farmerSelect").addEventListener("change", updateFarmerBalance);
 $("historyFarmer").addEventListener("change", renderHistory);
 
 $("paymentForm").addEventListener("submit", async event => {
   event.preventDefault();
   hideNotice();
 
-  const index = $("farmerSelect").value;
-  if (index === "") {
-    notice("Please select a farmer.", "error");
+  if (savingPayment) return;
+
+  const farmer = getSelectedFarmer();
+  const amount = Number($("paymentAmount").value);
+  const date = $("paymentDate").value;
+
+  if (!farmer || farmer.farmer_id === null) {
+    notice("Please select a valid farmer from the supplier list.", "error");
     return;
   }
-
-  const farmer = farmers[Number(index)];
-  const amount = Number($("paymentAmount").value);
 
   if (!Number.isFinite(amount) || amount <= 0) {
     notice("Enter a valid payment amount.", "error");
     return;
   }
 
-  if (amount > farmer.pending + 0.001) {
-    notice("Payment is higher than the pending balance of " + money(farmer.pending) + ".", "error");
+  if (!date) {
+    notice("Please select a payment date.", "error");
     return;
   }
 
-  const { data: { user } } = await db.auth.getUser();
+  if (amount > farmer.pending + 0.001) {
+    const message =
+      "This payment is higher than the pending balance of " +
+      money(farmer.pending) +
+      ". Do you still want to record this payment?";
 
-  if (!user) {
+    if (!confirm(message)) return;
+  }
+
+  const { data: { user }, error: userError } = await db.auth.getUser();
+
+  if (userError || !user) {
     notice("Your admin session has expired. Please login again.", "error");
     return;
   }
 
-  $("saveButton").disabled = true;
-  $("saveButton").textContent = "Saving...";
-
   const payment = {
     farmer_id: farmer.farmer_id,
     farmer_name: farmer.farmer_name,
-    payment_date: $("paymentDate").value,
-    amount,
+    payment_date: date,
+    amount: Number(amount.toFixed(2)),
     payment_method: $("paymentMethod").value,
     reference_number: $("referenceNumber").value.trim() || null,
     notes: $("paymentNotes").value.trim() || null,
     created_by: user.id
   };
 
-  const { error } = await db.from("farmer_payments").insert(payment);
+  savingPayment = true;
+  $("saveButton").disabled = true;
+  $("saveButton").textContent = "Saving Payment...";
 
-  $("saveButton").disabled = false;
-  $("saveButton").textContent = "Save Payment";
+  try {
+    const { error } = await db
+      .from("farmer_payments")
+      .insert(payment);
 
-  if (error) {
+    if (error) throw error;
+
+    $("paymentAmount").value = "";
+    $("referenceNumber").value = "";
+    $("paymentNotes").value = "";
+
+    await loadData();
+
+    $("farmerSelect").value = farmerKey({
+      farmer_id: farmer.farmer_id
+    });
+
+    updateFarmerBalance();
+
+    notice("Farmer payment saved successfully.");
+
+  } catch (error) {
     notice("Payment could not be saved: " + error.message, "error");
-    return;
+  } finally {
+    savingPayment = false;
+    $("saveButton").disabled = false;
+    $("saveButton").textContent = "Save Payment";
   }
-
-  $("paymentAmount").value = "";
-  $("referenceNumber").value = "";
-  $("paymentNotes").value = "";
-
-  await loadData();
-  notice("Farmer payment saved successfully.");
 });
 
 initialise().catch(error => {
   $("loginBox").style.display = "block";
-  $("loginMessage").textContent = error.message || "Unable to open payment management.";
+  $("loginMessage").textContent =
+    error.message || "Unable to open payment management.";
 });
 </script>
 </body>
