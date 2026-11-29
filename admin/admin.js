@@ -1,33 +1,20 @@
 
-/* =========================================================
-   MAN MOHAN DAIRY — REAL ADMIN PANEL + SALES ANALYTICS
-   Sales are calculated from Delivered orders.
-   ========================================================= */
+// MAN MOHAN DAIRY — REAL ADMIN DASHBOARD
+// Uses Supabase publishable key. Never put a service_role key here.
 
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const $ = id => document.getElementById(id);
-
-let currentAdmin = null;
 let products = [];
 let orders = [];
 let customers = [];
-let selectedOrder = null;
 let orderItems = [];
+let currentAdmin = null;
+let selectedOrder = null;
 
-const ORDER_STATUSES = [
-  "Pending",
-  "Confirmed",
-  "Processing",
-  "Out for Delivery",
-  "Delivered",
-  "Cancelled"
-];
-
-/* -------------------- HELPERS -------------------- */
+const $ = id => document.getElementById(id);
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -35,7 +22,7 @@ function escapeHTML(value) {
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
-    "'": "&#039;"
+    "'": "&#39;"
   })[char]);
 }
 
@@ -43,75 +30,37 @@ function money(value) {
   return "₹" + Number(value || 0).toFixed(2);
 }
 
+function showMessage(message, isError = false) {
+  const el = $("appMessage");
+  if (!el) return;
+  el.textContent = message;
+  el.style.color = isError ? "#b42318" : "#174b35";
+}
+
+function showLoginMessage(message, isError = true) {
+  const el = $("loginMessage");
+  if (!el) return;
+  el.textContent = message;
+  el.style.color = isError ? "#b42318" : "#174b35";
+}
+
 function formatDate(value) {
   if (!value) return "—";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-
-  return date.toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short"
-  });
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString("en-IN");
 }
 
-function showMessage(message, isError = false) {
-  const element = $("appMessage");
-  if (!element) return;
-
-  element.textContent = message;
-  element.className = isError ? "message error" : "message success";
-  element.hidden = false;
+function getCustomer(userId) {
+  return customers.find(customer => String(customer.id) === String(userId));
 }
 
-function clearMessage() {
-  const element = $("appMessage");
-  if (element) {
-    element.textContent = "";
-    element.hidden = true;
-  }
+function getOrderItems(orderId) {
+  return orderItems.filter(item => String(item.order_id) === String(orderId));
 }
 
-function setLoginMessage(message, isError = false) {
-  const element = $("loginMessage");
-  if (!element) return;
-
-  element.textContent = message;
-  element.className = isError ? "message error" : "message";
-}
-
-function setButtonLoading(button, loading, loadingText = "Please wait...") {
-  if (!button) return;
-
-  if (loading) {
-    button.dataset.originalText = button.textContent;
-    button.disabled = true;
-    button.textContent = loadingText;
-  } else {
-    button.disabled = false;
-    if (button.dataset.originalText) {
-      button.textContent = button.dataset.originalText;
-    }
-  }
-}
-
-/* -------------------- DATE HELPERS -------------------- */
-
-function localDateKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function isDelivered(order) {
-  return String(order.status || "").trim().toLowerCase() === "delivered";
-}
-
-function getDeliveredOrders() {
-  return orders.filter(isDelivered);
-}
-
-/* -------------------- ADMIN AUTHORIZATION -------------------- */
+// ---------------- AUTHENTICATION ----------------
 
 async function verifyAdmin(user) {
   const { data, error } = await db
@@ -120,744 +69,396 @@ async function verifyAdmin(user) {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (error) {
-    console.error("Admin verification error:", error);
-    throw new Error(
-      "Admin verification failed. Check admin_users table permissions."
-    );
-  }
+  if (error) throw error;
+  if (!data) throw new Error("This account is not authorised as an admin.");
 
-  if (!data) {
-    throw new Error("This account is not authorised as an administrator.");
-  }
-
-  return true;
+  currentAdmin = user;
 }
 
-async function showAdminApplication(user) {
+async function openAdmin(user) {
   try {
     await verifyAdmin(user);
 
-    currentAdmin = user;
     $("loginScreen").hidden = true;
     $("adminApp").hidden = false;
     $("adminEmailLabel").textContent = user.email || "";
 
-    clearMessage();
-    await loadAllData();
-
+    showMessage("Admin login successful.");
+    await loadDashboard();
   } catch (error) {
-    console.error(error);
-    currentAdmin = null;
-
     await db.auth.signOut();
-
-    $("adminApp").hidden = true;
+    currentAdmin = null;
     $("loginScreen").hidden = false;
-    setLoginMessage(error.message, true);
+    $("adminApp").hidden = true;
+    showLoginMessage(error.message);
   }
 }
 
-async function handleLogin(event) {
+$("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
 
-  const email = $("adminEmail").value.trim();
-  const password = $("adminPassword").value;
   const button = $("loginButton");
-
-  setButtonLoading(button, true, "Signing in...");
-  setLoginMessage("");
+  button.disabled = true;
+  showLoginMessage("Signing in...", false);
 
   try {
+    const email = $("adminEmail").value.trim();
+    const password = $("adminPassword").value;
+
     const { data, error } = await db.auth.signInWithPassword({
       email,
       password
     });
 
     if (error) throw error;
-    await showAdminApplication(data.user);
-
+    await openAdmin(data.user);
   } catch (error) {
-    console.error(error);
-    setLoginMessage(error.message || "Login failed.", true);
-
+    showLoginMessage(error.message);
   } finally {
-    setButtonLoading(button, false);
+    button.disabled = false;
   }
-}
+});
 
-async function handleLogout() {
-  const { error } = await db.auth.signOut();
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
+$("logoutButton").addEventListener("click", async () => {
+  await db.auth.signOut();
   currentAdmin = null;
-  products = [];
-  orders = [];
-  customers = [];
-  orderItems = [];
-
   $("adminApp").hidden = true;
   $("loginScreen").hidden = false;
-  $("adminPassword").value = "";
+  $("loginForm").reset();
+  showLoginMessage("You have been signed out.", false);
+});
 
-  setLoginMessage("You have been signed out.");
-}
+db.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT") {
+    currentAdmin = null;
+  }
+});
 
-/* -------------------- LOAD ALL DATA -------------------- */
-
-async function loadAllData() {
-  clearMessage();
-
-  await Promise.all([
-    loadProducts(),
-    loadOrders(),
-    loadCustomers()
-  ]);
-
-  updateDashboard();
-}
-
-async function loadProducts() {
-  const { data, error } = await db
-    .from("products")
-    .select("id,name,description,price,unit,image_url,is_available")
-    .order("id", { ascending: false });
+async function restoreSession() {
+  const { data, error } = await db.auth.getSession();
 
   if (error) {
-    console.error("Products error:", error);
-    $("productList").innerHTML =
-      `<tr><td colspan="5">Unable to load products: ${escapeHTML(error.message)}</td></tr>`;
+    showLoginMessage(error.message);
     return;
   }
 
-  products = data || [];
-  renderProducts();
+  if (data.session?.user) {
+    await openAdmin(data.session.user);
+  }
 }
 
-async function loadOrders() {
-  const { data, error } = await db
-    .from("orders")
-    .select("id,customer_id,total_amount,status,created_at,delivery_instructions")
-    .order("created_at", { ascending: false });
+// ---------------- LOAD DATABASE ----------------
 
-  if (error) {
-    console.error("Orders error:", error);
-    $("orderList").innerHTML =
-      `<tr><td colspan="7">Unable to load orders: ${escapeHTML(error.message)}</td></tr>`;
-    return;
-  }
+async function loadDashboard() {
+  showMessage("Loading dashboard...");
 
-  orders = data || [];
-  const orderIds = orders.map(order => order.id);
+  try {
+    const results = await Promise.all([
+      db.from("products").select("*").order("id", { ascending: false }),
+      db.from("orders").select("*").order("created_at", { ascending: false }),
+      db.from("customer_profiles").select("*"),
+      db.from("order_items").select("*")
+    ]);
 
-  if (orderIds.length) {
-    const { data: items, error: itemsError } = await db
-      .from("order_items")
-      .select("id,order_id,product_id,product_name,unit,quantity,unit_price,line_total")
-      .in("order_id", orderIds);
-
-    if (itemsError) {
-      console.error("Order items error:", itemsError);
-      orderItems = [];
-      showMessage(
-        "Orders loaded, but some order item details could not be loaded.",
-        true
-      );
-    } else {
-      orderItems = items || [];
-    }
-  } else {
-    orderItems = [];
-  }
-
-  renderOrders();
-}
-
-async function loadCustomers() {
-  const { data, error } = await db
-    .from("customer_profiles")
-    .select("id,full_name,phone,address_line,area,city,pincode")
-    .order("full_name", { ascending: true });
-
-  if (error) {
-    console.error("Customers error:", error);
-    $("customerList").innerHTML =
-      `<tr><td colspan="5">Unable to load customers: ${escapeHTML(error.message)}</td></tr>`;
-    return;
-  }
-
-  customers = data || [];
-  renderCustomers();
-}
-
-/* -------------------- MAIN DASHBOARD + ANALYTICS -------------------- */
-
-function updateDashboard() {
-  $("totalProducts").textContent = products.length;
-  $("totalOrders").textContent = orders.length;
-  $("totalCustomers").textContent = customers.length;
-
-  const deliveredOrders = getDeliveredOrders();
-
-  const deliveredSales = deliveredOrders.reduce(
-    (sum, order) => sum + Number(order.total_amount || 0),
-    0
-  );
-
-  $("totalSales").textContent = money(deliveredSales);
-
-  renderSalesAnalytics();
-}
-
-function renderSalesAnalytics() {
-  const deliveredOrders = getDeliveredOrders();
-  const now = new Date();
-  const todayKey = localDateKey(now);
-  const month = now.getMonth();
-  const year = now.getFullYear();
-
-  const todayOrders = deliveredOrders.filter(order => {
-    if (!order.created_at) return false;
-    return localDateKey(new Date(order.created_at)) === todayKey;
-  });
-
-  const monthlyOrders = deliveredOrders.filter(order => {
-    if (!order.created_at) return false;
-    const date = new Date(order.created_at);
-    return date.getMonth() === month && date.getFullYear() === year;
-  });
-
-  const todayRevenue = todayOrders.reduce(
-    (sum, order) => sum + Number(order.total_amount || 0),
-    0
-  );
-
-  const monthlyRevenue = monthlyOrders.reduce(
-    (sum, order) => sum + Number(order.total_amount || 0),
-    0
-  );
-
-  const totalDeliveredRevenue = deliveredOrders.reduce(
-    (sum, order) => sum + Number(order.total_amount || 0),
-    0
-  );
-
-  const averageOrderValue = deliveredOrders.length
-    ? totalDeliveredRevenue / deliveredOrders.length
-    : 0;
-
-  $("todaySales").textContent = money(todayRevenue);
-  $("monthlySales").textContent = money(monthlyRevenue);
-  $("averageOrderValue").textContent = money(averageOrderValue);
-  $("deliveredOrderCount").textContent = deliveredOrders.length;
-
-  renderSalesChart(deliveredOrders);
-  renderBestSellingProducts(deliveredOrders);
-}
-
-/* -------------------- LAST 7 DAYS SALES CHART -------------------- */
-
-function renderSalesChart(deliveredOrders) {
-  const container = $("salesChart");
-  const dailyTotals = {};
-  const days = [];
-
-  for (let offset = 6; offset >= 0; offset--) {
-    const date = new Date();
-    date.setHours(0, 0, 0, 0);
-    date.setDate(date.getDate() - offset);
-
-    const key = localDateKey(date);
-
-    dailyTotals[key] = 0;
-    days.push({
-      key,
-      label: date.toLocaleDateString("en-IN", { weekday: "short" })
-    });
-  }
-
-  deliveredOrders.forEach(order => {
-    if (!order.created_at) return;
-
-    const key = localDateKey(new Date(order.created_at));
-
-    if (Object.prototype.hasOwnProperty.call(dailyTotals, key)) {
-      dailyTotals[key] += Number(order.total_amount || 0);
-    }
-  });
-
-  const maxValue = Math.max(
-    ...days.map(day => dailyTotals[day.key]),
-    0
-  );
-
-  if (!deliveredOrders.length || maxValue === 0) {
-    container.innerHTML =
-      `<div class="analytics-empty">No delivered sales recorded in the last 7 days.</div>`;
-    return;
-  }
-
-  container.innerHTML = days.map(day => {
-    const value = dailyTotals[day.key];
-    const height = maxValue > 0 ? (value / maxValue) * 100 : 0;
-
-    return `
-      <div class="chart-column">
-        <span class="chart-value">${value ? money(value) : "₹0"}</span>
-        <div class="chart-bar-wrap">
-          <div class="chart-bar ${value === 0 ? "zero" : ""}"
-            style="height:${Math.max(height, 2)}%"
-            title="${escapeHTML(day.key)}: ${money(value)}">
-          </div>
-        </div>
-        <span class="chart-label">${escapeHTML(day.label)}</span>
-      </div>
-    `;
-  }).join("");
-}
-/* -------------------- BEST-SELLING PRODUCTS -------------------- */
-
-function renderBestSellingProducts(deliveredOrders) {
-  const container = $("bestSellingProducts");
-
-  if (!deliveredOrders.length) {
-    container.innerHTML =
-      `<tr><td colspan="4" class="analytics-empty">No delivered orders available yet.</td></tr>`;
-    return;
-  }
-
-  const deliveredIds = new Set(
-    deliveredOrders.map(order => String(order.id))
-  );
-
-  const totals = {};
-
-  orderItems.forEach(item => {
-    if (!deliveredIds.has(String(item.order_id))) return;
-
-    const name = String(item.product_name || "Unnamed Product");
-    const unit = String(item.unit || "");
-    const key = `${name}__${unit}`;
-
-    if (!totals[key]) {
-      totals[key] = {
-        name,
-        unit,
-        quantity: 0,
-        revenue: 0
-      };
+    for (const result of results) {
+      if (result.error) throw result.error;
     }
 
-    totals[key].quantity += Number(item.quantity || 0);
+    products = results[0].data || [];
+    orders = results[1].data || [];
+    customers = results[2].data || [];
+    orderItems = results[3].data || [];
 
-    const lineTotal = item.line_total != null
-      ? Number(item.line_total)
-      : Number(item.quantity || 0) * Number(item.unit_price || 0);
+    renderProducts();
+    renderOrders();
+    renderCustomers();
+    updateSales();
+    renderAnalytics();
 
-    totals[key].revenue += lineTotal;
-  });
-
-  const ranking = Object.values(totals)
-    .sort((a, b) => b.quantity - a.quantity)
-    .slice(0, 5);
-
-  if (!ranking.length) {
-    container.innerHTML =
-      `<tr><td colspan="4" class="analytics-empty">No product sales details found for delivered orders.</td></tr>`;
-    return;
+    showMessage("Dashboard updated successfully.");
+  } catch (error) {
+    showMessage("Dashboard error: " + error.message, true);
   }
-
-  container.innerHTML = ranking.map((item, index) => `
-    <tr>
-      <td><strong>#${index + 1}</strong></td>
-      <td>
-        <strong>${escapeHTML(item.name)}</strong>
-        ${item.unit ? `<br><small>${escapeHTML(item.unit)}</small>` : ""}
-      </td>
-      <td>${item.quantity}</td>
-      <td>${money(item.revenue)}</td>
-    </tr>
-  `).join("");
 }
 
-/* -------------------- PRODUCTS -------------------- */
+// ---------------- PRODUCTS ----------------
 
 function renderProducts() {
   const list = $("productList");
 
-  if (!products.length) {
-    list.innerHTML =
-      `<tr><td colspan="5">No products found. Add your first product.</td></tr>`;
-    updateDashboard();
-    return;
-  }
+  $("totalProducts").textContent = products.length;
 
-  list.innerHTML = products.map(product => `
-    <tr>
-      <td>
-        <strong>${escapeHTML(product.name)}</strong>
-        <br>
-        <small>${escapeHTML(product.description || "")}</small>
-      </td>
-      <td>${escapeHTML(product.unit || "—")}</td>
-      <td>${money(product.price)}</td>
-      <td>
-        <span class="status ${product.is_available ? "success" : "cancelled"}">
-          ${product.is_available ? "Available" : "Unavailable"}
-        </span>
-      </td>
-      <td>
-        <button type="button" data-edit-product="${escapeHTML(product.id)}">
-          Edit
-        </button>
-        <button type="button" data-toggle-product="${escapeHTML(product.id)}">
-          ${product.is_available ? "Disable" : "Enable"}
-        </button>
-      </td>
-    </tr>
-  `).join("");
-
-  updateDashboard();
+  list.innerHTML = products.length
+    ? products.map(product => `
+      <tr>
+        <td>
+          <strong>${escapeHTML(product.name)}</strong>
+          <br><small>${escapeHTML(product.description || "")}</small>
+        </td>
+        <td>${escapeHTML(product.unit || "—")}</td>
+        <td>${money(product.price)}</td>
+        <td>${product.is_available ? "Available" : "Unavailable"}</td>
+        <td>
+          <button type="button"
+            onclick="editProduct(${Number(product.id)})">Edit</button>
+          <button type="button"
+            onclick="deleteProduct(${Number(product.id)})">Delete</button>
+        </td>
+      </tr>
+    `).join("")
+    : '<tr><td colspan="5">No products found.</td></tr>';
 }
 
-function resetProductForm() {
+$("showProductFormButton").addEventListener("click", () => {
+  $("productForm").hidden = false;
+  $("productFormTitle").textContent = "Add New Product";
   $("productForm").reset();
   $("productId").value = "";
-  $("productUnit").value = "500 ml";
   $("productAvailable").checked = true;
-  $("productFormTitle").textContent = "Add New Product";
-  $("saveProductButton").textContent = "Save Product";
-}
+});
 
-function openNewProductForm() {
-  resetProductForm();
-  $("productForm").hidden = false;
-  $("productName").focus();
-}
+$("cancelProductButton").addEventListener("click", () => {
+  $("productForm").hidden = true;
+  $("productForm").reset();
+});
 
-function editProduct(productId) {
-  const product = products.find(
-    item => String(item.id) === String(productId)
-  );
-
+function editProduct(id) {
+  const product = products.find(item => Number(item.id) === Number(id));
   if (!product) return;
 
+  $("productForm").hidden = false;
+  $("productFormTitle").textContent = "Edit Product";
   $("productId").value = product.id;
   $("productName").value = product.name || "";
   $("productDescription").value = product.description || "";
-  $("productPrice").value = product.price ?? "";
+  $("productPrice").value = product.price;
   $("productUnit").value = product.unit || "";
   $("productImage").value = product.image_url || "";
   $("productAvailable").checked = Boolean(product.is_available);
 
-  $("productFormTitle").textContent = "Edit Product";
-  $("saveProductButton").textContent = "Update Product";
-  $("productForm").hidden = false;
-
-  $("productForm").scrollIntoView({
-    behavior: "smooth",
-    block: "start"
-  });
+  $("productForm").scrollIntoView({ behavior: "smooth" });
 }
 
-async function saveProduct(event) {
+$("productForm").addEventListener("submit", async event => {
   event.preventDefault();
-  if (!currentAdmin) return;
 
   const id = $("productId").value;
-  const name = $("productName").value.trim();
-  const description = $("productDescription").value.trim();
-  const price = Number($("productPrice").value);
-  const unit = $("productUnit").value.trim();
-  const imageUrl = $("productImage").value.trim();
-  const isAvailable = $("productAvailable").checked;
+  const product = {
+    name: $("productName").value.trim(),
+    description: $("productDescription").value.trim(),
+    price: Number($("productPrice").value),
+    unit: $("productUnit").value.trim(),
+    image_url: $("productImage").value.trim() || null,
+    is_available: $("productAvailable").checked
+  };
 
-  if (!name || !unit || !Number.isFinite(price) || price <= 0) {
+  if (!product.name || !product.unit ||
+      !Number.isFinite(product.price) || product.price <= 0) {
     showMessage("Enter a valid product name, unit and price.", true);
     return;
   }
 
-  const payload = {
-    name,
-    description,
-    price,
-    unit,
-    image_url: imageUrl || null,
-    is_available: isAvailable
-  };
-
   const button = $("saveProductButton");
-  setButtonLoading(button, true, "Saving...");
+  button.disabled = true;
 
   try {
-    let result;
-
-    if (id) {
-      result = await db.from("products").update(payload).eq("id", id);
-    } else {
-      result = await db.from("products").insert(payload);
-    }
+    const result = id
+      ? await db.from("products").update(product).eq("id", id)
+      : await db.from("products").insert(product);
 
     if (result.error) throw result.error;
 
+    $("productForm").reset();
     $("productForm").hidden = true;
-    resetProductForm();
+    $("productId").value = "";
 
-    await loadProducts();
-    showMessage(id ? "Product updated successfully." : "Product added successfully.");
-
+    await loadDashboard();
+    showMessage(id ? "Product updated." : "Product added.");
   } catch (error) {
-    console.error("Save product error:", error);
-    showMessage(error.message || "Unable to save product.", true);
-
+    showMessage("Product error: " + error.message, true);
   } finally {
-    setButtonLoading(button, false);
+    button.disabled = false;
+  }
+});
+
+async function deleteProduct(id) {
+  if (!confirm("Delete this product?")) return;
+
+  try {
+    const { error } = await db.from("products").delete().eq("id", id);
+    if (error) throw error;
+
+    await loadDashboard();
+    showMessage("Product deleted.");
+  } catch (error) {
+    showMessage("Delete failed: " + error.message, true);
   }
 }
 
-async function toggleProductAvailability(productId) {
-  const product = products.find(
-    item => String(item.id) === String(productId)
-  );
-
-  if (!product) return;
-
-  const nextValue = !product.is_available;
-
-  const { error } = await db
-    .from("products")
-    .update({ is_available: nextValue })
-    .eq("id", productId);
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  await loadProducts();
-
-  showMessage(
-    nextValue
-      ? "Product is now available to customers."
-      : "Product has been disabled for customers."
-  );
-}
-
-/* -------------------- ORDERS -------------------- */
-
-function getCustomer(customerId) {
-  return customers.find(
-    customer => String(customer.id) === String(customerId)
-  );
-}
-
-function getItemsForOrder(orderId) {
-  return orderItems.filter(
-    item => String(item.order_id) === String(orderId)
-  );
-}
+// ---------------- ORDERS ----------------
 
 function renderOrders() {
-  const list = $("orderList");
+  $("totalOrders").textContent = orders.length;
 
-  if (!orders.length) {
-    list.innerHTML =
-      `<tr><td colspan="7">No customer orders have been placed yet.</td></tr>`;
-    updateDashboard();
-    return;
-  }
+  $("orderList").innerHTML = orders.length
+    ? orders.map(order => {
+      const customer = getCustomer(order.customer_id);
+      const items = getOrderItems(order.id);
+      const paymentStatus = order.payment_status || "Pending";
+      const paymentMethod = order.payment_method || "Cash on Delivery";
 
-  list.innerHTML = orders.map(order => {
-    const customer = getCustomer(order.customer_id);
-    const items = getItemsForOrder(order.id);
-
-    const itemSummary = items.length
-      ? items.map(item =>
-          `${escapeHTML(item.product_name)} × ${Number(item.quantity)}`
-        ).join("<br>")
-      : "Item details unavailable";
-
-    const statusOptions = ORDER_STATUSES.map(status => `
-      <option value="${escapeHTML(status)}"
-        ${order.status === status ? "selected" : ""}>
-        ${escapeHTML(status)}
-      </option>
-    `).join("");
-
-    return `
-      <tr>
-        <td>#${escapeHTML(order.id)}</td>
-        <td>
-          <strong>${escapeHTML(customer?.full_name || "Customer")}</strong>
-          <br>
-          <small>${escapeHTML(customer?.phone || "")}</small>
-        </td>
-        <td>${itemSummary}</td>
-        <td>${money(order.total_amount)}</td>
-        <td>${formatDate(order.created_at)}</td>
-        <td>
-          <select data-order-status="${escapeHTML(order.id)}">
-            ${statusOptions}
-          </select>
-        </td>
-        <td>
-          <button type="button" data-view-order="${escapeHTML(order.id)}">
-            View Details
-          </button>
-        </td>
-      </tr>
-    `;
-  }).join("");
-
-  updateDashboard();
+      return `
+        <tr>
+          <td>#${escapeHTML(order.id)}</td>
+          <td>${escapeHTML(customer?.full_name || "Customer")}</td>
+          <td>${items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)}</td>
+          <td>${money(order.total_amount)}</td>
+          <td>${formatDate(order.created_at)}</td>
+          <td>
+            <select onchange="updateOrderStatus('${escapeHTML(order.id)}', this.value)">
+              ${["Pending", "Confirmed", "Processing", "Out for Delivery", "Delivered", "Cancelled"]
+                .map(status => `<option value="${status}" ${order.status === status ? "selected" : ""}>${status}</option>`)
+                .join("")}
+            </select>
+          </td>
+          <td>
+            <strong>${escapeHTML(paymentMethod)}</strong>
+            <br>
+            <select aria-label="Payment status"
+              onchange="updatePaymentStatus('${escapeHTML(order.id)}', this.value)">
+              ${["Pending", "Paid"].map(status =>
+                `<option value="${status}" ${paymentStatus === status ? "selected" : ""}>${status}</option>`
+              ).join("")}
+            </select>
+            <br>
+            <button type="button"
+              onclick="viewOrder('${escapeHTML(order.id)}')">Details</button>
+          </td>
+        </tr>
+      `;
+    }).join("")
+    : '<tr><td colspan="7">No orders found.</td></tr>';
 }
 
-async function updateOrderStatus(orderId, newStatus) {
-  if (!ORDER_STATUSES.includes(newStatus)) return;
+async function updateOrderStatus(id, status) {
+  try {
+    const { error } = await db
+      .from("orders")
+      .update({ status })
+      .eq("id", id);
 
-  const order = orders.find(
-    item => String(item.id) === String(orderId)
-  );
+    if (error) throw error;
 
-  if (!order || order.status === newStatus) return;
-
-  const confirmed = window.confirm(
-    `Change order #${orderId} status to "${newStatus}"?`
-  );
-
-  if (!confirmed) {
+    await loadDashboard();
+    showMessage("Order status updated.");
+  } catch (error) {
+    showMessage("Order update failed: " + error.message, true);
     renderOrders();
-    return;
   }
-
-  const { error } = await db
-    .from("orders")
-    .update({ status: newStatus })
-    .eq("id", orderId);
-
-  if (error) {
-    console.error("Order status update error:", error);
-    showMessage(error.message, true);
-    renderOrders();
-    return;
-  }
-
-  await loadOrders();
-  updateDashboard();
-
-  showMessage(`Order #${orderId} status updated to ${newStatus}.`);
 }
 
-/* -------------------- ORDER DETAILS -------------------- */
+async function updatePaymentStatus(id, status) {
+  if (!["Pending", "Paid"].includes(status)) return;
 
-function openOrderDetails(orderId) {
-  const order = orders.find(
-    item => String(item.id) === String(orderId)
-  );
+  try {
+    const { error } = await db
+      .from("orders")
+      .update({ payment_status: status })
+      .eq("id", id);
 
-  if (!order) {
-    showMessage("Order not found.", true);
-    return;
+    if (error) throw error;
+
+    await loadDashboard();
+    showMessage("Payment status updated to " + status + ".");
+  } catch (error) {
+    showMessage("Payment update failed: " + error.message, true);
+    renderOrders();
   }
+}
+
+// ---------------- ORDER DETAILS & INVOICE ----------------
+
+function viewOrder(id) {
+  const order = orders.find(item => String(item.id) === String(id));
+  if (!order) return;
 
   selectedOrder = order;
 
   const customer = getCustomer(order.customer_id);
-  const items = getItemsForOrder(order.id);
+  const items = getOrderItems(order.id);
 
-  const address = customer
-    ? [
-        customer.address_line,
-        customer.area,
-        customer.city,
-        customer.pincode
-      ].filter(Boolean).join(", ")
-    : "Address unavailable";
-
-  const itemRows = items.length
-    ? items.map(item => `
-        <tr>
-          <td>${escapeHTML(item.product_name)}</td>
-          <td>${escapeHTML(item.unit || "—")}</td>
-          <td>${Number(item.quantity)}</td>
-          <td>${money(item.unit_price)}</td>
-          <td>${money(item.line_total)}</td>
-        </tr>
-      `).join("")
-    : `<tr><td colspan="5">No item details found.</td></tr>`;
+  $("orderModalTitle").textContent = "Order #" + order.id;
 
   $("orderDetailsContent").innerHTML = `
-    <div class="invoice-details">
-      <h3>Order #${escapeHTML(order.id)}</h3>
+    <div class="invoice-content">
+      <h3>MAN MOHAN DAIRY</h3>
+      <p><strong>Order:</strong> #${escapeHTML(order.id)}</p>
       <p><strong>Date:</strong> ${formatDate(order.created_at)}</p>
-      <p><strong>Status:</strong> ${escapeHTML(order.status || "—")}</p>
-      <hr>
-      <h3>Customer Details</h3>
-      <p><strong>Name:</strong> ${escapeHTML(customer?.full_name || "—")}</p>
+      <p><strong>Customer:</strong> ${escapeHTML(customer?.full_name || "—")}</p>
       <p><strong>Phone:</strong> ${escapeHTML(customer?.phone || "—")}</p>
-      <p><strong>Address:</strong> ${escapeHTML(address)}</p>
-      <h3>Delivery Instructions</h3>
-      <p>${escapeHTML(order.delivery_instructions || "No special delivery instructions.")}</p>
+      <p><strong>Address:</strong> ${escapeHTML([
+        customer?.address_line, customer?.area,
+        customer?.city, customer?.pincode
+      ].filter(Boolean).join(", ") || "—")}</p>
+      <p><strong>Delivery Instructions:</strong>
+        ${escapeHTML(order.delivery_instructions || "None")}</p>
+      <p><strong>Order Status:</strong> ${escapeHTML(order.status || "Pending")}</p>
+      <p><strong>Payment Method:</strong>
+        ${escapeHTML(order.payment_method || "Cash on Delivery")}</p>
+      <p><strong>Payment Status:</strong>
+        ${escapeHTML(order.payment_status || "Pending")}</p>
+
+      <hr>
       <h3>Order Items</h3>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr>
-              <th>Product</th><th>Unit</th><th>Qty</th><th>Price</th><th>Total</th>
-            </tr>
+            <tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr>
           </thead>
-          <tbody>${itemRows}</tbody>
+          <tbody>
+            ${items.map(item => `
+              <tr>
+                <td>${escapeHTML(item.product_name || "Product")}</td>
+                <td>${escapeHTML(item.quantity)}</td>
+                <td>${money(item.unit_price)}</td>
+                <td>${money(item.line_total)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
         </table>
       </div>
-      <h3 class="invoice-total">Order Total: ${money(order.total_amount)}</h3>
-      <p class="muted">This is an order receipt, not a GST tax invoice.</p>
+      <h3>Total: ${money(order.total_amount)}</h3>
+      <p class="analytics-note">
+        This is an order invoice, not a GST tax invoice.
+      </p>
     </div>
   `;
 
   $("orderDetailsModal").hidden = false;
-  document.body.classList.add("modal-open");
 }
 
-function closeOrderDetails() {
+function closeOrderModal() {
   $("orderDetailsModal").hidden = true;
-  document.body.classList.remove("modal-open");
   selectedOrder = null;
 }
 
-function printOrderInvoice() {
+$("closeOrderModal").addEventListener("click", closeOrderModal);
+$("closeOrderModalBottom").addEventListener("click", closeOrderModal);
+
+$("orderDetailsModal").addEventListener("click", event => {
+  if (event.target.hasAttribute("data-close-order-modal")) {
+    closeOrderModal();
+  }
+});
+
+$("printInvoiceButton").addEventListener("click", () => {
   if (!selectedOrder) return;
 
-  const order = selectedOrder;
-  const customer = getCustomer(order.customer_id);
-  const items = getItemsForOrder(order.id);
-
-  const address = customer
-    ? [
-        customer.address_line,
-        customer.area,
-        customer.city,
-        customer.pincode
-      ].filter(Boolean).join(", ")
-    : "Address unavailable";
-
-  const rows = items.map(item => `
-    <tr>
-      <td>${escapeHTML(item.product_name)}</td>
-      <td>${escapeHTML(item.unit || "—")}</td>
-      <td>${Number(item.quantity)}</td>
-      <td>${money(item.unit_price)}</td>
-      <td>${money(item.line_total)}</td>
-    </tr>
-  `).join("");
-
+  const content = $("orderDetailsContent").innerHTML;
   const printWindow = window.open("", "_blank");
 
   if (!printWindow) {
-    showMessage("Please allow pop-ups to print the invoice.", true);
+    showMessage("Allow pop-ups to print the invoice.", true);
     return;
   }
 
@@ -865,156 +466,157 @@ function printOrderInvoice() {
     <!DOCTYPE html>
     <html>
     <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Order Receipt #${escapeHTML(order.id)}</title>
+      <title>Man Mohan Dairy Invoice</title>
       <style>
-        body{font-family:Arial,sans-serif;color:#222;max-width:800px;margin:30px auto;padding:20px}
-        h1,h2{color:#174b35}
-        .muted{color:#666}
-        .section{margin-top:25px}
-        table{width:100%;border-collapse:collapse;margin-top:12px}
-        th,td{padding:10px;border:1px solid #ddd;text-align:left}
-        th{background:#f1f5f2}
-        .total{text-align:right;font-size:20px;font-weight:bold;margin-top:20px}
-        @media print{body{margin:0;padding:10px}.no-print{display:none}}
+        body{font-family:Arial,sans-serif;padding:25px;color:#222}
+        h3{color:#174b35}
+        table{width:100%;border-collapse:collapse;margin-top:15px}
+        th,td{border:1px solid #ddd;padding:9px;text-align:left}
+        .analytics-note{font-size:12px}
       </style>
     </head>
-    <body>
-      <h1>Man Mohan Dairy</h1>
-      <p class="muted">Fresh essentials for your everyday mornings</p>
-      <hr>
-      <h2>Order Receipt #${escapeHTML(order.id)}</h2>
-      <p><strong>Date:</strong> ${formatDate(order.created_at)}</p>
-      <p><strong>Status:</strong> ${escapeHTML(order.status || "—")}</p>
-      <div class="section">
-        <h3>Customer Details</h3>
-        <p><strong>Name:</strong> ${escapeHTML(customer?.full_name || "—")}</p>
-        <p><strong>Phone:</strong> ${escapeHTML(customer?.phone || "—")}</p>
-        <p><strong>Address:</strong> ${escapeHTML(address)}</p>
-      </div>
-      <div class="section">
-        <h3>Delivery Instructions</h3>
-        <p>${escapeHTML(order.delivery_instructions || "No special instructions.")}</p>
-      </div>
-      <div class="section">
-        <h3>Items</h3>
-        <table>
-          <thead>
-            <tr><th>Product</th><th>Unit</th><th>Qty</th><th>Price</th><th>Total</th></tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-      <p class="total">Total: ${money(order.total_amount)}</p>
-      <p class="muted">This receipt is for order reference only and is not a GST tax invoice.</p>
-      <button class="no-print" onclick="window.print()">Print / Save as PDF</button>
-    </body>
+    <body>${content}</body>
     </html>
   `);
 
   printWindow.document.close();
-}
+  printWindow.focus();
+  printWindow.print();
+});
 
-/* -------------------- CUSTOMERS -------------------- */
+// ---------------- CUSTOMERS ----------------
 
 function renderCustomers() {
-  const list = $("customerList");
+  $("totalCustomers").textContent = customers.length;
 
-  if (!customers.length) {
-    list.innerHTML =
-      `<tr><td colspan="5">No registered customers found.</td></tr>`;
-    updateDashboard();
-    return;
-  }
-
-  list.innerHTML = customers.map(customer => `
-    <tr>
-      <td>${escapeHTML(customer.full_name || "—")}</td>
-      <td>${escapeHTML(customer.phone || "—")}</td>
-      <td>
-        ${escapeHTML(customer.address_line || "—")}
-        ${customer.area ? `<br><small>${escapeHTML(customer.area)}</small>` : ""}
-      </td>
-      <td>${escapeHTML(customer.city || "—")}</td>
-      <td>${escapeHTML(customer.pincode || "—")}</td>
-    </tr>
-  `).join("");
-
-  updateDashboard();
+  $("customerList").innerHTML = customers.length
+    ? customers.map(customer => `
+      <tr>
+        <td>${escapeHTML(customer.full_name || "—")}</td>
+        <td>${escapeHTML(customer.phone || "—")}</td>
+        <td>${escapeHTML(customer.address_line || "—")} ${escapeHTML(customer.area || "")}</td>
+        <td>${escapeHTML(customer.city || "—")}</td>
+        <td>${escapeHTML(customer.pincode || "—")}</td>
+      </tr>
+    `).join("")
+    : '<tr><td colspan="5">No registered customers found.</td></tr>';
 }
 
-/* -------------------- EVENT LISTENERS -------------------- */
+// ---------------- SALES ANALYTICS ----------------
 
-$("loginForm").addEventListener("submit", handleLogin);
-$("logoutButton").addEventListener("click", handleLogout);
-
-$("showProductFormButton").addEventListener("click", openNewProductForm);
-$("productForm").addEventListener("submit", saveProduct);
-
-$("cancelProductButton").addEventListener("click", () => {
-  $("productForm").hidden = true;
-  resetProductForm();
-});
-
-$("productList").addEventListener("click", event => {
-  const editButton = event.target.closest("[data-edit-product]");
-  const toggleButton = event.target.closest("[data-toggle-product]");
-
-  if (editButton) editProduct(editButton.dataset.editProduct);
-  if (toggleButton) toggleProductAvailability(toggleButton.dataset.toggleProduct);
-});
-
-$("orderList").addEventListener("click", event => {
-  const viewButton = event.target.closest("[data-view-order]");
-  if (viewButton) openOrderDetails(viewButton.dataset.viewOrder);
-});
-
-$("orderList").addEventListener("change", event => {
-  const select = event.target.closest("[data-order-status]");
-  if (select) updateOrderStatus(select.dataset.orderStatus, select.value);
-});
-
-$("closeOrderModal").addEventListener("click", closeOrderDetails);
-$("closeOrderModalBottom").addEventListener("click", closeOrderDetails);
-$("printInvoiceButton").addEventListener("click", printOrderInvoice);
-
-$("orderDetailsModal").addEventListener("click", event => {
-  if (event.target.matches("[data-close-order-modal]")) {
-    closeOrderDetails();
-  }
-});
-
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !$("orderDetailsModal").hidden) {
-    closeOrderDetails();
-  }
-});
-
-/* -------------------- AUTH SESSION -------------------- */
-
-async function initializeAdmin() {
-  const { data, error } = await db.auth.getSession();
-
-  if (error) {
-    setLoginMessage(error.message, true);
-    return;
-  }
-
-  if (data.session?.user) {
-    await showAdminApplication(data.session.user);
-  } else {
-    $("loginScreen").hidden = false;
-    $("adminApp").hidden = true;
-  }
+function deliveredOrders() {
+  return orders.filter(order => order.status === "Delivered");
 }
 
-db.auth.onAuthStateChange(event => {
-  if (event === "SIGNED_OUT") {
-    currentAdmin = null;
-    $("adminApp").hidden = true;
-    $("loginScreen").hidden = false;
-  }
-});
+function updateSales() {
+  const delivered = deliveredOrders();
+  const total = delivered.reduce(
+    (sum, order) => sum + Number(order.total_amount || 0), 0
+  );
 
-initializeAdmin();
+  $("totalSales").textContent = money(total);
+  $("salesReport") && ($("salesReport").textContent =
+    "Delivered sales: " + money(total));
+  $("deliveredOrderCount").textContent = delivered.length;
+  $("averageOrderValue").textContent =
+    money(delivered.length ? total / delivered.length : 0);
+}
+
+function renderAnalytics() {
+  const delivered = deliveredOrders();
+  const now = new Date();
+
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const todayTotal = delivered
+    .filter(order => new Date(order.created_at) >= todayStart)
+    .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+
+  const monthTotal = delivered
+    .filter(order => new Date(order.created_at) >= monthStart)
+    .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+
+  $("todaySales").textContent = money(todayTotal);
+  $("monthlySales").textContent = money(monthTotal);
+
+  renderSalesChart(delivered);
+  renderBestSelling(delivered);
+}
+
+function renderSalesChart(delivered) {
+  const days = [];
+
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - i);
+
+    const next = new Date(date);
+    next.setDate(next.getDate() + 1);
+
+    const total = delivered
+      .filter(order => {
+        const created = new Date(order.created_at);
+        return created >= date && created < next;
+      })
+      .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+
+    days.push({
+      label: date.toLocaleDateString("en-IN", { weekday: "short" }),
+      total
+    });
+  }
+
+  const maximum = Math.max(...days.map(day => day.total), 1);
+
+  $("salesChart").innerHTML = days.map(day => {
+    const height = day.total ? Math.max(4, day.total / maximum * 100) : 0;
+
+    return `
+      <div class="chart-column">
+        <span class="chart-value">${money(day.total)}</span>
+        <div class="chart-bar-wrap">
+          <div class="chart-bar ${day.total ? "" : "zero"}"
+            style="height:${height}%"></div>
+        </div>
+        <span class="chart-label">${day.label}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderBestSelling(delivered) {
+  const deliveredIds = new Set(delivered.map(order => String(order.id)));
+  const totals = {};
+
+  orderItems
+    .filter(item => deliveredIds.has(String(item.order_id)))
+    .forEach(item => {
+      const name = item.product_name || "Product";
+      if (!totals[name]) totals[name] = { quantity: 0, sales: 0 };
+
+      totals[name].quantity += Number(item.quantity || 0);
+      totals[name].sales += Number(item.line_total || 0);
+    });
+
+  const best = Object.entries(totals)
+    .sort((a, b) => b[1].quantity - a[1].quantity)
+    .slice(0, 10);
+
+  $("bestSellingProducts").innerHTML = best.length
+    ? best.map(([name, data], index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td>${escapeHTML(name)}</td>
+        <td>${data.quantity}</td>
+        <td>${money(data.sales)}</td>
+      </tr>
+    `).join("")
+    : '<tr><td colspan="4">No delivered product sales yet.</td></tr>';
+}
+
+// ---------------- START ----------------
+
+restoreSession();
+     
