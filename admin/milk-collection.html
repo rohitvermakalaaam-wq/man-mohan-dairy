@@ -42,6 +42,7 @@ th{background:#f4f8f4;color:#405548}
 .login h2{margin-bottom:8px}
 .login label{display:block;font-size:13px;margin:14px 0 6px}
 .login button{width:100%;margin-top:16px}
+.rate-help{font-size:12px;color:#718078;margin-top:5px}
 footer{text-align:center;color:#87938b;font-size:12px;padding:20px}
 @media(max-width:650px){
  header{padding:17px}
@@ -105,19 +106,19 @@ footer{text-align:center;color:#87938b;font-size:12px;padding:20px}
    <div class="form-grid">
 
     <div class="field">
-     <label for="farmer">Select Farmer</label>
+     <label for="farmer">Select Farmer *</label>
      <select id="farmer" required>
       <option value="">Loading farmers...</option>
      </select>
     </div>
 
     <div class="field">
-     <label for="collectionDate">Collection Date</label>
+     <label for="collectionDate">Collection Date *</label>
      <input id="collectionDate" type="date" required>
     </div>
 
     <div class="field">
-     <label for="session">Collection Session</label>
+     <label for="session">Collection Session *</label>
      <select id="session" required>
       <option value="Morning">Morning</option>
       <option value="Evening">Evening</option>
@@ -125,13 +126,16 @@ footer{text-align:center;color:#87938b;font-size:12px;padding:20px}
     </div>
 
     <div class="field">
-     <label for="quantity">Quantity (Litres)</label>
-     <input id="quantity" type="number" min="0.01" step="0.01" placeholder="Example: 20" required>
+     <label for="quantity">Quantity (Litres) *</label>
+     <input id="quantity" type="number" min="0.01" step="0.01"
+       placeholder="Example: 20" required>
     </div>
 
     <div class="field">
-     <label for="rate">Rate Per Litre (₹)</label>
-     <input id="rate" type="number" min="0" step="0.01" placeholder="Example: 40" required>
+     <label for="rate">Rate Per Litre (₹) *</label>
+     <input id="rate" type="number" min="0" step="0.01"
+       placeholder="Example: 40" required>
+     <p class="rate-help">Farmer ka saved rate automatically fill hoga. Zarurat par current collection ke liye change kar sakte hain.</p>
     </div>
 
     <div class="field">
@@ -141,7 +145,8 @@ footer{text-align:center;color:#87938b;font-size:12px;padding:20px}
 
     <div class="field" style="grid-column:1/-1">
      <label for="notes">Notes (Optional)</label>
-     <textarea id="notes" rows="2" maxlength="500" placeholder="Additional collection details"></textarea>
+     <textarea id="notes" rows="2" maxlength="500"
+       placeholder="Additional collection details"></textarea>
     </div>
 
    </div>
@@ -204,6 +209,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentAdmin = null;
 let farmers = [];
 let collections = [];
+let saving = false;
 
 const $ = id => document.getElementById(id);
 
@@ -220,8 +226,8 @@ function money(value){
  });
 }
 
-function showMessage(message,type="success"){
- $("message").textContent=message;
+function showMessage(text,type="success"){
+ $("message").textContent=text;
  $("message").className="message "+type;
  window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -246,14 +252,17 @@ async function verifyAdmin(user){
 async function openAdmin(user){
  await verifyAdmin(user);
  currentAdmin=user;
+
  $("loginSection").hidden=true;
  $("app").hidden=false;
+
  await loadFarmers();
  await loadCollections();
 }
 
 $("loginForm").addEventListener("submit",async event=>{
  event.preventDefault();
+
  const button=$("loginButton");
  button.disabled=true;
  button.textContent="Signing in...";
@@ -264,8 +273,10 @@ $("loginForm").addEventListener("submit",async event=>{
    email:$("email").value.trim(),
    password:$("password").value
   });
+
   if(error) throw error;
   await openAdmin(data.user);
+
  }catch(error){
   $("loginMessage").textContent=error.message || "Login failed.";
  }finally{
@@ -278,6 +289,7 @@ async function initialise(){
  try{
   const {data,error}=await db.auth.getSession();
   if(error) throw error;
+
   if(data.session?.user){
    await openAdmin(data.session.user);
   }
@@ -286,13 +298,14 @@ async function initialise(){
  }
 }
 
+/* Load active farmers with their saved default milk rates */
 async function loadFarmers(){
  const select=$("farmer");
  select.innerHTML='<option value="">Loading farmers...</option>';
 
  const {data,error}=await db
   .from("suppliers")
-  .select("id,name,is_active")
+  .select("id,name,is_active,rate_per_litre")
   .eq("is_active",true)
   .order("name");
 
@@ -300,13 +313,33 @@ async function loadFarmers(){
 
  farmers=data || [];
 
- select.innerHTML='<option value="">Select a farmer</option>'+
-  farmers.map(f=>`<option value="${escapeHTML(f.id)}">${escapeHTML(f.name)}</option>`).join("");
+ select.innerHTML=
+  '<option value="">Select a farmer</option>'+
+  farmers.map(f=>`
+   <option value="${escapeHTML(f.id)}">
+    ${escapeHTML(f.name)} — ${money(f.rate_per_litre)}/L
+   </option>
+  `).join("");
 
  if(!farmers.length){
-  select.innerHTML='<option value="">No active suppliers found</option>';
+  select.innerHTML='<option value="">No active farmers found</option>';
  }
 }
+
+/* Automatically fill farmer's saved rate */
+$("farmer").addEventListener("change",()=>{
+ const farmer=farmers.find(
+  f=>String(f.id)===String($("farmer").value)
+ );
+
+ if(farmer){
+  $("rate").value=Number(farmer.rate_per_litre || 0).toFixed(2);
+ }else{
+  $("rate").value="";
+ }
+
+ updateCalculatedTotal();
+});
 
 async function loadCollections(){
  $("collectionRows").innerHTML=
@@ -328,6 +361,7 @@ async function loadCollections(){
 function updateCalculatedTotal(){
  const quantity=Number($("quantity").value || 0);
  const rate=Number($("rate").value || 0);
+
  $("calculatedTotal").value=money(quantity*rate);
 }
 
@@ -341,8 +375,11 @@ $("collectionForm").addEventListener("reset",()=>{
  },0);
 });
 
+/* Save collection with calculated total_amount */
 $("collectionForm").addEventListener("submit",async event=>{
  event.preventDefault();
+
+ if(saving) return;
 
  if(!currentAdmin){
   showMessage("Please sign in again.","error");
@@ -350,35 +387,48 @@ $("collectionForm").addEventListener("submit",async event=>{
  }
 
  const farmerId=$("farmer").value;
- const farmer=farmers.find(f=>String(f.id)===String(farmerId));
+ const farmer=farmers.find(
+  f=>String(f.id)===String(farmerId)
+ );
+
  const quantity=Number($("quantity").value);
  const rate=Number($("rate").value);
  const date=$("collectionDate").value;
  const session=$("session").value;
+ const totalAmount=Number((quantity*rate).toFixed(2));
 
  if(!farmer){
   showMessage("Please select a valid farmer.","error");
   return;
  }
 
- if(!date || !Number.isFinite(quantity) || quantity<=0 ||
-    !Number.isFinite(rate) || rate<0){
+ if(!date ||
+    !Number.isFinite(quantity) || quantity<=0 ||
+    !Number.isFinite(rate) || rate<0 ||
+    !Number.isFinite(totalAmount)){
   showMessage("Please enter valid collection details.","error");
   return;
  }
 
+ if(!["Morning","Evening"].includes(session)){
+  showMessage("Select a valid collection session.","error");
+  return;
+ }
+
  const button=$("saveButton");
+ saving=true;
  button.disabled=true;
  button.textContent="Saving...";
 
  try{
   const record={
-   farmer_id:Number(farmer.id),
+   farmer_id:farmer.id,
    farmer_name:farmer.name,
    collection_date:date,
    session:session,
    quantity_litres:quantity,
    rate_per_litre:rate,
+   total_amount:totalAmount,
    notes:$("notes").value.trim() || null,
    created_by:currentAdmin.id
   };
@@ -393,10 +443,16 @@ $("collectionForm").addEventListener("submit",async event=>{
   $("collectionDate").value=today();
 
   await loadCollections();
-  showMessage("Milk collection saved successfully.");
+
+  showMessage(
+   "Milk collection saved. Total amount: "+money(totalAmount)
+  );
+
  }catch(error){
+  console.error(error);
   showMessage("Save failed: "+error.message,"error");
  }finally{
+  saving=false;
   button.disabled=false;
   button.textContent="Save Collection";
  }
@@ -408,17 +464,28 @@ function renderCollections(){
  const session=$("sessionFilter").value;
 
  const filtered=collections.filter(item=>{
-  const matchesName=String(item.farmer_name || "").toLowerCase().includes(search);
+  const matchesName=String(item.farmer_name || "")
+   .toLowerCase().includes(search);
+
   const matchesDate=!date || item.collection_date===date;
   const matchesSession=session==="all" || item.session===session;
+
   return matchesName && matchesDate && matchesSession;
  });
 
- const litres=filtered.reduce((sum,item)=>sum+Number(item.quantity_litres || 0),0);
- const amount=filtered.reduce((sum,item)=>sum+Number(item.total_amount || 0),0);
- const farmerCount=new Set(filtered.map(item=>item.farmer_id || item.farmer_name)).size;
+ const totalLitres=filtered.reduce(
+  (sum,item)=>sum+Number(item.quantity_litres || 0),0
+ );
 
- $("totalLitres").textContent=litres.toFixed(2)+" L";
+ const amount=filtered.reduce(
+  (sum,item)=>sum+Number(item.total_amount || 0),0
+ );
+
+ const farmerCount=new Set(
+  filtered.map(item=>item.farmer_id || item.farmer_name)
+ ).size;
+
+ $("totalLitres").textContent=totalLitres.toFixed(2)+" L";
  $("totalAmount").textContent=money(amount);
  $("totalEntries").textContent=filtered.length;
  $("totalFarmers").textContent=farmerCount;
@@ -467,6 +534,7 @@ async function deleteCollection(id,button){
 
   await loadCollections();
   showMessage("Collection record deleted.");
+
  }catch(error){
   showMessage("Delete failed: "+error.message,"error");
   button.disabled=false;
