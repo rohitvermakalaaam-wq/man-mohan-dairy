@@ -9,8 +9,7 @@ const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 let currentUser = null;
 let products = [];
@@ -20,6 +19,7 @@ let orderItems = [];
 
 let activeOrderFilter = "All";
 let orderSearchText = "";
+let selectedOrderId = null;
 
 const ORDER_STATUSES = [
   "Pending",
@@ -67,7 +67,11 @@ function showLoginMessage(message) {
 function formatDate(value) {
   if (!value) return "—";
 
-  return new Date(value).toLocaleString("en-IN", {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleString("en-IN", {
     dateStyle: "medium",
     timeStyle: "short"
   });
@@ -106,9 +110,9 @@ async function showAdmin(user) {
 
 async function hideAdmin() {
   currentUser = null;
-
   $("adminApp").hidden = true;
   $("loginScreen").hidden = false;
+  closeOrderModal();
 }
 
 async function checkSession() {
@@ -247,6 +251,18 @@ async function loadAllData() {
     renderOrders();
     renderCustomers();
 
+    if (selectedOrderId !== null) {
+      const stillExists = orders.some(
+        order => String(order.id) === String(selectedOrderId)
+      );
+
+      if (stillExists) {
+        renderOrderDetails(selectedOrderId);
+      } else {
+        closeOrderModal();
+      }
+    }
+
     showMessage("Real Supabase data loaded successfully.");
 
   } catch (error) {
@@ -287,9 +303,7 @@ function renderProducts() {
 
   if (!products.length) {
     body.innerHTML = `
-      <tr>
-        <td colspan="5">No products found.</td>
-      </tr>
+      <tr><td colspan="5">No products found.</td></tr>
     `;
     return;
   }
@@ -303,24 +317,18 @@ function renderProducts() {
       </td>
 
       <td>${escapeHTML(product.unit)}</td>
-
       <td>${money(product.price)}</td>
-
       <td>${product.is_available ? "Available" : "Unavailable"}</td>
 
       <td>
-        <button
-          type="button"
-          data-edit-product="${product.id}"
-        >
+        <button type="button"
+          data-edit-product="${product.id}">
           Edit
         </button>
 
-        <button
-          type="button"
+        <button type="button"
           class="delete-button"
-          data-delete-product="${product.id}"
-        >
+          data-delete-product="${product.id}">
           Delete
         </button>
       </td>
@@ -330,7 +338,6 @@ function renderProducts() {
 
 $("showProductFormButton").addEventListener("click", () => {
   resetProductForm();
-
   $("productForm").hidden = false;
 
   $("productForm").scrollIntoView({
@@ -340,11 +347,9 @@ $("showProductFormButton").addEventListener("click", () => {
 
 function resetProductForm() {
   $("productForm").reset();
-
   $("productId").value = "";
   $("productUnit").value = "500 ml";
   $("productAvailable").checked = true;
-
   $("productFormTitle").textContent = "Add New Product";
 }
 
@@ -394,7 +399,6 @@ $("productList").addEventListener("click", async event => {
       if (error) throw error;
 
       showMessage("Product deleted successfully.");
-
       await loadAllData();
 
     } catch (error) {
@@ -439,7 +443,6 @@ $("productForm").addEventListener("submit", async event => {
         .from("products")
         .update(productData)
         .eq("id", Number(id));
-
     } else {
       result = await db
         .from("products")
@@ -449,7 +452,6 @@ $("productForm").addEventListener("submit", async event => {
     if (result.error) throw result.error;
 
     $("productForm").hidden = true;
-
     resetProductForm();
 
     showMessage(id ? "Product updated." : "New product added.");
@@ -466,7 +468,7 @@ $("productForm").addEventListener("submit", async event => {
 });
 
 // ======================================
-// ORDERS - ADVANCED ORDER MANAGEMENT
+// ORDER HELPERS
 // ======================================
 
 function getCustomer(userId) {
@@ -477,9 +479,13 @@ function getCustomer(userId) {
 
 function getItemsForOrder(orderId) {
   return orderItems.filter(
-    item => item.order_id === orderId
+    item => String(item.order_id) === String(orderId)
   );
 }
+
+// ======================================
+// ORDER FILTERS AND SUMMARY
+// ======================================
 
 function setupOrderManagement() {
   const table = $("orderList")?.closest("table");
@@ -490,7 +496,6 @@ function setupOrderManagement() {
     <div id="orderManagementToolbar" class="order-toolbar">
 
       <div class="order-filter-row">
-
         <input
           id="orderSearch"
           type="search"
@@ -506,84 +511,11 @@ function setupOrderManagement() {
           <option value="Delivered">Delivered</option>
           <option value="Cancelled">Cancelled</option>
         </select>
-
       </div>
 
       <div id="orderSummary" class="order-summary"></div>
-
     </div>
   `);
-
-  const style = document.createElement("style");
-
-  style.textContent = `
-    .order-toolbar {
-      margin: 18px 0;
-    }
-
-    .order-filter-row {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-
-    .order-filter-row input,
-    .order-filter-row select {
-      min-height: 42px;
-      padding: 10px 12px;
-      border: 1px solid #d8e0da;
-      border-radius: 8px;
-      font: inherit;
-      background: white;
-    }
-
-    .order-filter-row input {
-      flex: 1;
-      min-width: 200px;
-    }
-
-    .order-summary {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .order-summary span {
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: #edf4ef;
-      color: #174b35;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .order-status-cancelled {
-      color: #b83232;
-      font-weight: 700;
-    }
-
-    .order-status-delivered {
-      color: #187443;
-      font-weight: 700;
-    }
-
-    .order-status-pending {
-      color: #a66a00;
-      font-weight: 700;
-    }
-
-    .order-cancelled-row {
-      background: #fff5f5;
-    }
-
-    .order-update-button:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-  `;
-
-  document.head.appendChild(style);
 
   $("orderSearch").addEventListener("input", event => {
     orderSearchText = event.target.value.trim().toLowerCase();
@@ -598,7 +530,6 @@ function setupOrderManagement() {
 
 function renderOrderSummary() {
   const summary = $("orderSummary");
-
   if (!summary) return;
 
   const count = status =>
@@ -615,20 +546,15 @@ function renderOrderSummary() {
 }
 
 function getOrderStatusClass(status) {
-  if (status === "Cancelled") {
-    return "order-status-cancelled";
-  }
-
-  if (status === "Delivered") {
-    return "order-status-delivered";
-  }
-
-  if (status === "Pending") {
-    return "order-status-pending";
-  }
-
+  if (status === "Cancelled") return "order-status-cancelled";
+  if (status === "Delivered") return "order-status-delivered";
+  if (status === "Pending") return "order-status-pending";
   return "";
 }
+
+// ======================================
+// RENDER ORDERS
+// ======================================
 
 function renderOrders() {
   setupOrderManagement();
@@ -638,9 +564,7 @@ function renderOrders() {
 
   if (!orders.length) {
     body.innerHTML = `
-      <tr>
-        <td colspan="7">No customer orders found.</td>
-      </tr>
+      <tr><td colspan="7">No customer orders found.</td></tr>
     `;
     return;
   }
@@ -670,9 +594,7 @@ function renderOrders() {
   if (!filteredOrders.length) {
     body.innerHTML = `
       <tr>
-        <td colspan="7">
-          No orders match your search or filter.
-        </td>
+        <td colspan="7">No orders match your search or filter.</td>
       </tr>
     `;
     return;
@@ -686,53 +608,34 @@ function renderOrders() {
       <div>
         ${escapeHTML(item.product_name)}
         × ${escapeHTML(item.quantity)}
-        <small>(${money(item.line_total)})</small>
       </div>
     `).join("") || "No items found";
 
     const currentStatus = order.status || "Pending";
+    const isCancelled = currentStatus === "Cancelled";
 
     const availableStatuses = ORDER_STATUSES.includes(currentStatus)
       ? ORDER_STATUSES
       : [...ORDER_STATUSES, currentStatus];
 
-    const isCancelled = currentStatus === "Cancelled";
-
     return `
       <tr class="${isCancelled ? "order-cancelled-row" : ""}">
+        <td><strong>#${escapeHTML(order.id)}</strong></td>
 
         <td>
-          <strong>#${escapeHTML(order.id)}</strong>
-        </td>
-
-        <td>
-          <strong>
-            ${escapeHTML(customer?.full_name || "Customer")}
-          </strong>
-
+          <strong>${escapeHTML(customer?.full_name || "Customer")}</strong>
           <br>
-          <small>
-            ${escapeHTML(customer?.phone || "Phone unavailable")}
-          </small>
-
+          <small>${escapeHTML(customer?.phone || "Phone unavailable")}</small>
           <br>
           <small>
             ${escapeHTML(customer?.address_line || "")}
             ${escapeHTML(customer?.area || "")}
           </small>
-
-          <br>
-          <small>
-            ${escapeHTML(customer?.city || "")}
-            ${escapeHTML(customer?.pincode || "")}
-          </small>
         </td>
 
         <td>${itemText}</td>
 
-        <td>
-          <strong>${money(order.total_amount)}</strong>
-        </td>
+        <td><strong>${money(order.total_amount)}</strong></td>
 
         <td>${formatDate(order.created_at)}</td>
 
@@ -743,51 +646,451 @@ function renderOrders() {
         </td>
 
         <td>
-          <select
-            data-order-status="${order.id}"
-            ${isCancelled ? "disabled" : ""}
-          >
-            ${availableStatuses.map(status => `
-              <option
-                value="${escapeHTML(status)}"
-                ${currentStatus === status ? "selected" : ""}
-              >
-                ${escapeHTML(status)}
-              </option>
-            `).join("")}
-          </select>
-
           <button
             type="button"
-            class="order-update-button"
-            data-update-order="${order.id}"
-            ${isCancelled ? "disabled" : ""}
-          >
-            ${isCancelled ? "Cancelled" : "Save"}
+            data-view-order="${escapeHTML(order.id)}">
+            View Details
           </button>
-        </td>
 
+          <div class="order-status-controls">
+            <select
+              data-order-status="${escapeHTML(order.id)}"
+              ${isCancelled ? "disabled" : ""}>
+              ${availableStatuses.map(status => `
+                <option
+                  value="${escapeHTML(status)}"
+                  ${currentStatus === status ? "selected" : ""}>
+                  ${escapeHTML(status)}
+                </option>
+              `).join("")}
+            </select>
+
+            <button
+              type="button"
+              class="order-update-button"
+              data-update-order="${escapeHTML(order.id)}"
+              ${isCancelled ? "disabled" : ""}>
+              ${isCancelled ? "Cancelled" : "Save"}
+            </button>
+          </div>
+        </td>
       </tr>
     `;
   }).join("");
 }
 
+// ======================================
+// ORDER DETAILS MODAL
+// ======================================
+
+function addOrderModalStyles() {
+  if ($("orderModalStyles")) return;
+
+  const style = document.createElement("style");
+  style.id = "orderModalStyles";
+
+  style.textContent = `
+    .order-toolbar {
+      margin: 18px 0;
+    }
+
+    .order-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .order-filter-row input,
+    .order-filter-row select,
+    .order-status-controls select {
+      min-height: 40px;
+      padding: 9px 12px;
+      border: 1px solid #d8e0da;
+      border-radius: 8px;
+      background: #fff;
+      font: inherit;
+    }
+
+    .order-filter-row input {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .order-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .order-summary span {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #edf4ef;
+      color: #174b35;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .order-status-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .order-status-cancelled {
+      color: #b83232;
+      font-weight: 700;
+    }
+
+    .order-status-delivered {
+      color: #187443;
+      font-weight: 700;
+    }
+
+    .order-status-pending {
+      color: #a66a00;
+      font-weight: 700;
+    }
+
+    .order-cancelled-row {
+      background: #fff5f5;
+    }
+
+    .order-modal[hidden] {
+      display: none !important;
+    }
+
+    .order-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+
+    .order-modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,.58);
+    }
+
+    .order-modal-card {
+      position: relative;
+      z-index: 1;
+      width: min(760px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #fff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 15px 50px rgba(0,0,0,.2);
+    }
+
+    .order-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 1px solid #e5e9e6;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+
+    .order-modal-header h2 {
+      margin: 4px 0 0;
+    }
+
+    .modal-close-button {
+      border: 0;
+      background: #f0f3f1;
+      border-radius: 8px;
+      width: 38px;
+      height: 38px;
+      font-size: 25px;
+      cursor: pointer;
+    }
+
+    .invoice-brand {
+      color: #174b35;
+      font-weight: 800;
+      font-size: 20px;
+    }
+
+    .invoice-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin: 18px 0;
+    }
+
+    .invoice-info-box {
+      background: #f6f8f6;
+      border-radius: 9px;
+      padding: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .invoice-info-box h3 {
+      font-size: 14px;
+      margin: 0 0 8px;
+      color: #174b35;
+    }
+
+    .invoice-info-box p {
+      margin: 4px 0;
+      font-size: 14px;
+    }
+
+    .invoice-items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 18px;
+      font-size: 14px;
+    }
+
+.invoice-items-table th,
+    .invoice-items-table td {
+      border-bottom: 1px solid #e5e9e6;
+      padding: 11px 8px;
+      text-align: left;
+    }
+
+    .invoice-items-table th:last-child,
+    .invoice-items-table td:last-child {
+      text-align: right;
+    }
+
+    .invoice-total {
+      text-align: right;
+      font-size: 19px;
+      font-weight: 800;
+      color: #174b35;
+      margin-top: 18px;
+    }
+
+    .invoice-note {
+      margin-top: 22px;
+      padding-top: 12px;
+      border-top: 1px solid #e5e9e6;
+      color: #66736b;
+      font-size: 12px;
+    }
+
+    .order-modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+      border-top: 1px solid #e5e9e6;
+      padding-top: 16px;
+    }
+
+    @media (max-width: 560px) {
+      .order-modal-card {
+        padding: 16px;
+      }
+
+      .invoice-meta-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+
+      #orderDetailsContent,
+      #orderDetailsContent * {
+        visibility: visible !important;
+      }
+
+      #orderDetailsContent {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        padding: 20px;
+      }
+
+      .order-modal,
+      .order-modal-card {
+        position: static;
+        display: block;
+        width: 100%;
+        max-height: none;
+        overflow: visible;
+        padding: 0;
+        box-shadow: none;
+      }
+
+      .order-modal-header,
+      .order-modal-actions,
+      .order-modal-backdrop {
+        display: none !important;
+      }
+
+      .invoice-info-box {
+        background: #fff;
+        border: 1px solid #ddd;
+      }
+
+      .invoice-items-table {
+        page-break-inside: avoid;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+function renderOrderDetails(orderId) {
+  const order = orders.find(
+    item => String(item.id) === String(orderId)
+  );
+
+  if (!order) {
+    showMessage("Order not found.", true);
+    return;
+  }
+
+  const customer = getCustomer(order.customer_id);
+  const items = getItemsForOrder(order.id);
+
+  const addressParts = [
+    customer?.address_line,
+    customer?.area,
+    customer?.city,
+    customer?.pincode
+  ].filter(Boolean);
+
+  const address = addressParts.length
+    ? addressParts.join(", ")
+    : "Address not available in customer profile.";
+
+  const itemRows = items.map(item => `
+    <tr>
+      <td>
+        ${escapeHTML(item.product_name || "Product")}
+        <br>
+        <small>${escapeHTML(item.unit || "")}</small>
+      </td>
+
+      <td>${escapeHTML(item.quantity)}</td>
+
+      <td>${money(item.unit_price)}</td>
+
+      <td>${money(item.line_total)}</td>
+    </tr>
+  `).join("");
+
+  const subtotal = items.reduce(
+    (sum, item) => sum + Number(item.line_total || 0),
+    0
+  );
+
+  const hasItems = items.length > 0;
+
+  $("orderDetailsContent").innerHTML = `
+    <div class="invoice-brand">MAN MOHAN DAIRY</div>
+    <p>Fresh essentials for your everyday mornings</p>
+
+    <div class="invoice-meta-grid">
+      <div class="invoice-info-box">
+        <h3>Order Information</h3>
+        <p><strong>Order ID:</strong> #${escapeHTML(order.id)}</p>
+        <p><strong>Date:</strong> ${escapeHTML(formatDate(order.created_at))}</p>
+        <p><strong>Status:</strong> ${escapeHTML(order.status || "Pending")}</p>
+      </div>
+
+      <div class="invoice-info-box">
+        <h3>Customer Information</h3>
+        <p><strong>Name:</strong> ${escapeHTML(customer?.full_name || "Customer")}</p>
+        <p><strong>Phone:</strong> ${escapeHTML(customer?.phone || "Not available")}</p>
+        <p><strong>Address:</strong> ${escapeHTML(address)}</p>
+      </div>
+    </div>
+
+    <h3>Order Items</h3>
+
+    <table class="invoice-items-table">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Qty</th>
+          <th>Unit Price</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        ${hasItems ? itemRows : `
+          <tr>
+            <td colspan="4">No order items are available.</td>
+          </tr>
+        `}
+      </tbody>
+    </table>
+
+    <div class="invoice-total">
+      Order Total: ${money(order.total_amount)}
+    </div>
+
+    <p class="invoice-note">
+      ${hasItems && Math.abs(subtotal - Number(order.total_amount || 0)) > 0.01
+        ? "The item total differs from the saved order total. The invoice displays the saved order total."
+        : "This invoice reflects the order information currently saved in the Man Mohan Dairy database."}
+      <br>
+      Payment information is not displayed because a verified payment record is not available in this order data.
+    </p>
+  `;
+
+  selectedOrderId = order.id;
+  $("orderModalTitle").textContent = "Order #" + order.id;
+  $("orderDetailsModal").hidden = false;
+
+  document.body.style.overflow = "hidden";
+}
+
+function closeOrderModal() {
+  const modal = $("orderDetailsModal");
+
+  if (modal) modal.hidden = true;
+
+  selectedOrderId = null;
+  document.body.style.overflow = "";
+}
+
+function openInvoicePrint() {
+  if (selectedOrderId === null) return;
+
+  window.print();
+}
+
+// ======================================
+// ORDER EVENTS
+// ======================================
+
 $("orderList").addEventListener("click", async event => {
-  const button = event.target.closest("[data-update-order]");
+  const viewButton = event.target.closest("[data-view-order]");
+  const updateButton = event.target.closest("[data-update-order]");
 
-  if (!button) return;
+  if (viewButton) {
+    renderOrderDetails(viewButton.dataset.viewOrder);
+    return;
+  }
 
-  const id = Number(button.dataset.updateOrder);
+  if (!updateButton) return;
 
-  const order = orders.find(item => item.id === id);
+  const id = Number(updateButton.dataset.updateOrder);
+  const order = orders.find(item => Number(item.id) === id);
 
   if (!order) return;
 
   if (order.status === "Cancelled") {
-    showMessage(
-      "Cancelled orders cannot be reactivated.",
-      true
-    );
+    showMessage("Cancelled orders cannot be reactivated.", true);
     return;
   }
 
@@ -818,8 +1121,8 @@ $("orderList").addEventListener("click", async event => {
     }
   }
 
-  button.disabled = true;
-  button.textContent = "Saving...";
+  updateButton.disabled = true;
+  updateButton.textContent = "Saving...";
 
   try {
     const { error } = await db
@@ -844,8 +1147,31 @@ $("orderList").addEventListener("click", async event => {
     );
 
   } finally {
-    button.disabled = false;
-    button.textContent = "Save";
+    updateButton.disabled = false;
+    updateButton.textContent = "Save";
+  }
+});
+// ======================================
+// MODAL EVENTS
+// ======================================
+
+$("closeOrderModal").addEventListener("click", closeOrderModal);
+$("closeOrderModalBottom").addEventListener("click", closeOrderModal);
+
+$("printInvoiceButton").addEventListener("click", openInvoicePrint);
+
+$("orderDetailsModal").addEventListener("click", event => {
+  if (event.target.matches("[data-close-order-modal]")) {
+    closeOrderModal();
+  }
+});
+
+document.addEventListener("keydown", event => {
+  if (
+    event.key === "Escape" &&
+    !$("orderDetailsModal").hidden
+  ) {
+    closeOrderModal();
   }
 });
 
@@ -858,18 +1184,14 @@ function renderCustomers() {
 
   if (!customers.length) {
     body.innerHTML = `
-      <tr>
-        <td colspan="5">No customer profiles found.</td>
-      </tr>
+      <tr><td colspan="5">No customer profiles found.</td></tr>
     `;
     return;
   }
 
   body.innerHTML = customers.map(customer => `
     <tr>
-
       <td>${escapeHTML(customer.full_name || "—")}</td>
-
       <td>${escapeHTML(customer.phone || "—")}</td>
 
       <td>
@@ -878,9 +1200,7 @@ function renderCustomers() {
       </td>
 
       <td>${escapeHTML(customer.city || "—")}</td>
-
       <td>${escapeHTML(customer.pincode || "—")}</td>
-
     </tr>
   `).join("");
 }
@@ -899,12 +1219,14 @@ document.querySelectorAll(".navigation a").forEach(link => {
 });
 
 // ======================================
-// START
+// INITIALISE
 // ======================================
+
+addOrderModalStyles();
 
 checkSession();
 
-db.auth.onAuthStateChange((event, session) => {
+db.auth.onAuthStateChange(event => {
   if (event === "SIGNED_OUT") {
     hideAdmin();
   }
