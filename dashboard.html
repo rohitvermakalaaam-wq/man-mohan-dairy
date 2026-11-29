@@ -581,9 +581,8 @@ function getDeliveryStage(deliveryStatus, orderStatus) {
   if (delivery === "delivered" || order === "delivered") return 3;
 
   if (
-    delivery === "out for delivery" ||
-    delivery === "in transit" ||
-    delivery === "on the way"
+    ["out for delivery", "in transit", "on the way"].includes(delivery) ||
+    order === "out for delivery"
   ) return 2;
 
   if (
@@ -592,6 +591,7 @@ function getDeliveryStage(deliveryStatus, orderStatus) {
   ) return 1;
 
   return 0;
+}
 }
 
 async function loadCustomerDeliveries() {
