@@ -7,10 +7,41 @@
   <meta name="theme-color" content="#174b35">
   <title>Man Mohan Dairy | Admin Panel</title>
   <link rel="stylesheet" href="admin.css">
+
+  <style>
+    .analytics-section{margin-top:25px}
+    .analytics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:15px;margin:18px 0}
+    .analytics-card{background:#fff;border:1px solid #e4ebe5;border-radius:12px;padding:18px}
+    .analytics-card span{display:block;color:#68786d;font-size:13px;margin-bottom:10px}
+    .analytics-card strong{font-size:25px;color:#174b35;overflow-wrap:anywhere}
+    .analytics-card small{display:block;color:#87938b;margin-top:7px}
+    .analytics-panel{background:#fff;border:1px solid #e4ebe5;border-radius:12px;padding:20px;margin:18px 0}
+    .analytics-panel h3{margin:0 0 16px;color:#174b35}
+    .analytics-chart{display:flex;align-items:flex-end;gap:10px;height:190px;padding:12px 5px 0;border-bottom:1px solid #dce5de}
+    .chart-column{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px}
+    .chart-bar-wrap{height:145px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+    .chart-bar{width:min(42px,75%);min-height:3px;background:#39845b;border-radius:6px 6px 0 0;position:relative}
+    .chart-bar.zero{background:#e5ece7}
+    .chart-value{font-size:10px;color:#53645a;white-space:nowrap}
+    .chart-label{font-size:11px;color:#68786d;white-space:nowrap}
+    .analytics-legend{font-size:12px;color:#68786d;margin-top:12px}
+    .analytics-empty{padding:18px;text-align:center;color:#78847c}
+    .analytics-table{width:100%;border-collapse:collapse}
+    .analytics-table th,.analytics-table td{padding:12px;text-align:left;border-bottom:1px solid #e7ece8;font-size:14px}
+    .analytics-table th{background:#f5f8f5}
+    .analytics-note{font-size:12px;color:#78847c;line-height:1.5;margin-top:12px}
+    @media(max-width:600px){
+      .analytics-panel{padding:14px}
+      .analytics-card strong{font-size:22px}
+      .analytics-chart{gap:5px}
+      .chart-label{font-size:10px}
+      .chart-value{font-size:9px}
+    }
+  </style>
 </head>
+
 <body>
 
-  <!-- ADMIN LOGIN -->
   <section id="loginScreen" class="login-screen">
     <div class="login-card">
       <div class="brand-logo">MM</div>
@@ -33,7 +64,6 @@
     </div>
   </section>
 
-  <!-- ADMIN APPLICATION -->
   <div id="adminApp" class="admin-app" hidden>
     <aside class="sidebar">
       <div class="brand">
@@ -68,7 +98,6 @@
 
       <div id="appMessage" class="message" role="status"></div>
 
-      <!-- DASHBOARD -->
       <section id="dashboard" class="panel-section">
         <h2>Business Overview</h2>
 
@@ -95,19 +124,84 @@
         </div>
 
         <p class="muted">Figures are loaded from your Supabase database.</p>
+
+        <!-- SALES ANALYTICS -->
+        <section class="analytics-section">
+          <p class="eyebrow">BUSINESS PERFORMANCE</p>
+          <h2>Sales Analytics</h2>
+
+          <div class="analytics-grid">
+            <article class="analytics-card">
+              <span>Today's Delivered Sales</span>
+              <strong id="todaySales">—</strong>
+              <small>Delivered orders placed today</small>
+            </article>
+
+            <article class="analytics-card">
+              <span>This Month's Delivered Sales</span>
+              <strong id="monthlySales">—</strong>
+              <small>Delivered orders placed this month</small>
+            </article>
+
+            <article class="analytics-card">
+              <span>Average Delivered Order</span>
+              <strong id="averageOrderValue">—</strong>
+              <small>Average value per delivered order</small>
+            </article>
+
+            <article class="analytics-card">
+              <span>Delivered Orders</span>
+              <strong id="deliveredOrderCount">—</strong>
+              <small>Successfully delivered orders</small>
+            </article>
+          </div>
+
+          <div class="analytics-panel">
+            <h3>Last 7 Days — Delivered Sales</h3>
+            <div id="salesChart" class="analytics-chart">
+              <div class="analytics-empty">Loading sales chart...</div>
+            </div>
+            <p class="analytics-legend">
+              Daily revenue from orders marked Delivered, based on order date.
+            </p>
+          </div>
+
+          <div class="analytics-panel">
+            <h3>Best-Selling Products</h3>
+            <div class="table-wrap">
+              <table class="analytics-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Product</th>
+                    <th>Quantity Sold</th>
+                    <th>Sales Value</th>
+                  </tr>
+                </thead>
+                <tbody id="bestSellingProducts">
+                  <tr><td colspan="4">Loading product sales...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="analytics-note">
+              Product rankings use order items belonging to Delivered orders only.
+            </p>
+          </div>
+
+          <p class="analytics-note">
+            Revenue figures are calculated from delivered order totals.
+            They are not payment-gateway settlement or bank-deposit figures.
+          </p>
+        </section>
       </section>
 
-      <!-- PRODUCTS -->
       <section id="products" class="panel-section">
         <div class="section-heading">
           <div>
             <p class="eyebrow">CATALOGUE</p>
             <h2>Manage Products</h2>
           </div>
-
-          <button id="showProductFormButton" type="button">
-            + Add Product
-          </button>
+          <button id="showProductFormButton" type="button">+ Add Product</button>
         </div>
 
         <form id="productForm" class="product-form" hidden>
@@ -121,8 +215,7 @@
           <textarea id="productDescription" rows="3"></textarea>
 
           <label for="productPrice">Price (₹)</label>
-          <input id="productPrice" type="number" min="0.01"
-            step="0.01" required>
+          <input id="productPrice" type="number" min="0.01" step="0.01" required>
 
           <label for="productUnit">Unit (e.g. 500 ml)</label>
           <input id="productUnit" type="text" value="500 ml" required>
@@ -152,7 +245,6 @@
                 <th>Actions</th>
               </tr>
             </thead>
-
             <tbody id="productList">
               <tr><td colspan="5">Loading products...</td></tr>
             </tbody>
@@ -160,7 +252,6 @@
         </div>
       </section>
 
-      <!-- ORDERS -->
       <section id="orders" class="panel-section">
         <p class="eyebrow">CUSTOMER ACTIVITY</p>
         <h2>Real Customer Orders</h2>
@@ -178,7 +269,6 @@
                 <th>Actions</th>
               </tr>
             </thead>
-
             <tbody id="orderList">
               <tr><td colspan="7">Loading orders...</td></tr>
             </tbody>
@@ -186,7 +276,6 @@
         </div>
       </section>
 
-      <!-- CUSTOMERS -->
       <section id="customers" class="panel-section">
         <p class="eyebrow">CUSTOMER INFORMATION</p>
         <h2>Registered Customers</h2>
@@ -202,7 +291,6 @@
                 <th>PIN Code</th>
               </tr>
             </thead>
-
             <tbody id="customerList">
               <tr><td colspan="5">Loading customers...</td></tr>
             </tbody>
@@ -214,7 +302,6 @@
     </main>
   </div>
 
-  <!-- ORDER DETAILS MODAL -->
   <div id="orderDetailsModal" class="order-modal" hidden>
     <div class="order-modal-backdrop" data-close-order-modal></div>
 
@@ -230,9 +317,7 @@
         </div>
 
         <button type="button" id="closeOrderModal"
-          class="modal-close-button" aria-label="Close">
-          ×
-        </button>
+          class="modal-close-button" aria-label="Close">×</button>
       </div>
 
       <div id="orderDetailsContent"></div>
@@ -241,10 +326,7 @@
         <button type="button" id="printInvoiceButton">
           Print / Save Invoice PDF
         </button>
-
-        <button type="button" id="closeOrderModalBottom">
-          Close
-        </button>
+        <button type="button" id="closeOrderModalBottom">Close</button>
       </div>
     </section>
   </div>
