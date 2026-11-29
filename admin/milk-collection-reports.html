@@ -1,0 +1,396 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Milk Collection Reports | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f4;color:#20352a;font-family:Arial,sans-serif}
+header{background:#174b35;color:white;padding:20px}
+header h2{margin:0 0 6px}
+header a{color:white;text-decoration:none;font-size:14px}
+main{max-width:1100px;margin:24px auto;padding:0 14px}
+.panel,.stat{background:white;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 2px 9px #0000000a}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+label{display:block;font-size:13px;margin-bottom:6px;font-weight:bold}
+input,select,button{width:100%;padding:11px;border:1px solid #ccd8cf;border-radius:7px;font-size:14px}
+button{background:#174b35;color:white;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#e6eee8;color:#174b35}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat small{color:#66776c}
+.stat h2{margin:9px 0 0;color:#174b35}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{padding:12px;border-bottom:1px solid #e5ece6;text-align:left;font-size:14px}
+th{background:#f0f5f1}
+.notice{padding:12px;border-radius:7px;background:#fff4d9;color:#71520b;margin-bottom:14px;display:none}
+#loginBox{max-width:420px;margin:60px auto}
+.empty{text-align:center;padding:25px;color:#6b786f}
+@media(max-width:500px){header{padding:16px}.panel{padding:13px}}
+</style>
+</head>
+<body>
+
+<header>
+  <h2>Milk Collection Reports</h2>
+  <div>Man Mohan Dairy · Admin Panel</div>
+  <p><a href="index.html">← Back to Admin Dashboard</a></p>
+</header>
+
+<main>
+  <section id="loginBox" class="panel" style="display:none">
+    <h3>Admin Login</h3>
+    <p id="loginMessage">Please login with your admin account.</p>
+    <input id="email" type="email" placeholder="Admin email">
+    <br><br>
+    <input id="password" type="password" placeholder="Password">
+    <br><br>
+    <button onclick="login()">Login</button>
+  </section>
+
+  <section id="reportApp" style="display:none">
+    <div id="notice" class="notice"></div>
+
+    <div class="panel">
+      <h3>Filter Reports</h3>
+      <div class="filters">
+        <div>
+          <label for="fromDate">From Date</label>
+          <input type="date" id="fromDate">
+        </div>
+        <div>
+          <label for="toDate">To Date</label>
+          <input type="date" id="toDate">
+        </div>
+        <div>
+          <label for="farmerFilter">Farmer</label>
+          <select id="farmerFilter">
+            <option value="">All Farmers</option>
+          </select>
+        </div>
+        <div>
+          <label for="sessionFilter">Session</label>
+          <select id="sessionFilter">
+            <option value="">All Sessions</option>
+            <option value="Morning">Morning</option>
+            <option value="Evening">Evening</option>
+          </select>
+        </div>
+      </div>
+      <br>
+      <div class="filters">
+        <button onclick="loadReport()">Apply Filters</button>
+        <button class="secondary" onclick="resetFilters()">Reset Filters</button>
+        <button class="secondary" onclick="downloadCSV()">Download CSV</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <small>Total Milk Collected</small>
+        <h2 id="totalLitres">0.00 L</h2>
+      </div>
+      <div class="stat">
+        <small>Total Collection Amount</small>
+        <h2 id="totalAmount">₹0.00</h2>
+      </div>
+      <div class="stat">
+        <small>Total Entries</small>
+        <h2 id="totalEntries">0</h2>
+      </div>
+      <div class="stat">
+        <small>Farmers</small>
+        <h2 id="totalFarmers">0</h2>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Farmer-wise Summary</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Farmer</th>
+              <th>Entries</th>
+              <th>Total Litres</th>
+              <th>Total Amount</th>
+            </tr>
+          </thead>
+          <tbody id="farmerRows">
+            <tr><td colspan="4" class="empty">No records found</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Collection Records</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Farmer</th>
+              <th>Session</th>
+              <th>Litres</th>
+              <th>Rate/Litre</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody id="recordRows">
+            <tr><td colspan="6" class="empty">Loading records...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <button class="secondary" onclick="logout()">Logout</button>
+  </section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let allRecords = [];
+let filteredRecords = [];
+
+const $ = id => document.getElementById(id);
+const money = value => "₹" + Number(value || 0).toFixed(2);
+const litres = value => Number(value || 0).toFixed(2);
+
+function showNotice(message) {
+  $("notice").textContent = message;
+  $("notice").style.display = "block";
+}
+
+function hideNotice() {
+  $("notice").style.display = "none";
+}
+
+async function initialise() {
+  const { data: { session } } = await db.auth.getSession();
+
+  if (!session) {
+    $("loginBox").style.display = "block";
+    return;
+  }
+
+  const { data: admin, error } = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+
+  if (error || !admin) {
+    await db.auth.signOut();
+    $("loginBox").style.display = "block";
+    $("loginMessage").textContent = "This account does not have admin access.";
+    return;
+  }
+
+  $("reportApp").style.display = "block";
+  await loadReport();
+}
+
+async function login() {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+
+  if (!email || !password) {
+    $("loginMessage").textContent = "Enter email and password.";
+    return;
+  }
+
+  const { error } = await db.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    $("loginMessage").textContent = error.message;
+    return;
+  }
+
+  $("loginMessage").textContent = "Login successful. Loading reports...";
+  await initialise();
+}
+
+async function logout() {
+  await db.auth.signOut();
+  location.reload();
+}
+
+async function loadReport() {
+  hideNotice();
+  $("recordRows").innerHTML =
+    '<tr><td colspan="6" class="empty">Loading...</td></tr>';
+
+  let query = db
+    .from("milk_collections")
+    .select("id, farmer_id, farmer_name, collection_date, session, quantity_litres, rate_per_litre, total_amount")
+    .order("collection_date", { ascending: false })
+    .order("id", { ascending: false });
+
+  const from = $("fromDate").value;
+  const to = $("toDate").value;
+  const farmer = $("farmerFilter").value;
+  const session = $("sessionFilter").value;
+
+  if (from) query = query.gte("collection_date", from);
+  if (to) query = query.lte("collection_date", to);
+  if (farmer) query = query.eq("farmer_name", farmer);
+  if (session) query = query.eq("session", session);
+
+  const { data, error } = await query;
+
+  if (error) {
+    showNotice("Could not load reports: " + error.message);
+    $("recordRows").innerHTML =
+      '<tr><td colspan="6" class="empty">Unable to load records.</td></tr>';
+    return;
+  }
+
+  filteredRecords = data || [];
+  allRecords = filteredRecords;
+  renderReport();
+  populateFarmerFilter();
+}
+
+function populateFarmerFilter() {
+  const select = $("farmerFilter");
+  const selected = select.value;
+  const names = [...new Set(allRecords.map(r => r.farmer_name).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+
+  // Preserve the selected value if it is still available.
+  if (selected && !names.includes(selected)) names.push(selected);
+
+  select.innerHTML = '<option value="">All Farmers</option>' +
+    names.map(name =>
+      `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`
+    ).join("");
+
+  select.value = selected;
+}
+
+function renderReport() {
+  const records = filteredRecords;
+  const totalLitres = records.reduce(
+    (sum, r) => sum + Number(r.quantity_litres || 0), 0
+  );
+  const totalAmount = records.reduce(
+    (sum, r) => sum + Number(r.total_amount || 0), 0
+  );
+  const farmers = new Set(records.map(r => r.farmer_name).filter(Boolean));
+
+  $("totalLitres").textContent = litres(totalLitres) + " L";
+  $("totalAmount").textContent = money(totalAmount);
+  $("totalEntries").textContent = records.length;
+  $("totalFarmers").textContent = farmers.size;
+
+  const summary = {};
+
+  records.forEach(r => {
+    const name = r.farmer_name || "Unknown Farmer";
+    if (!summary[name]) {
+      summary[name] = { entries: 0, litres: 0, amount: 0 };
+    }
+    summary[name].entries++;
+    summary[name].litres += Number(r.quantity_litres || 0);
+    summary[name].amount += Number(r.total_amount || 0);
+  });
+
+  const farmerRows = Object.entries(summary).sort((a, b) =>
+    b[1].litres - a[1].litres
+  );
+
+  $("farmerRows").innerHTML = farmerRows.length
+    ? farmerRows.map(([name, s]) => `
+        <tr>
+          <td>${escapeHTML(name)}</td>
+          <td>${s.entries}</td>
+          <td>${litres(s.litres)} L</td>
+          <td>${money(s.amount)}</td>
+        </tr>
+      `).join("")
+    : '<tr><td colspan="4" class="empty">No records found</td></tr>';
+
+  $("recordRows").innerHTML = records.length
+    ? records.map(r => `
+        <tr>
+          <td>${escapeHTML(r.collection_date || "")}</td>
+          <td>${escapeHTML(r.farmer_name || "")}</td>
+          <td>${escapeHTML(r.session || "")}</td>
+          <td>${litres(r.quantity_litres)} L</td>
+          <td>${money(r.rate_per_litre)}</td>
+          <td>${money(r.total_amount)}</td>
+        </tr>
+      `).join("")
+    : '<tr><td colspan="6" class="empty">No records found</td></tr>';
+}
+
+function resetFilters() {
+  $("fromDate").value = "";
+  $("toDate").value = "";
+  $("farmerFilter").value = "";
+  $("sessionFilter").value = "";
+  loadReport();
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function downloadCSV() {
+  if (!filteredRecords.length) {
+    showNotice("There are no records to download.");
+    return;
+  }
+
+  const headings = [
+    "Date", "Farmer", "Session", "Quantity Litres",
+    "Rate Per Litre", "Total Amount"
+  ];
+
+  const rows = filteredRecords.map(r => [
+    r.collection_date,
+    r.farmer_name,
+    r.session,
+    r.quantity_litres,
+    r.rate_per_litre,
+    r.total_amount
+  ]);
+
+  const csv = [headings, ...rows].map(row =>
+    row.map(value =>
+      '"' + String(value ?? "").replace(/"/g, '""') + '"'
+    ).join(",")
+  ).join("\r\n");
+
+  const blob = new Blob(["\uFEFF" + csv], {
+    type: "text/csv;charset=utf-8;"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "milk-collection-report.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+initialise().catch(error => {
+  $("loginBox").style.display = "block";
+  $("loginMessage").textContent = error.message || "Unable to open reports.";
+});
+</script>
+</body>
+</html>
