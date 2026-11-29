@@ -16,7 +16,7 @@
 .stat strong{display:block;font-size:24px;margin-top:8px}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .field label{display:block;margin-bottom:6px;font-size:14px}
-.field input,.field textarea,.search{
+.field input,.field textarea,.search,.field select{
 width:100%;padding:11px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box
 }
 .field textarea{min-height:75px;resize:vertical}
@@ -27,7 +27,7 @@ button.edit{background:#2563eb}
 button:disabled{opacity:.6;cursor:wait}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .table-wrap{overflow-x:auto}
-table{width:100%;min-width:850px;border-collapse:collapse}
+table{width:100%;min-width:950px;border-collapse:collapse}
 th,td{padding:12px;text-align:left;border-bottom:1px solid #eee;font-size:14px}
 th{background:#f7f9f7}
 .active{color:#176b36;background:#e8f5e9;padding:5px 9px;border-radius:20px}
@@ -44,7 +44,6 @@ th{background:#f7f9f7}
 
 <h1>Farmer Management</h1>
 <p class="sub">Man Mohan Dairy · Farmer Records</p>
-
 <p id="message" class="muted">Loading...</p>
 
 <div class="stats">
@@ -81,8 +80,14 @@ th{background:#f7f9f7}
       </div>
 
       <div class="field">
+        <label for="farmerRate">Default Milk Rate (₹/L) *</label>
+        <input id="farmerRate" type="number" min="0" step="0.01"
+          required value="0" placeholder="Example: 40">
+      </div>
+
+      <div class="field">
         <label for="farmerStatus">Farmer Status</label>
-        <select id="farmerStatus" style="width:100%;padding:11px;border:1px solid #ddd;border-radius:8px">
+        <select id="farmerStatus">
           <option value="true">Active</option>
           <option value="false">Inactive</option>
         </select>
@@ -116,6 +121,7 @@ th{background:#f7f9f7}
           <th>ID</th>
           <th>Name</th>
           <th>Mobile</th>
+          <th>Rate/Litre</th>
           <th>Status</th>
           <th>Milk Collected</th>
           <th>Milk Value</th>
@@ -125,7 +131,7 @@ th{background:#f7f9f7}
         </tr>
       </thead>
       <tbody id="farmerBody">
-        <tr><td colspan="9">Loading farmers...</td></tr>
+        <tr><td colspan="10">Loading farmers...</td></tr>
       </tbody>
     </table>
   </div>
@@ -137,8 +143,8 @@ th{background:#f7f9f7}
 <script>
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 
 let farmers = [];
@@ -162,20 +168,20 @@ function escapeHTML(value) {
   })[char]);
 }
 
-function message(text, type = "muted") {
+function message(text,type="muted") {
   $("message").textContent = text;
   $("message").className = type;
 }
 
 async function checkAdmin() {
-  const {data: sessionData,error} = await db.auth.getSession();
+  const {data:sessionData,error} = await db.auth.getSession();
 
   if (error || !sessionData.session) {
     location.href = "index.html";
     return false;
   }
 
-  const {data: admin,error: adminError} = await db
+  const {data:admin,error:adminError} = await db
     .from("admin_users")
     .select("user_id")
     .eq("user_id",sessionData.session.user.id)
@@ -220,16 +226,22 @@ async function loadFarmers() {
   try {
     const [supplierRows,collectionRows,paymentRows] =
       await Promise.all([
-        fetchAll("suppliers","id,name,phone,address,notes,is_active,created_at"),
-        fetchAll("milk_collections","farmer_id,quantity_litres,total_amount"),
-        fetchAll("farmer_payments","farmer_id,amount")
+        fetchAll("suppliers",
+          "id,name,phone,address,notes,is_active,rate_per_litre,created_at"),
+        fetchAll("milk_collections",
+          "farmer_id,quantity_litres,total_amount"),
+        fetchAll("farmer_payments",
+          "farmer_id,amount")
       ]);
 
     const map = new Map();
 
     supplierRows.forEach(s => {
       map.set(String(s.id),{
-        ...s, quantity:0, value:0, paid:0
+        ...s,
+        quantity:0,
+        value:0,
+        paid:0
       });
     });
 
@@ -255,6 +267,7 @@ async function loadFarmers() {
     }));
 
     $("totalFarmers").textContent = farmers.length;
+
     $("activeFarmers").textContent =
       farmers.filter(f => f.is_active).length;
 
@@ -277,7 +290,7 @@ async function loadFarmers() {
     renderFarmers();
     message("Farmer records loaded successfully.","success");
 
-  } catch (error) {
+  } catch(error) {
     console.error(error);
     message("Could not load records: " + error.message,"error");
   } finally {
@@ -299,6 +312,7 @@ function renderFarmers() {
         <td>${escapeHTML(f.id)}</td>
         <td>${escapeHTML(f.name)}</td>
         <td>${escapeHTML(f.phone || "—")}</td>
+        <td>${money(f.rate_per_litre)} / L</td>
         <td>
           <span class="${f.is_active ? "active" : "inactive"}">
             ${f.is_active ? "Active" : "Inactive"}
@@ -314,12 +328,13 @@ function renderFarmers() {
         </td>
       </tr>
     `).join("")
-    : '<tr><td colspan="9">No farmers found.</td></tr>';
+    : '<tr><td colspan="10">No farmers found.</td></tr>';
 }
 
 function resetForm() {
   editingId = null;
   $("farmerForm").reset();
+  $("farmerRate").value = "0";
   $("farmerStatus").value = "true";
   $("formTitle").textContent = "Add New Farmer";
   $("saveBtn").textContent = "Save Farmer";
@@ -335,6 +350,7 @@ function editFarmer(id) {
   $("farmerPhone").value = f.phone || "";
   $("farmerAddress").value = f.address || "";
   $("farmerNotes").value = f.notes || "";
+  $("farmerRate").value = Number(f.rate_per_litre || 0);
   $("farmerStatus").value = String(!!f.is_active);
 
   $("formTitle").textContent = "Edit Farmer #" + f.id;
@@ -354,9 +370,17 @@ $("farmerForm").addEventListener("submit",async event => {
   if (loading) return;
 
   const name = $("farmerName").value.trim();
+  const rate = Number($("farmerRate").value);
+  const wasEditing = editingId !== null;
+  const currentId = editingId;
 
   if (!name) {
     message("Farmer name is required.","error");
+    return;
+  }
+
+  if (!Number.isFinite(rate) || rate < 0) {
+    message("Enter a valid milk rate.","error");
     return;
   }
 
@@ -365,6 +389,7 @@ $("farmerForm").addEventListener("submit",async event => {
     phone: $("farmerPhone").value.trim() || null,
     address: $("farmerAddress").value.trim() || null,
     notes: $("farmerNotes").value.trim() || null,
+    rate_per_litre: rate,
     is_active: $("farmerStatus").value === "true"
   };
 
@@ -374,11 +399,11 @@ $("farmerForm").addEventListener("submit",async event => {
   try {
     let result;
 
-    if (editingId !== null) {
+    if (wasEditing) {
       result = await db
         .from("suppliers")
         .update(payload)
-        .eq("id",editingId)
+        .eq("id",currentId)
         .select("id")
         .single();
     } else {
@@ -392,16 +417,17 @@ $("farmerForm").addEventListener("submit",async event => {
     if (result.error) throw result.error;
 
     resetForm();
+
     message(
-      editingId === null
-        ? "Farmer saved successfully."
-        : "Farmer updated successfully.",
+      wasEditing
+        ? "Farmer updated successfully."
+        : "Farmer saved successfully.",
       "success"
     );
 
     await loadFarmers();
 
-  } catch (error) {
+  } catch(error) {
     console.error(error);
     message(
       "Save failed: " + error.message +
@@ -410,8 +436,7 @@ $("farmerForm").addEventListener("submit",async event => {
     );
   } finally {
     $("saveBtn").disabled = false;
-    $("saveBtn").textContent =
-      editingId === null ? "Save Farmer" : "Update Farmer";
+    $("saveBtn").textContent = "Save Farmer";
   }
 });
 
