@@ -13,13 +13,76 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="styles.css">
+
+  <style>
+    .account-nav{
+      display:flex;
+      align-items:center;
+      gap:17px;
+    }
+    .account-nav a{
+      text-decoration:none;
+      color:inherit;
+      font-weight:600;
+      font-size:13px;
+    }
+    .account-nav a:hover{color:#6d9d79}
+    .mobile-menu-button{
+      display:none;
+      border:1px solid #dce6de;
+      background:transparent;
+      color:inherit;
+      border-radius:8px;
+      padding:9px 12px;
+      font-size:20px;
+      cursor:pointer;
+    }
+    .mobile-menu{
+      display:none;
+      position:absolute;
+      z-index:30;
+      top:100%;
+      left:0;
+      right:0;
+      background:#fff;
+      padding:15px 20px;
+      box-shadow:0 12px 20px #00000012;
+      border-top:1px solid #edf1ed;
+    }
+    .mobile-menu.open{display:grid;gap:0}
+    .mobile-menu a{
+      color:#174b35;
+      text-decoration:none;
+      font-weight:600;
+      padding:13px 4px;
+      border-bottom:1px solid #edf1ed;
+    }
+    .header{position:relative}
+    .mobile-menu-button:focus-visible,
+    .account-nav a:focus-visible,
+    .mobile-menu a:focus-visible{
+      outline:2px solid #6d9d79;
+      outline-offset:4px;
+    }
+    @media(max-width:850px){
+      .desktop-nav{display:none!important}
+      .account-nav{display:none}
+      .mobile-menu-button{display:inline-flex;align-items:center;justify-content:center}
+      .header{gap:10px}
+    }
+    @media(min-width:851px){
+      .mobile-menu{display:none!important}
+    }
+  </style>
 </head>
+
 <body>
 
   <div class="topline">Fresh essentials for your everyday mornings · Lakhimpur Kheri</div>
 
   <header class="header">
-    <a class="brand" href="#" aria-label="Man Mohan Dairy home">
+
+    <a class="brand" href="index.html" aria-label="Man Mohan Dairy home">
       <span class="brand-mark">MM</span>
       <span>
         <strong>MAN MOHAN</strong>
@@ -31,13 +94,39 @@
       <a href="#shop">Shop</a>
       <a href="#why-us">Why us</a>
       <a href="#delivery">Delivery</a>
+    </nav>
+
+    <nav class="account-nav" aria-label="Customer navigation">
       <a href="account.html">My Account</a>
+      <a href="dashboard.html">My Orders</a>
+      <a href="reorder.html">Reorder</a>
     </nav>
 
     <button class="cart-button" id="cartOpen" aria-label="Open shopping cart">
       <span>Cart</span>
       <span class="cart-count" id="cartCount">0</span>
     </button>
+
+    <button
+      class="mobile-menu-button"
+      id="mobileMenuButton"
+      type="button"
+      aria-label="Open navigation menu"
+      aria-expanded="false"
+      aria-controls="mobileMenu">
+      ☰
+    </button>
+
+    <nav class="mobile-menu" id="mobileMenu" aria-label="Mobile navigation">
+      <a href="index.html">Home</a>
+      <a href="#shop">Shop Products</a>
+      <a href="#why-us">Why Us</a>
+      <a href="#delivery">Delivery Information</a>
+      <a href="account.html">My Account / Login</a>
+      <a href="dashboard.html">My Orders & Tracking</a>
+      <a href="reorder.html">Reorder Products</a>
+    </nav>
+
   </header>
 
   <main>
@@ -181,7 +270,7 @@
   </main>
 
   <footer class="footer">
-    <a class="brand footer-brand" href="#">
+    <a class="brand footer-brand" href="index.html">
       <span class="brand-mark">MM</span>
       <span>
         <strong>MAN MOHAN</strong>
@@ -190,6 +279,14 @@
     </a>
 
     <p>Your Fresh Morning Partner</p>
+
+    <nav aria-label="Footer navigation">
+      <a href="account.html">My Account</a>
+      &nbsp; · &nbsp;
+      <a href="dashboard.html">My Orders</a>
+      &nbsp; · &nbsp;
+      <a href="reorder.html">Reorder</a>
+    </nav>
 
     <small>
       © <span id="year"></span> Man Mohan Dairy. All rights reserved.
@@ -232,6 +329,42 @@
     <p>Sign in and complete your delivery address to place an order.</p>
     <button class="primary-btn" id="modalOkay">Got it</button>
   </div>
+
+  <script>
+    document.getElementById("year").textContent =
+      new Date().getFullYear();
+
+    const menuButton = document.getElementById("mobileMenuButton");
+    const mobileMenu = document.getElementById("mobileMenu");
+
+    function closeMobileMenu() {
+      mobileMenu.classList.remove("open");
+      menuButton.setAttribute("aria-expanded", "false");
+      menuButton.setAttribute("aria-label", "Open navigation menu");
+    }
+
+    menuButton.addEventListener("click", () => {
+      const isOpen = mobileMenu.classList.toggle("open");
+
+      menuButton.setAttribute("aria-expanded", String(isOpen));
+      menuButton.setAttribute(
+        "aria-label",
+        isOpen ? "Close navigation menu" : "Open navigation menu"
+      );
+    });
+
+    mobileMenu.querySelectorAll("a").forEach(link => {
+      link.addEventListener("click", closeMobileMenu);
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") closeMobileMenu();
+    });
+
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 850) closeMobileMenu();
+    });
+  </script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
