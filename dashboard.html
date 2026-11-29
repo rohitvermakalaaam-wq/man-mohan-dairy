@@ -6,76 +6,326 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#174b35">
 <title>My Dashboard | Man Mohan Dairy</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}
-header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+
+body{
+  margin:0;
+  background:#f4f7f4;
+  color:#203328;
+  font-family:Arial,sans-serif;
+}
+
+header{
+  background:#174b35;
+  color:white;
+  padding:18px 5%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
+
 header h1{font-size:21px;margin:0}
 header a{color:white;text-decoration:none}
-.wrap{max-width:1050px;margin:25px auto;padding:0 15px}
+
+.wrap{
+  max-width:1050px;
+  margin:25px auto;
+  padding:0 15px;
+}
+
 .welcome{margin-bottom:20px}
 .welcome h2{margin:0 0 5px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
-.card{background:white;padding:20px;border-radius:13px;margin-bottom:18px;box-shadow:0 3px 14px #0000000c}
-.card h2{font-size:19px;margin:0 0 16px;color:#174b35}
-label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
-input,textarea{width:100%;padding:12px;border:1px solid #ccd7cf;border-radius:8px;font-size:15px}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:18px;
+}
+
+.card{
+  background:white;
+  padding:20px;
+  border-radius:13px;
+  margin-bottom:18px;
+  box-shadow:0 3px 14px #0000000c;
+}
+
+.card h2{
+  font-size:19px;
+  margin:0 0 16px;
+  color:#174b35;
+}
+
+label{
+  display:block;
+  font-size:14px;
+  font-weight:600;
+  margin:12px 0 6px;
+}
+
+input,textarea{
+  width:100%;
+  padding:12px;
+  border:1px solid #ccd7cf;
+  border-radius:8px;
+  font-size:15px;
+}
+
 textarea{min-height:75px;resize:vertical}
-button{border:0;border-radius:8px;padding:11px 16px;background:#174b35;color:white;font-weight:600;cursor:pointer;margin-top:12px}
-button.secondary{background:#e8f0eb;color:#174b35}
-button:disabled{opacity:.5;cursor:not-allowed}
-.muted{color:#718078;font-size:13px}
-.notice{padding:12px;background:#edf5ef;border-radius:8px;margin:8px 0}
+
+button{
+  border:0;
+  border-radius:8px;
+  padding:11px 16px;
+  background:#174b35;
+  color:white;
+  font-weight:600;
+  cursor:pointer;
+  margin-top:12px;
+}
+
+button.secondary{
+  background:#e8f0eb;
+  color:#174b35;
+}
+
+button.danger{
+  background:#b42318;
+  color:white;
+}
+
+button:disabled{
+  opacity:.5;
+  cursor:not-allowed;
+}
+
+.muted{
+  color:#718078;
+  font-size:13px;
+}
+
+.notice{
+  padding:12px;
+  background:#edf5ef;
+  border-radius:8px;
+  margin:8px 0;
+}
+
 .notice.unread{border-left:4px solid #174b35}
 .notice p{margin:8px 0}
-.notice-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.notice-actions button{margin-top:8px;padding:8px 11px;font-size:12px}
-.notification-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.notification-count{background:#174b35;color:white;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:bold}
-.notification-filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
-.notification-filters button{margin:0;padding:8px 12px;font-size:12px}
-.notification-filters button.active{background:#174b35;color:white}
-.notification-filters button:not(.active){background:#e8f0eb;color:#174b35}
-.order{border:1px solid #e1e9e3;padding:14px;border-radius:9px;margin:10px 0}
-.status{display:inline-block;background:#edf5ef;color:#174b35;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold}
+
+.notice-actions{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  align-items:center;
+}
+
+.notice-actions button{
+  margin-top:8px;
+  padding:8px 11px;
+  font-size:12px;
+}
+
+.notification-toolbar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:12px;
+}
+
+.notification-count{
+  background:#174b35;
+  color:white;
+  padding:5px 10px;
+  border-radius:20px;
+  font-size:12px;
+  font-weight:bold;
+}
+
+.notification-filters{
+  display:flex;
+  gap:7px;
+  flex-wrap:wrap;
+  margin-bottom:12px;
+}
+
+.notification-filters button{
+  margin:0;
+  padding:8px 12px;
+  font-size:12px;
+}
+
+.notification-filters button.active{
+  background:#174b35;
+  color:white;
+}
+
+.notification-filters button:not(.active){
+  background:#e8f0eb;
+  color:#174b35;
+}
+
+.order{
+  border:1px solid #e1e9e3;
+  padding:14px;
+  border-radius:9px;
+  margin:10px 0;
+}
+
+.status{
+  display:inline-block;
+  background:#edf5ef;
+  color:#174b35;
+  padding:5px 9px;
+  border-radius:20px;
+  font-size:12px;
+  font-weight:bold;
+}
+
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:550px}
-th,td{text-align:left;padding:12px;border-bottom:1px solid #e7ece8;font-size:14px}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  min-width:550px;
+}
+
+th,td{
+  text-align:left;
+  padding:12px;
+  border-bottom:1px solid #e7ece8;
+  font-size:14px;
+}
+
 th{background:#f5f8f5}
-.empty{color:#78847c;padding:15px 0}
-.error{color:#b42318;background:#fff0ee;padding:10px;border-radius:8px}
-.success{color:#176b38;background:#edf8ef;padding:10px;border-radius:8px}
-footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
-.delivery-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:20px 0}
-.progress-step{text-align:center;font-size:11px;color:#78847c;line-height:1.4}
-.progress-dot{width:25px;height:25px;border-radius:50%;background:#dce5de;color:#65736a;margin:0 auto 7px;display:grid;place-items:center;font-weight:bold}
-.progress-step.done{color:#174b35;font-weight:bold}
-.progress-step.done .progress-dot{background:#174b35;color:white}
-.delivery-call{display:inline-block;background:#edf5ef;color:#174b35;padding:10px 14px;border-radius:8px;text-decoration:none;font-weight:bold}
-.tracking-update{background:#f5f8f5;border-radius:8px;padding:12px;margin-top:12px}
+
+.empty{
+  color:#78847c;
+  padding:15px 0;
+}
+
+.error{
+  color:#b42318;
+  background:#fff0ee;
+  padding:10px;
+  border-radius:8px;
+}
+
+.success{
+  color:#176b38;
+  background:#edf8ef;
+  padding:10px;
+  border-radius:8px;
+}
+
+footer{
+  text-align:center;
+  color:#78847c;
+  padding:25px;
+  font-size:13px;
+}
+
+.delivery-progress{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:5px;
+  margin:20px 0;
+}
+
+.progress-step{
+  text-align:center;
+  font-size:11px;
+  color:#78847c;
+  line-height:1.4;
+}
+
+.progress-dot{
+  width:25px;
+  height:25px;
+  border-radius:50%;
+  background:#dce5de;
+  color:#65736a;
+  margin:0 auto 7px;
+  display:grid;
+  place-items:center;
+  font-weight:bold;
+}
+
+.progress-step.done{
+  color:#174b35;
+  font-weight:bold;
+}
+
+.progress-step.done .progress-dot{
+  background:#174b35;
+  color:white;
+}
+
+.delivery-call{
+  display:inline-block;
+  background:#edf5ef;
+  color:#174b35;
+  padding:10px 14px;
+  border-radius:8px;
+  text-decoration:none;
+  font-weight:bold;
+}
+
+.tracking-update{
+  background:#f5f8f5;
+  border-radius:8px;
+  padding:12px;
+  margin-top:12px;
+}
+
+.order-actions{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  align-items:center;
+}
+
+.order-actions button{margin-top:10px}
+
 @media(max-width:600px){
- header{padding:15px}
- .wrap{margin:16px auto}
- .card{padding:16px}
- .delivery-progress{gap:2px}
- .progress-step{font-size:10px}
+  header{padding:15px}
+  .wrap{margin:16px auto}
+  .card{padding:16px}
+  .delivery-progress{gap:2px}
+  .progress-step{font-size:10px}
 }
 </style>
 </head>
 
 <body>
+
 <header>
   <h1>Man Mohan Dairy</h1>
+
   <div>
     <a href="index.html">Home</a>
     &nbsp; | &nbsp;
-    <button class="secondary" onclick="logout()" style="margin:0">Logout</button>
+    <button
+      type="button"
+      class="secondary"
+      onclick="logout()"
+      style="margin:0">
+      Logout
+    </button>
   </div>
 </header>
 
 <main class="wrap">
+
   <section class="welcome">
     <h2>My Dashboard</h2>
     <div class="muted" id="userEmail">Checking account...</div>
@@ -84,9 +334,14 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
   <div id="pageMessage"></div>
 
   <div class="grid">
+
+    <!-- PROFILE -->
+
     <section class="card">
       <h2>My Profile</h2>
+
       <form id="profileForm">
+
         <label for="fullName">Full Name</label>
         <input id="fullName" required maxlength="100">
 
@@ -105,18 +360,31 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
         <label for="pincode">PIN Code</label>
         <input id="pincode" maxlength="10">
 
-        <button type="submit" id="profileSaveButton">Save Profile</button>
+        <button type="submit" id="profileSaveButton">
+          Save Profile
+        </button>
+
         <div id="profileMessage" aria-live="polite"></div>
+
       </form>
     </section>
 
+    <!-- NOTIFICATIONS -->
+
     <section class="card">
+
       <div class="notification-toolbar">
         <h2 style="margin:0">Notifications</h2>
-        <span class="notification-count" id="unreadCount">0 Unread</span>
+        <span class="notification-count" id="unreadCount">
+          0 Unread
+        </span>
       </div>
 
-      <button id="markAllReadButton" class="secondary" style="margin:0 0 12px">
+      <button
+        type="button"
+        id="markAllReadButton"
+        class="secondary"
+        style="margin:0 0 12px">
         Mark All as Read
       </button>
 
@@ -129,11 +397,16 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
       <div id="notifications">
         <p class="empty">Loading notifications...</p>
       </div>
+
     </section>
+
   </div>
+
+  <!-- ORDERS -->
 
   <section class="card">
     <h2>My Orders</h2>
+
     <div class="table-wrap">
       <table>
         <thead>
@@ -144,36 +417,59 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
             <th>Status</th>
           </tr>
         </thead>
+
         <tbody id="ordersList">
-          <tr><td colspan="4" class="empty">Loading orders...</td></tr>
+          <tr>
+            <td colspan="4" class="empty">Loading orders...</td>
+          </tr>
         </tbody>
       </table>
     </div>
   </section>
 
+  <!-- LIVE TRACKING -->
+
   <section class="card">
     <h2>Live Order Tracking</h2>
+
     <div id="orderTracking">
       <p class="empty">Loading tracking information...</p>
     </div>
-    <p class="muted">Delivery updates will appear here when your order is updated.</p>
+
+    <p class="muted">
+      Delivery updates will appear here when your order is updated.
+    </p>
   </section>
+
+  <!-- ORDER HISTORY -->
 
   <section class="card">
     <h2>Order History & Invoices</h2>
+
     <div id="invoiceHistory">
       <p class="empty">Loading order history...</p>
     </div>
   </section>
+
 </main>
 
-<footer>© Man Mohan Dairy. All rights reserved.</footer>
+<footer>
+  © Man Mohan Dairy. All rights reserved.
+</footer>
 
 <script>
-const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+/* SUPABASE CONFIGURATION */
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const SUPABASE_URL =
+  "https://cscjphfjksvskdvcwrmk.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+
+const db = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
 let currentUser = null;
 let currentOrders = [];
@@ -192,11 +488,11 @@ function el(id) {
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#039;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
   })[char]);
 }
 
@@ -211,7 +507,9 @@ function showMessage(id, message, type) {
 
 function formatDate(value) {
   if (!value) return "—";
+
   const date = new Date(value);
+
   return Number.isNaN(date.getTime())
     ? "—"
     : date.toLocaleString("en-IN");
@@ -228,6 +526,7 @@ async function checkLogin() {
   }
 
   currentUser = data.session.user;
+
   el("userEmail").textContent =
     currentUser.email || "Customer account";
 
@@ -262,6 +561,7 @@ el("profileForm").addEventListener("submit", async event => {
   event.preventDefault();
 
   const button = el("profileSaveButton");
+
   button.disabled = true;
   button.textContent = "Saving...";
 
@@ -283,9 +583,15 @@ el("profileForm").addEventListener("submit", async event => {
 
     if (error) throw error;
 
-    showMessage("profileMessage", "Profile saved successfully.", "success");
+    showMessage(
+      "profileMessage",
+      "Profile saved successfully.",
+      "success"
+    );
+
   } catch (error) {
     showMessage("profileMessage", error.message, "error");
+
   } finally {
     button.disabled = false;
     button.textContent = "Save Profile";
@@ -309,15 +615,22 @@ async function loadNotifications() {
   }
 
   allNotifications = data || [];
+
   renderNotifications();
 }
 
 function renderNotifications() {
   const container = el("notifications");
-  const unreadTotal = allNotifications.filter(item => !item.is_read).length;
 
-  el("unreadCount").textContent = `${unreadTotal} Unread`;
-  el("markAllReadButton").disabled = unreadTotal === 0;
+  const unreadTotal = allNotifications.filter(
+    item => !item.is_read
+  ).length;
+
+  el("unreadCount").textContent =
+    `${unreadTotal} Unread`;
+
+  el("markAllReadButton").disabled =
+    unreadTotal === 0;
 
   document.querySelectorAll("[data-filter]").forEach(button => {
     button.classList.toggle(
@@ -330,12 +643,14 @@ function renderNotifications() {
 
   if (notificationFilter === "unread") {
     visible = allNotifications.filter(item => !item.is_read);
+
   } else if (notificationFilter === "read") {
     visible = allNotifications.filter(item => item.is_read);
   }
 
   if (!allNotifications.length) {
-    container.innerHTML = '<p class="empty">No notifications yet.</p>';
+    container.innerHTML =
+      '<p class="empty">No notifications yet.</p>';
     return;
   }
 
@@ -347,20 +662,35 @@ function renderNotifications() {
 
   container.innerHTML = visible.map(item => `
     <div class="notice ${item.is_read ? "" : "unread"}">
-      <strong>${escapeHTML(item.title || "Order Update")}</strong>
+
+      <strong>
+        ${escapeHTML(item.title || "Order Update")}
+      </strong>
+
       <p>${escapeHTML(item.message || "")}</p>
-      <div class="muted">${formatDate(item.created_at)}</div>
+
+      <div class="muted">
+        ${formatDate(item.created_at)}
+      </div>
+
       <div class="notice-actions">
+
         ${item.is_read
           ? '<span class="muted">Read</span>'
           : '<span class="muted">New</span>'}
+
         <button
           type="button"
           class="secondary"
           data-notification-action="toggle"
           data-notification-id="${escapeHTML(item.id)}">
-          ${item.is_read ? "Mark as Unread" : "Mark as Read"}
+
+          ${item.is_read
+            ? "Mark as Unread"
+            : "Mark as Read"}
+
         </button>
+
       </div>
     </div>
   `).join("");
@@ -374,10 +704,14 @@ document.querySelectorAll("[data-filter]").forEach(button => {
 });
 
 el("notifications").addEventListener("click", async event => {
-  const button = event.target.closest("[data-notification-action]");
+  const button = event.target.closest(
+    "[data-notification-action]"
+  );
+
   if (!button) return;
 
   const notificationId = button.dataset.notificationId;
+
   const notification = allNotifications.find(
     item => String(item.id) === String(notificationId)
   );
@@ -404,14 +738,17 @@ async function updateNotificationReadStatus(id, isRead, button) {
     if (error) throw error;
 
     await loadNotifications();
+
   } catch (error) {
     alert("Notification update failed: " + error.message);
+
     if (button) button.disabled = false;
   }
 }
 
 el("markAllReadButton").addEventListener("click", async () => {
   const button = el("markAllReadButton");
+
   button.disabled = true;
   button.textContent = "Updating...";
 
@@ -425,8 +762,12 @@ el("markAllReadButton").addEventListener("click", async () => {
     if (error) throw error;
 
     await loadNotifications();
+
   } catch (error) {
-    alert("Could not mark notifications as read: " + error.message);
+    alert(
+      "Could not mark notifications as read: " + error.message
+    );
+
   } finally {
     button.textContent = "Mark All as Read";
     button.disabled = false;
@@ -451,6 +792,7 @@ async function loadOrders() {
 
     el("invoiceHistory").innerHTML =
       `<p class="error">${escapeHTML(error.message)}</p>`;
+
     return;
   }
 
@@ -459,13 +801,18 @@ async function loadOrders() {
   if (!currentOrders.length) {
     el("ordersList").innerHTML =
       '<tr><td colspan="4" class="empty">No orders found.</td></tr>';
+
   } else {
     el("ordersList").innerHTML = currentOrders.map(order => `
       <tr>
         <td>#${escapeHTML(order.id)}</td>
         <td>${formatDate(order.created_at)}</td>
         <td>${money(order.total_amount)}</td>
-        <td><span class="status">${escapeHTML(order.status || "Pending")}</span></td>
+        <td>
+          <span class="status">
+            ${escapeHTML(order.status || "Pending")}
+          </span>
+        </td>
       </tr>
     `).join("");
   }
@@ -476,27 +823,91 @@ async function loadOrders() {
   ]);
 }
 
+/* CUSTOMER ORDER CANCELLATION */
+
+async function cancelCustomerOrder(orderId, button) {
+  const order = currentOrders.find(
+    item => String(item.id) === String(orderId)
+  );
+
+  if (!order) {
+    alert("Order could not be found.");
+    return;
+  }
+
+  if (String(order.status || "").toLowerCase() !== "pending") {
+    alert("Only Pending orders can be cancelled.");
+    return;
+  }
+
+  const confirmed = confirm(
+    "Are you sure you want to cancel order #" +
+    orderId + "?"
+  );
+
+  if (!confirmed) return;
+
+  button.disabled = true;
+  button.textContent = "Cancelling...";
+
+  try {
+    const { data, error } = await db.rpc(
+      "cancel_customer_order",
+      { p_order_id: orderId }
+    );
+
+    if (error) throw error;
+
+    if (data !== true) {
+      throw new Error(
+        "Order cancellation was not confirmed."
+      );
+    }
+
+    alert("Your order has been cancelled successfully.");
+
+    await Promise.all([
+      loadOrders(),
+      loadNotifications()
+    ]);
+
+  } catch (error) {
+    alert("Cancellation failed: " + error.message);
+
+    button.disabled = false;
+    button.textContent = "Cancel Order";
+  }
+}
+
 /* CUSTOMER DELIVERY TRACKING */
 
 function getDeliveryStage(status) {
-  const value = String(status || "").trim().toLowerCase()
+  const value = String(status || "")
+    .trim()
+    .toLowerCase()
     .replace(/[_-]+/g, " ");
 
-  if (["delivered", "complete", "completed"].includes(value)) return 3;
+  if (["delivered", "complete", "completed"].includes(value)) {
+    return 3;
+  }
 
   if ([
     "out for delivery",
     "in transit",
     "on the way",
     "on way"
-  ].includes(value)) return 2;
+  ].includes(value)) {
+    return 2;
+  }
 
   if ([
     "assigned",
     "accepted",
     "picked up",
     "ready"
-  ].includes(value)) return 1;
+  ].includes(value)) {
+    return 1;
+  }
 
   return 0;
 }
@@ -537,6 +948,7 @@ async function loadCustomerDeliveries() {
 
   (data || []).forEach(delivery => {
     const key = String(delivery.order_id);
+
     if (!customerDeliveries[key]) {
       customerDeliveries[key] = delivery;
     }
@@ -563,13 +975,16 @@ function renderOrderTracking() {
 
   container.innerHTML = currentOrders.slice(0, 10).map(order => {
     const delivery = customerDeliveries[String(order.id)];
+
     const stage = delivery
       ? getDeliveryStage(delivery.delivery_status)
       : 0;
 
     const progress = steps.map((step, index) => `
       <div class="progress-step ${index <= stage ? "done" : ""}">
-        <div class="progress-dot">${index <= stage ? "✓" : index + 1}</div>
+        <div class="progress-dot">
+          ${index <= stage ? "✓" : index + 1}
+        </div>
         ${step}
       </div>
     `).join("");
@@ -579,18 +994,30 @@ function renderOrderTracking() {
 
     return `
       <div class="order">
+
         <strong>Order #${escapeHTML(order.id)}</strong>
-        <p>Order Status:
-          <span class="status">${escapeHTML(order.status || "Pending")}</span>
+
+        <p>
+          Order Status:
+          <span class="status">
+            ${escapeHTML(order.status || "Pending")}
+          </span>
         </p>
-        <p>Delivery Status:
-          <span class="status">${escapeHTML(delivery?.delivery_status || "Not Assigned")}</span>
+
+        <p>
+          Delivery Status:
+          <span class="status">
+            ${escapeHTML(delivery?.delivery_status || "Not Assigned")}
+          </span>
         </p>
-        <div class="delivery-progress">${progress}</div>
+
+        <div class="delivery-progress">
+          ${progress}
+        </div>
 
         ${delivery?.delivery_person
           ? `<p><b>Delivery Person:</b> ${escapeHTML(delivery.delivery_person)}</p>`
-          : ""}
+            : ""}
 
         ${phone
           ? `<p><a class="delivery-call" href="tel:${escapeHTML(phone)}">Call Delivery Person</a></p>`
@@ -601,12 +1028,27 @@ function renderOrderTracking() {
           : ""}
 
         <div class="tracking-update">
-          <p class="muted">Assigned: ${formatDate(delivery?.assigned_at)}</p>
-          <p class="muted">Out for Delivery: ${formatDate(delivery?.out_for_delivery_at)}</p>
-          <p class="muted">Delivered: ${formatDate(delivery?.delivered_at)}</p>
-          <p class="muted">Last Update: ${formatDate(delivery?.updated_at)}</p>
-          <p class="muted">Order Placed: ${formatDate(order.created_at)}</p>
+          <p class="muted">
+            Assigned: ${formatDate(delivery?.assigned_at)}
+          </p>
+
+          <p class="muted">
+            Out for Delivery: ${formatDate(delivery?.out_for_delivery_at)}
+          </p>
+
+          <p class="muted">
+            Delivered: ${formatDate(delivery?.delivered_at)}
+          </p>
+
+          <p class="muted">
+            Last Update: ${formatDate(delivery?.updated_at)}
+          </p>
+
+          <p class="muted">
+            Order Placed: ${formatDate(order.created_at)}
+          </p>
         </div>
+
       </div>
     `;
   }).join("");
@@ -640,31 +1082,95 @@ async function loadOrderHistory(orders) {
   orderItemsByOrder = {};
 
   (data || []).forEach(item => {
-    if (!orderItemsByOrder[item.order_id]) {
-      orderItemsByOrder[item.order_id] = [];
+    const key = String(item.order_id);
+
+    if (!orderItemsByOrder[key]) {
+      orderItemsByOrder[key] = [];
     }
-    orderItemsByOrder[item.order_id].push(item);
+
+    orderItemsByOrder[key].push(item);
   });
 
   container.innerHTML = orders.map(order => {
-    const items = orderItemsByOrder[order.id] || [];
+    const items = orderItemsByOrder[String(order.id)] || [];
+
+    const canCancel =
+      String(order.status || "").toLowerCase() === "pending";
 
     return `
       <div class="order">
+
         <strong>Order #${escapeHTML(order.id)}</strong>
-        <p class="muted">${formatDate(order.created_at)}</p>
-        <p>Status: <span class="status">${escapeHTML(order.status || "Pending")}</span></p>
-        <p>Total: <strong>${money(order.total_amount)}</strong></p>
-        <p class="muted">${items.length ? items.length + " item(s)" : "Item details unavailable"}</p>
-        <button
-          ${items.length ? "" : "disabled"}
-          onclick="printOrderInvoice('${escapeHTML(order.id)}')">
-          Print / Save Invoice as PDF
-        </button>
+
+        <p class="muted">
+          ${formatDate(order.created_at)}
+        </p>
+
+        <p>
+          Status:
+          <span class="status">
+            ${escapeHTML(order.status || "Pending")}
+          </span>
+        </p>
+
+        <p>
+          Total:
+          <strong>${money(order.total_amount)}</strong>
+        </p>
+
+        <p class="muted">
+          ${items.length
+            ? items.length + " item(s)"
+            : "Item details unavailable"}
+        </p>
+
+        <div class="order-actions">
+
+          <button
+            type="button"
+            data-invoice-order="${escapeHTML(order.id)}"
+            ${items.length ? "" : "disabled"}>
+            Print / Save Invoice as PDF
+          </button>
+
+          ${canCancel
+            ? `<button
+                type="button"
+                class="danger"
+                data-cancel-order="${escapeHTML(order.id)}">
+                Cancel Order
+              </button>`
+            : ""}
+
+        </div>
+
       </div>
     `;
   }).join("");
 }
+ /* ORDER HISTORY BUTTON ACTIONS */
+
+el("invoiceHistory").addEventListener("click", async event => {
+  const invoiceButton = event.target.closest(
+    "[data-invoice-order]"
+  );
+
+  if (invoiceButton) {
+    printOrderInvoice(invoiceButton.dataset.invoiceOrder);
+    return;
+  }
+
+  const cancelButton = event.target.closest(
+    "[data-cancel-order]"
+  );
+
+  if (cancelButton) {
+    await cancelCustomerOrder(
+      cancelButton.dataset.cancelOrder,
+      cancelButton
+    );
+  }
+});
 
 /* PRINT INVOICE */
 
@@ -673,128 +1179,196 @@ function printOrderInvoice(orderId) {
     item => String(item.id) === String(orderId)
   );
 
-  const items = orderItemsByOrder[orderId] || [];
-
-  if (!order || !items.length) {
-    alert("Invoice details are not available for this order.");
+  if (!order) {
+    alert("Order not found.");
     return;
   }
 
-  const customerName =
-    el("fullName").value.trim() ||
-    currentUser.email ||
-    "Customer";
+  const items = orderItemsByOrder[String(orderId)] || [];
 
-  const address = [
-    el("addressLine").value,
-    el("area").value,
-    el("city").value,
-    el("pincode").value
-  ].filter(Boolean).join(", ");
-
-  const rows = items.map(item => `
-    <tr>
-      <td>${escapeHTML(item.product_name)}</td>
-      <td>${escapeHTML(item.unit || "")}</td>
-      <td>${escapeHTML(item.quantity)}</td>
-      <td>${money(item.unit_price)}</td>
-      <td>${money(item.line_total)}</td>
-    </tr>
-  `).join("");
-
-  const invoiceWindow = window.open("", "_blank");
-
-  if (!invoiceWindow) {
-    alert("Please allow pop-ups for this website to print your invoice.");
+  if (!items.length) {
+    alert("Invoice items are not available.");
     return;
   }
 
-  invoiceWindow.document.write(`
+  const itemRows = items.map(item => {
+    const quantity = Number(item.quantity || 0);
+    const unitPrice = Number(item.unit_price || 0);
+
+    const lineTotal = item.line_total != null
+      ? Number(item.line_total)
+      : quantity * unitPrice;
+
+    return `
+      <tr>
+        <td>${escapeHTML(item.product_name || "Product")}</td>
+        <td>${escapeHTML(item.quantity)}</td>
+        <td>${escapeHTML(item.unit || "")}</td>
+        <td>${money(unitPrice)}</td>
+        <td>${money(lineTotal)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const printWindow = window.open("", "_blank");
+
+  if (!printWindow) {
+    alert("Please allow pop-ups to print your invoice.");
+    return;
+  }
+
+  printWindow.document.open();
+
+  printWindow.document.write(`
     <!DOCTYPE html>
     <html>
     <head>
-      <title>Invoice - Order ${escapeHTML(order.id)}</title>
+      <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Invoice #${escapeHTML(order.id)} - Man Mohan Dairy</title>
+
       <style>
-        body{font-family:Arial,sans-serif;color:#222;padding:25px}
-        h1{color:#174b35}
-        .line{border-top:2px solid #174b35;margin:18px 0}
-        table{width:100%;border-collapse:collapse;margin-top:20px}
-        th,td{padding:10px;border:1px solid #ddd;text-align:left}
+        body{
+          font-family:Arial,sans-serif;
+          color:#203328;
+          padding:30px;
+          max-width:800px;
+          margin:auto;
+        }
+
+        h1{color:#174b35;margin-bottom:5px}
+        .muted{color:#718078;font-size:13px}
+        table{width:100%;border-collapse:collapse;margin-top:25px}
+        th,td{padding:12px;border-bottom:1px solid #ddd;text-align:left}
         th{background:#edf5ef}
-        .total{text-align:right;font-size:19px;font-weight:bold;margin-top:20px}
-        @media print{button{display:none}}
+        .total{text-align:right;margin-top:25px;font-size:20px}
+        .print-button{
+          background:#174b35;
+          color:white;
+          border:0;
+          padding:12px 20px;
+          border-radius:6px;
+          cursor:pointer;
+        }
+
+        @media print{
+          .print-button{display:none}
+          body{padding:0}
+        }
       </style>
     </head>
+
     <body>
+
       <h1>Man Mohan Dairy</h1>
-      <p>Customer Invoice</p>
-      <div class="line"></div>
-      <p><strong>Invoice / Order No:</strong> #${escapeHTML(order.id)}</p>
-      <p><strong>Date:</strong> ${formatDate(order.created_at)}</p>
-      <p><strong>Customer:</strong> ${escapeHTML(customerName)}</p>
-      <p><strong>Email:</strong> ${escapeHTML(currentUser.email || "")}</p>
-      <p><strong>Address:</strong> ${escapeHTML(address || "Not provided")}</p>
+      <p class="muted">Your Fresh Morning Partner</p>
+
+      <hr>
+
+      <h2>Order Invoice</h2>
+
+      <p><b>Invoice / Order ID:</b> #${escapeHTML(order.id)}</p>
+      <p><b>Order Date:</b> ${escapeHTML(formatDate(order.created_at))}</p>
+      <p><b>Customer:</b> ${escapeHTML(currentUser.email || "Customer")}</p>
+      <p><b>Order Status:</b> ${escapeHTML(order.status || "Pending")}</p>
+
       <table>
         <thead>
-          <tr><th>Product</th><th>Unit</th><th>Qty</th><th>Price</th><th>Amount</th></tr>
+          <tr>
+            <th>Product</th>
+            <th>Quantity</th>
+            <th>Unit</th>
+            <th>Price</th>
+            <th>Total</th>
+          </tr>
         </thead>
-        <tbody>${rows}</tbody>
+
+        <tbody>
+          ${itemRows}
+        </tbody>
       </table>
-      <div class="total">Grand Total: ${money(order.total_amount)}</div>
-      <p>Order Status: ${escapeHTML(order.status || "Pending")}</p>
-      <div class="line"></div>
-      <p>Thank you for choosing Man Mohan Dairy!</p>
-      <button onclick="window.print()">Print / Save as PDF</button>
+
+      <div class="total">
+        <b>Grand Total: ${money(order.total_amount)}</b>
+      </div>
+
+      <p class="muted">
+        Thank you for shopping with Man Mohan Dairy.
+      </p>
+
+      <button class="print-button" onclick="window.print()">
+        Print / Save as PDF
+      </button>
+
     </body>
     </html>
   `);
 
-  invoiceWindow.document.close();
+  printWindow.document.close();
 }
 
 /* REALTIME UPDATES */
 
 function subscribeToOrderUpdates() {
-  if (ordersChannel) db.removeChannel(ordersChannel);
-  if (notificationsChannel) db.removeChannel(notificationsChannel);
-  if (deliveriesChannel) db.removeChannel(deliveriesChannel);
+  if (ordersChannel) {
+    db.removeChannel(ordersChannel);
+  }
+
+  if (notificationsChannel) {
+    db.removeChannel(notificationsChannel);
+  }
+
+  if (deliveriesChannel) {
+    db.removeChannel(deliveriesChannel);
+  }
 
   ordersChannel = db
     .channel("customer-orders-" + currentUser.id)
-    .on("postgres_changes", {
-      event: "*",
-      schema: "public",
-      table: "orders",
-      filter: "customer_id=eq." + currentUser.id
-    }, async () => {
-      await loadOrders();
-      await loadNotifications();
-    })
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "orders",
+        filter: "customer_id=eq." + currentUser.id
+      },
+      async () => {
+        await loadOrders();
+        await loadNotifications();
+      }
+    )
     .subscribe();
 
   notificationsChannel = db
     .channel("customer-notifications-" + currentUser.id)
-    .on("postgres_changes", {
-      event: "*",
-      schema: "public",
-      table: "notifications",
-      filter: "user_id=eq." + currentUser.id
-    }, () => {
-      loadNotifications();
-    })
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "notifications",
+        filter: "user_id=eq." + currentUser.id
+      },
+      () => {
+        loadNotifications();
+      }
+    )
     .subscribe();
 
   deliveriesChannel = db
     .channel("customer-deliveries-" + currentUser.id)
-    .on("postgres_changes", {
-      event: "*",
-      schema: "public",
-      table: "deliveries"
-    }, async () => {
-      await loadCustomerDeliveries();
-      await loadNotifications();
-    })
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "deliveries"
+      },
+      async () => {
+        await loadCustomerDeliveries();
+        await loadNotifications();
+      }
+    )
     .subscribe();
 }
 
@@ -815,6 +1389,7 @@ async function logout() {
 
 async function initDashboard() {
   const loggedIn = await checkLogin();
+
   if (!loggedIn) return;
 
   await Promise.all([
@@ -826,7 +1401,8 @@ async function initDashboard() {
   subscribeToOrderUpdates();
 }
 
-document.addEventListener("DOMContentLoaded", initDashboard);
+initDashboard();
 </script>
+
 </body>
 </html>
