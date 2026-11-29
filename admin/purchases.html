@@ -1,0 +1,382 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Purchase Management | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#174b35;--light:#f3f7f4;--border:#dce6df}
+*{box-sizing:border-box}
+body{margin:0;background:var(--light);font-family:Arial,sans-serif;color:#20352a}
+header{background:var(--green);color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h2{margin:0;font-size:21px}
+a{color:inherit}
+.header-links{display:flex;gap:16px;align-items:center;font-size:14px}
+.header-links a{text-decoration:none}
+main{max-width:1100px;margin:25px auto;padding:0 15px}
+.panel{background:white;border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px}
+h3{margin:0 0 17px;color:var(--green)}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.field{display:flex;flex-direction:column;gap:7px}
+.field.full{grid-column:1/-1}
+label{font-size:14px;font-weight:bold}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ccd8cf;border-radius:7px;font-size:15px;background:white}
+textarea{resize:vertical;min-height:75px}
+button{border:0;border-radius:7px;padding:12px 18px;background:var(--green);color:white;font-size:14px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+.secondary{background:#e8efe9;color:var(--green)}
+.message{margin-top:12px;font-size:14px;white-space:pre-wrap}
+.success{color:#167342}.error{color:#bd2525}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stat{background:white;padding:17px;border:1px solid var(--border);border-radius:10px}
+.stat small{display:block;color:#68776d;margin-bottom:7px}
+.stat strong{font-size:21px;color:var(--green)}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:750px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--border);font-size:13px}
+th{background:#f0f5f1;color:var(--green)}
+.muted{color:#68776d;font-size:13px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media(max-width:600px){.form-grid,.summary{grid-template-columns:1fr}.panel{padding:15px}header h2{font-size:18px}}
+</style>
+</head>
+<body>
+
+<header>
+  <h2>Man Mohan Dairy — Purchases</h2>
+  <div class="header-links">
+    <a href="index.html">Admin Home</a>
+    <a href="stock.html">Stock</a>
+    <button id="logoutBtn" type="button">Logout</button>
+  </div>
+</header>
+
+<main>
+  <section class="summary">
+    <div class="stat"><small>Total Purchase Entries</small><strong id="totalEntries">0</strong></div>
+    <div class="stat"><small>Total Purchase Quantity</small><strong id="totalQuantity">0</strong></div>
+    <div class="stat"><small>Total Purchase Cost</small><strong id="totalCost">₹0.00</strong></div>
+  </section>
+
+  <section class="panel">
+    <h3>New Purchase Entry</h3>
+    <form id="purchaseForm">
+      <div class="form-grid">
+        <div class="field full">
+          <label for="product">Select Product</label>
+          <select id="product" required>
+            <option value="">Loading products...</option>
+          </select>
+          <small class="muted" id="currentStock">Current stock: —</small>
+        </div>
+
+        <div class="field">
+          <label for="supplier">Supplier Name</label>
+          <input id="supplier" type="text" maxlength="120" placeholder="Enter supplier name" required>
+        </div>
+
+        <div class="field">
+          <label for="quantity">Purchase Quantity (Whole Units)</label>
+          <input id="quantity" type="number" min="1" step="1" placeholder="Enter quantity" required>
+        </div>
+
+        <div class="field">
+          <label for="unitCost">Cost Per Unit (₹)</label>
+          <input id="unitCost" type="number" min="0" step="0.01" placeholder="Enter unit cost" required>
+        </div>
+
+        <div class="field">
+          <label for="estimatedTotal">Total Purchase Cost</label>
+          <input id="estimatedTotal" type="text" value="₹0.00" readonly>
+        </div>
+
+        <div class="field full">
+          <label for="note">Note (Optional)</label>
+          <textarea id="note" maxlength="500" placeholder="Purchase details or remarks"></textarea>
+        </div>
+      </div>
+
+      <p class="muted">Saving a purchase automatically increases the product stock and records the stock movement.</p>
+      <div class="actions">
+        <button type="submit" id="saveBtn">Save Purchase</button>
+        <button type="reset" class="secondary">Clear Form</button>
+      </div>
+      <div id="formMessage" class="message" role="status"></div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="actions" style="justify-content:space-between;margin-bottom:15px">
+      <div>
+        <h3 style="margin:0">Purchase History</h3>
+        <small class="muted">Latest purchase records</small>
+      </div>
+      <button class="secondary" id="refreshBtn" type="button">Refresh</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Product</th>
+            <th>Supplier</th>
+            <th>Quantity</th>
+            <th>Unit Cost</th>
+            <th>Total Cost</th>
+            <th>Purchase ID</th>
+          </tr>
+        </thead>
+        <tbody id="purchaseRows">
+          <tr><td colspan="7">Loading purchase history...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p id="historyMessage" class="message"></p>
+  </section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let products = [];
+let purchases = [];
+
+const $ = id => document.getElementById(id);
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[char]);
+}
+
+function money(value) {
+  return Number(value || 0).toLocaleString("en-IN", {
+    style:"currency", currency:"INR"
+  });
+}
+
+function showMessage(id, message, type="") {
+  $(id).textContent = message;
+  $(id).className = "message " + type;
+}
+
+async function checkAdmin() {
+  const {data:{session}, error} = await db.auth.getSession();
+
+  if (error || !session) {
+    location.href = "index.html";
+    return false;
+  }
+
+  const {data:admin, error:adminError} = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+
+  if (adminError || !admin) {
+    await db.auth.signOut();
+    location.href = "index.html";
+    return false;
+  }
+
+  return true;
+}
+
+async function loadProducts() {
+  const {data, error} = await db
+    .from("products")
+    .select("id,name,unit,stock_quantity")
+    .order("name");
+
+  if (error) throw error;
+
+  products = data || [];
+
+  $("product").innerHTML =
+    '<option value="">Select a product</option>' +
+    products.map(p =>
+      `<option value="${p.id}">${escapeHTML(p.name)}${p.unit ? " (" + escapeHTML(p.unit) + ")" : ""}</option>`
+    ).join("");
+
+  updateCurrentStock();
+}
+
+function updateCurrentStock() {
+  const product = products.find(p => String(p.id) === $("product").value);
+  $("currentStock").textContent = product
+    ? `Current stock: ${Number(product.stock_quantity || 0)} ${product.unit || "units"}`
+    : "Current stock: —";
+}
+
+function updateTotal() {
+  const quantity = Number($("quantity").value);
+  const cost = Number($("unitCost").value);
+  const total = Number.isFinite(quantity * cost) ? quantity * cost : 0;
+  $("estimatedTotal").value = money(total);
+}
+
+async function loadPurchases() {
+  showMessage("historyMessage", "Loading...");
+  const {data, error} = await db
+    .from("purchases")
+    .select("*")
+    .order("created_at", {ascending:false})
+    .limit(500);
+
+  if (error) throw error;
+
+  purchases = data || [];
+  renderPurchases();
+}
+
+function renderPurchases() {
+  const rows = $("purchaseRows");
+
+  $("totalEntries").textContent = purchases.length;
+  $("totalQuantity").textContent = purchases.reduce(
+    (sum, p) => sum + Number(p.quantity || 0), 0
+  );
+  $("totalCost").textContent = money(
+    purchases.reduce((sum, p) => sum + Number(p.total_cost || 0), 0)
+  );
+
+  if (!purchases.length) {
+    rows.innerHTML = '<tr><td colspan="7">No purchase records found.</td></tr>';
+    showMessage("historyMessage", "");
+    return;
+  }
+
+  rows.innerHTML = purchases.map(p => `
+    <tr>
+      <td>${escapeHTML(new Date(p.created_at).toLocaleString("en-IN"))}</td>
+      <td>${escapeHTML(p.product_name)}</td>
+      <td>${escapeHTML(p.supplier_name)}</td>
+      <td>${Number(p.quantity)}</td>
+      <td>${money(p.unit_cost)}</td>
+      <td>${money(p.total_cost)}</td>
+      <td>#${Number(p.id)}</td>
+    </tr>
+  `).join("");
+
+  showMessage("historyMessage", `Showing ${purchases.length} records.`);
+}
+
+async function savePurchase(event) {
+  event.preventDefault();
+
+  const productId = Number($("product").value);
+  const product = products.find(p => Number(p.id) === productId);
+  const supplier = $("supplier").value.trim();
+  const quantity = Number($("quantity").value);
+  const unitCost = Number($("unitCost").value);
+  const note = $("note").value.trim();
+
+  if (!product) {
+    showMessage("formMessage", "Please select a product.", "error");
+    return;
+  }
+
+  if (!supplier) {
+    showMessage("formMessage", "Please enter supplier name.", "error");
+    return;
+  }
+
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+    showMessage("formMessage", "Quantity must be a positive whole number.", "error");
+    return;
+  }
+
+  if (!Number.isFinite(unitCost) || unitCost < 0) {
+    showMessage("formMessage", "Please enter a valid unit cost.", "error");
+    return;
+  }
+
+  $("saveBtn").disabled = true;
+  $("saveBtn").textContent = "Saving...";
+  showMessage("formMessage", "Saving purchase...");
+
+  try {
+    const {data, error} = await db.rpc("admin_record_purchase", {
+      p_product_id: productId,
+      p_supplier_name: supplier,
+      p_quantity: quantity,
+      p_unit_cost: unitCost,
+      p_note: note || null
+    });
+
+    if (error) throw error;
+    if (data?.success !== true) {
+      throw new Error("Purchase could not be confirmed.");
+    }
+
+    showMessage(
+      "formMessage",
+      `Purchase saved successfully!\nPurchase ID: #${data.purchase_id}\nProduct: ${data.product_name}\nPrevious stock: ${data.previous_stock}\nNew stock: ${data.new_stock}\nTotal cost: ${money(data.total_cost)}`,
+      "success"
+    );
+
+    $("purchaseForm").reset();
+    updateCurrentStock();
+    updateTotal();
+
+    await Promise.all([loadProducts(), loadPurchases()]);
+  } catch (error) {
+    console.error(error);
+    showMessage("formMessage", error.message || "Unable to save purchase.", "error");
+  } finally {
+    $("saveBtn").disabled = false;
+    $("saveBtn").textContent = "Save Purchase";
+  }
+}
+
+$("purchaseForm").addEventListener("submit", savePurchase);
+$("product").addEventListener("change", updateCurrentStock);
+$("quantity").addEventListener("input", updateTotal);
+$("unitCost").addEventListener("input", updateTotal);
+
+$("purchaseForm").addEventListener("reset", () => {
+  setTimeout(() => {
+    updateCurrentStock();
+    updateTotal();
+    showMessage("formMessage", "");
+  }, 0);
+});
+
+$("refreshBtn").addEventListener("click", async () => {
+  try {
+    await Promise.all([loadProducts(), loadPurchases()]);
+    showMessage("historyMessage", "Data refreshed.", "success");
+  } catch (error) {
+    showMessage("historyMessage", error.message, "error");
+  }
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  await db.auth.signOut();
+  location.href = "index.html";
+});
+
+db.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_OUT") location.href = "index.html";
+});
+
+async function init() {
+  try {
+    const allowed = await checkAdmin();
+    if (!allowed) return;
+    await Promise.all([loadProducts(), loadPurchases()]);
+  } catch (error) {
+    console.error(error);
+    showMessage("historyMessage", error.message || "Unable to load page.", "error");
+  }
+}
+
+init();
+</script>
+</body>
+</html>
