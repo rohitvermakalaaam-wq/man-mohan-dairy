@@ -1,6 +1,7 @@
+
 /* =========================================================
-   MAN MOHAN DAIRY — REAL ADMIN PANEL
-   Supabase database connected. No demo/mock data.
+   MAN MOHAN DAIRY — REAL ADMIN PANEL + SALES ANALYTICS
+   Sales are calculated from Delivered orders.
    ========================================================= */
 
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
@@ -8,7 +9,7 @@ const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 let currentAdmin = null;
 let products = [];
@@ -29,7 +30,7 @@ const ORDER_STATUSES = [
 /* -------------------- HELPERS -------------------- */
 
 function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
@@ -44,9 +45,7 @@ function money(value) {
 
 function formatDate(value) {
   if (!value) return "—";
-
   const date = new Date(value);
-
   if (Number.isNaN(date.getTime())) return "—";
 
   return date.toLocaleString("en-IN", {
@@ -57,20 +56,15 @@ function formatDate(value) {
 
 function showMessage(message, isError = false) {
   const element = $("appMessage");
-
   if (!element) return;
 
   element.textContent = message;
-  element.className = isError
-    ? "message error"
-    : "message success";
-
+  element.className = isError ? "message error" : "message success";
   element.hidden = false;
 }
 
 function clearMessage() {
   const element = $("appMessage");
-
   if (element) {
     element.textContent = "";
     element.hidden = true;
@@ -79,13 +73,10 @@ function clearMessage() {
 
 function setLoginMessage(message, isError = false) {
   const element = $("loginMessage");
-
   if (!element) return;
 
   element.textContent = message;
-  element.className = isError
-    ? "message error"
-    : "message";
+  element.className = isError ? "message error" : "message";
 }
 
 function setButtonLoading(button, loading, loadingText = "Please wait...") {
@@ -97,11 +88,27 @@ function setButtonLoading(button, loading, loadingText = "Please wait...") {
     button.textContent = loadingText;
   } else {
     button.disabled = false;
-
     if (button.dataset.originalText) {
       button.textContent = button.dataset.originalText;
     }
   }
+}
+
+/* -------------------- DATE HELPERS -------------------- */
+
+function localDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function isDelivered(order) {
+  return String(order.status || "").trim().toLowerCase() === "delivered";
+}
+
+function getDeliveredOrders() {
+  return orders.filter(isDelivered);
 }
 
 /* -------------------- ADMIN AUTHORIZATION -------------------- */
@@ -132,24 +139,21 @@ async function showAdminApplication(user) {
     await verifyAdmin(user);
 
     currentAdmin = user;
-
     $("loginScreen").hidden = true;
     $("adminApp").hidden = false;
     $("adminEmailLabel").textContent = user.email || "";
 
     clearMessage();
-
     await loadAllData();
+
   } catch (error) {
     console.error(error);
-
     currentAdmin = null;
 
     await db.auth.signOut();
 
     $("adminApp").hidden = true;
     $("loginScreen").hidden = false;
-
     setLoginMessage(error.message, true);
   }
 }
@@ -171,11 +175,12 @@ async function handleLogin(event) {
     });
 
     if (error) throw error;
-
     await showAdminApplication(data.user);
+
   } catch (error) {
     console.error(error);
     setLoginMessage(error.message || "Login failed.", true);
+
   } finally {
     setButtonLoading(button, false);
   }
@@ -193,6 +198,7 @@ async function handleLogout() {
   products = [];
   orders = [];
   customers = [];
+  orderItems = [];
 
   $("adminApp").hidden = true;
   $("loginScreen").hidden = false;
@@ -257,7 +263,10 @@ async function loadOrders() {
     if (itemsError) {
       console.error("Order items error:", itemsError);
       orderItems = [];
-      showMessage("Orders loaded, but some order item details could not be loaded.", true);
+      showMessage(
+        "Orders loaded, but some order item details could not be loaded.",
+        true
+      );
     } else {
       orderItems = items || [];
     }
@@ -285,18 +294,194 @@ async function loadCustomers() {
   renderCustomers();
 }
 
-/* -------------------- DASHBOARD -------------------- */
+/* -------------------- MAIN DASHBOARD + ANALYTICS -------------------- */
 
 function updateDashboard() {
   $("totalProducts").textContent = products.length;
   $("totalOrders").textContent = orders.length;
   $("totalCustomers").textContent = customers.length;
 
-  const deliveredSales = orders
-    .filter(order => order.status === "Delivered")
-    .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+  const deliveredOrders = getDeliveredOrders();
+
+  const deliveredSales = deliveredOrders.reduce(
+    (sum, order) => sum + Number(order.total_amount || 0),
+    0
+  );
 
   $("totalSales").textContent = money(deliveredSales);
+
+  renderSalesAnalytics();
+}
+
+function renderSalesAnalytics() {
+  const deliveredOrders = getDeliveredOrders();
+  const now = new Date();
+  const todayKey = localDateKey(now);
+  const month = now.getMonth();
+  const year = now.getFullYear();
+
+  const todayOrders = deliveredOrders.filter(order => {
+    if (!order.created_at) return false;
+    return localDateKey(new Date(order.created_at)) === todayKey;
+  });
+
+  const monthlyOrders = deliveredOrders.filter(order => {
+    if (!order.created_at) return false;
+    const date = new Date(order.created_at);
+    return date.getMonth() === month && date.getFullYear() === year;
+  });
+
+  const todayRevenue = todayOrders.reduce(
+    (sum, order) => sum + Number(order.total_amount || 0),
+    0
+  );
+
+  const monthlyRevenue = monthlyOrders.reduce(
+    (sum, order) => sum + Number(order.total_amount || 0),
+    0
+  );
+
+  const totalDeliveredRevenue = deliveredOrders.reduce(
+    (sum, order) => sum + Number(order.total_amount || 0),
+    0
+  );
+
+  const averageOrderValue = deliveredOrders.length
+    ? totalDeliveredRevenue / deliveredOrders.length
+    : 0;
+
+  $("todaySales").textContent = money(todayRevenue);
+  $("monthlySales").textContent = money(monthlyRevenue);
+  $("averageOrderValue").textContent = money(averageOrderValue);
+  $("deliveredOrderCount").textContent = deliveredOrders.length;
+
+  renderSalesChart(deliveredOrders);
+  renderBestSellingProducts(deliveredOrders);
+}
+
+/* -------------------- LAST 7 DAYS SALES CHART -------------------- */
+
+function renderSalesChart(deliveredOrders) {
+  const container = $("salesChart");
+  const dailyTotals = {};
+  const days = [];
+
+  for (let offset = 6; offset >= 0; offset--) {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - offset);
+
+    const key = localDateKey(date);
+
+    dailyTotals[key] = 0;
+    days.push({
+      key,
+      label: date.toLocaleDateString("en-IN", { weekday: "short" })
+    });
+  }
+
+  deliveredOrders.forEach(order => {
+    if (!order.created_at) return;
+
+    const key = localDateKey(new Date(order.created_at));
+
+    if (Object.prototype.hasOwnProperty.call(dailyTotals, key)) {
+      dailyTotals[key] += Number(order.total_amount || 0);
+    }
+  });
+
+  const maxValue = Math.max(
+    ...days.map(day => dailyTotals[day.key]),
+    0
+  );
+
+  if (!deliveredOrders.length || maxValue === 0) {
+    container.innerHTML =
+      `<div class="analytics-empty">No delivered sales recorded in the last 7 days.</div>`;
+    return;
+  }
+
+  container.innerHTML = days.map(day => {
+    const value = dailyTotals[day.key];
+    const height = maxValue > 0 ? (value / maxValue) * 100 : 0;
+
+    return `
+      <div class="chart-column">
+        <span class="chart-value">${value ? money(value) : "₹0"}</span>
+        <div class="chart-bar-wrap">
+          <div class="chart-bar ${value === 0 ? "zero" : ""}"
+            style="height:${Math.max(height, 2)}%"
+            title="${escapeHTML(day.key)}: ${money(value)}">
+          </div>
+        </div>
+        <span class="chart-label">${escapeHTML(day.label)}</span>
+      </div>
+    `;
+  }).join("");
+}
+/* -------------------- BEST-SELLING PRODUCTS -------------------- */
+
+function renderBestSellingProducts(deliveredOrders) {
+  const container = $("bestSellingProducts");
+
+  if (!deliveredOrders.length) {
+    container.innerHTML =
+      `<tr><td colspan="4" class="analytics-empty">No delivered orders available yet.</td></tr>`;
+    return;
+  }
+
+  const deliveredIds = new Set(
+    deliveredOrders.map(order => String(order.id))
+  );
+
+  const totals = {};
+
+  orderItems.forEach(item => {
+    if (!deliveredIds.has(String(item.order_id))) return;
+
+    const name = String(item.product_name || "Unnamed Product");
+    const unit = String(item.unit || "");
+    const key = `${name}__${unit}`;
+
+    if (!totals[key]) {
+      totals[key] = {
+        name,
+        unit,
+        quantity: 0,
+        revenue: 0
+      };
+    }
+
+    totals[key].quantity += Number(item.quantity || 0);
+
+    const lineTotal = item.line_total != null
+      ? Number(item.line_total)
+      : Number(item.quantity || 0) * Number(item.unit_price || 0);
+
+    totals[key].revenue += lineTotal;
+  });
+
+  const ranking = Object.values(totals)
+    .sort((a, b) => b.quantity - a.quantity)
+    .slice(0, 5);
+
+  if (!ranking.length) {
+    container.innerHTML =
+      `<tr><td colspan="4" class="analytics-empty">No product sales details found for delivered orders.</td></tr>`;
+    return;
+  }
+
+  container.innerHTML = ranking.map((item, index) => `
+    <tr>
+      <td><strong>#${index + 1}</strong></td>
+      <td>
+        <strong>${escapeHTML(item.name)}</strong>
+        ${item.unit ? `<br><small>${escapeHTML(item.unit)}</small>` : ""}
+      </td>
+      <td>${item.quantity}</td>
+      <td>${money(item.revenue)}</td>
+    </tr>
+  `).join("");
 }
 
 /* -------------------- PRODUCTS -------------------- */
@@ -329,8 +514,7 @@ function renderProducts() {
         <button type="button" data-edit-product="${escapeHTML(product.id)}">
           Edit
         </button>
-        <button type="button"
-          data-toggle-product="${escapeHTML(product.id)}">
+        <button type="button" data-toggle-product="${escapeHTML(product.id)}">
           ${product.is_available ? "Disable" : "Enable"}
         </button>
       </td>
@@ -356,7 +540,9 @@ function openNewProductForm() {
 }
 
 function editProduct(productId) {
-  const product = products.find(item => String(item.id) === String(productId));
+  const product = products.find(
+    item => String(item.id) === String(productId)
+  );
 
   if (!product) return;
 
@@ -380,7 +566,6 @@ function editProduct(productId) {
 
 async function saveProduct(event) {
   event.preventDefault();
-
   if (!currentAdmin) return;
 
   const id = $("productId").value;
@@ -412,14 +597,9 @@ async function saveProduct(event) {
     let result;
 
     if (id) {
-      result = await db
-        .from("products")
-        .update(payload)
-        .eq("id", id);
+      result = await db.from("products").update(payload).eq("id", id);
     } else {
-      result = await db
-        .from("products")
-        .insert(payload);
+      result = await db.from("products").insert(payload);
     }
 
     if (result.error) throw result.error;
@@ -428,18 +608,21 @@ async function saveProduct(event) {
     resetProductForm();
 
     await loadProducts();
-
     showMessage(id ? "Product updated successfully." : "Product added successfully.");
+
   } catch (error) {
     console.error("Save product error:", error);
     showMessage(error.message || "Unable to save product.", true);
+
   } finally {
     setButtonLoading(button, false);
   }
 }
 
 async function toggleProductAvailability(productId) {
-  const product = products.find(item => String(item.id) === String(productId));
+  const product = products.find(
+    item => String(item.id) === String(productId)
+  );
 
   if (!product) return;
 
@@ -465,12 +648,17 @@ async function toggleProductAvailability(productId) {
 }
 
 /* -------------------- ORDERS -------------------- */
+
 function getCustomer(customerId) {
-  return customers.find(customer => customer.id === customerId);
+  return customers.find(
+    customer => String(customer.id) === String(customerId)
+  );
 }
 
 function getItemsForOrder(orderId) {
-  return orderItems.filter(item => String(item.order_id) === String(orderId));
+  return orderItems.filter(
+    item => String(item.order_id) === String(orderId)
+  );
 }
 
 function renderOrders() {
@@ -531,7 +719,9 @@ function renderOrders() {
 async function updateOrderStatus(orderId, newStatus) {
   if (!ORDER_STATUSES.includes(newStatus)) return;
 
-  const order = orders.find(item => String(item.id) === String(orderId));
+  const order = orders.find(
+    item => String(item.id) === String(orderId)
+  );
 
   if (!order || order.status === newStatus) return;
 
@@ -565,7 +755,9 @@ async function updateOrderStatus(orderId, newStatus) {
 /* -------------------- ORDER DETAILS -------------------- */
 
 function openOrderDetails(orderId) {
-  const order = orders.find(item => String(item.id) === String(orderId));
+  const order = orders.find(
+    item => String(item.id) === String(orderId)
+  );
 
   if (!order) {
     showMessage("Order not found.", true);
@@ -603,40 +795,26 @@ function openOrderDetails(orderId) {
       <h3>Order #${escapeHTML(order.id)}</h3>
       <p><strong>Date:</strong> ${formatDate(order.created_at)}</p>
       <p><strong>Status:</strong> ${escapeHTML(order.status || "—")}</p>
-
       <hr>
-
       <h3>Customer Details</h3>
       <p><strong>Name:</strong> ${escapeHTML(customer?.full_name || "—")}</p>
       <p><strong>Phone:</strong> ${escapeHTML(customer?.phone || "—")}</p>
       <p><strong>Address:</strong> ${escapeHTML(address)}</p>
-
       <h3>Delivery Instructions</h3>
       <p>${escapeHTML(order.delivery_instructions || "No special delivery instructions.")}</p>
-
       <h3>Order Items</h3>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Product</th>
-              <th>Unit</th>
-              <th>Qty</th>
-              <th>Price</th>
-              <th>Total</th>
+              <th>Product</th><th>Unit</th><th>Qty</th><th>Price</th><th>Total</th>
             </tr>
           </thead>
           <tbody>${itemRows}</tbody>
         </table>
       </div>
-
-      <h3 class="invoice-total">
-        Order Total: ${money(order.total_amount)}
-      </h3>
-
-      <p class="muted">
-        This is an order receipt, not a GST tax invoice.
-      </p>
+      <h3 class="invoice-total">Order Total: ${money(order.total_amount)}</h3>
+      <p class="muted">This is an order receipt, not a GST tax invoice.</p>
     </div>
   `;
 
@@ -682,6 +860,7 @@ function printOrderInvoice() {
     showMessage("Please allow pop-ups to print the invoice.", true);
     return;
   }
+
   printWindow.document.write(`
     <!DOCTYPE html>
     <html>
@@ -690,81 +869,45 @@ function printOrderInvoice() {
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>Order Receipt #${escapeHTML(order.id)}</title>
       <style>
-        body {
-          font-family: Arial, sans-serif;
-          color: #222;
-          max-width: 800px;
-          margin: 30px auto;
-          padding: 20px;
-        }
-        h1, h2 { color: #174b35; }
-        .muted { color: #666; }
-        .section { margin-top: 25px; }
-        table {
-          width: 100%;
-          border-collapse: collapse;
-          margin-top: 12px;
-        }
-        th, td {
-          padding: 10px;
-          border: 1px solid #ddd;
-          text-align: left;
-        }
-        th { background: #f1f5f2; }
-        .total {
-          text-align: right;
-          font-size: 20px;
-          font-weight: bold;
-          margin-top: 20px;
-        }
-        @media print {
-          body { margin: 0; padding: 10px; }
-          .no-print { display: none; }
-        }
+        body{font-family:Arial,sans-serif;color:#222;max-width:800px;margin:30px auto;padding:20px}
+        h1,h2{color:#174b35}
+        .muted{color:#666}
+        .section{margin-top:25px}
+        table{width:100%;border-collapse:collapse;margin-top:12px}
+        th,td{padding:10px;border:1px solid #ddd;text-align:left}
+        th{background:#f1f5f2}
+        .total{text-align:right;font-size:20px;font-weight:bold;margin-top:20px}
+        @media print{body{margin:0;padding:10px}.no-print{display:none}}
       </style>
     </head>
     <body>
       <h1>Man Mohan Dairy</h1>
       <p class="muted">Fresh essentials for your everyday mornings</p>
       <hr>
-
       <h2>Order Receipt #${escapeHTML(order.id)}</h2>
       <p><strong>Date:</strong> ${formatDate(order.created_at)}</p>
       <p><strong>Status:</strong> ${escapeHTML(order.status || "—")}</p>
-
       <div class="section">
         <h3>Customer Details</h3>
         <p><strong>Name:</strong> ${escapeHTML(customer?.full_name || "—")}</p>
         <p><strong>Phone:</strong> ${escapeHTML(customer?.phone || "—")}</p>
         <p><strong>Address:</strong> ${escapeHTML(address)}</p>
       </div>
-
       <div class="section">
         <h3>Delivery Instructions</h3>
         <p>${escapeHTML(order.delivery_instructions || "No special instructions.")}</p>
       </div>
-
       <div class="section">
         <h3>Items</h3>
         <table>
           <thead>
-            <tr>
-              <th>Product</th>
-              <th>Unit</th>
-              <th>Qty</th>
-              <th>Price</th>
-              <th>Total</th>
-            </tr>
+            <tr><th>Product</th><th>Unit</th><th>Qty</th><th>Price</th><th>Total</th></tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
-
       <p class="total">Total: ${money(order.total_amount)}</p>
-      <p class="muted">
-        This receipt is for order reference only and is not a GST tax invoice.
-      </p>
-
+      <p class="muted">This receipt is for order reference only and is not a GST tax invoice.</p>
       <button class="no-print" onclick="window.print()">Print / Save as PDF</button>
     </body>
     </html>
@@ -789,7 +932,10 @@ function renderCustomers() {
     <tr>
       <td>${escapeHTML(customer.full_name || "—")}</td>
       <td>${escapeHTML(customer.phone || "—")}</td>
-      <td>${escapeHTML(customer.address_line || "—")}${customer.area ? `<br><small>${escapeHTML(customer.area)}</small>` : ""}</td>
+      <td>
+        ${escapeHTML(customer.address_line || "—")}
+        ${customer.area ? `<br><small>${escapeHTML(customer.area)}</small>` : ""}
+      </td>
       <td>${escapeHTML(customer.city || "—")}</td>
       <td>${escapeHTML(customer.pincode || "—")}</td>
     </tr>
@@ -811,46 +957,35 @@ $("cancelProductButton").addEventListener("click", () => {
   resetProductForm();
 });
 
-$("productList").addEventListener("click", (event) => {
+$("productList").addEventListener("click", event => {
   const editButton = event.target.closest("[data-edit-product]");
   const toggleButton = event.target.closest("[data-toggle-product]");
 
-  if (editButton) {
-    editProduct(editButton.dataset.editProduct);
-  }
-
-  if (toggleButton) {
-    toggleProductAvailability(toggleButton.dataset.toggleProduct);
-  }
+  if (editButton) editProduct(editButton.dataset.editProduct);
+  if (toggleButton) toggleProductAvailability(toggleButton.dataset.toggleProduct);
 });
 
-$("orderList").addEventListener("click", (event) => {
+$("orderList").addEventListener("click", event => {
   const viewButton = event.target.closest("[data-view-order]");
-
-  if (viewButton) {
-    openOrderDetails(viewButton.dataset.viewOrder);
-  }
+  if (viewButton) openOrderDetails(viewButton.dataset.viewOrder);
 });
 
-$("orderList").addEventListener("change", (event) => {
+$("orderList").addEventListener("change", event => {
   const select = event.target.closest("[data-order-status]");
-
-  if (select) {
-    updateOrderStatus(select.dataset.orderStatus, select.value);
-  }
+  if (select) updateOrderStatus(select.dataset.orderStatus, select.value);
 });
 
 $("closeOrderModal").addEventListener("click", closeOrderDetails);
 $("closeOrderModalBottom").addEventListener("click", closeOrderDetails);
 $("printInvoiceButton").addEventListener("click", printOrderInvoice);
 
-$("orderDetailsModal").addEventListener("click", (event) => {
+$("orderDetailsModal").addEventListener("click", event => {
   if (event.target.matches("[data-close-order-modal]")) {
     closeOrderDetails();
   }
 });
 
-document.addEventListener("keydown", (event) => {
+document.addEventListener("keydown", event => {
   if (event.key === "Escape" && !$("orderDetailsModal").hidden) {
     closeOrderDetails();
   }
@@ -874,7 +1009,7 @@ async function initializeAdmin() {
   }
 }
 
-db.auth.onAuthStateChange((event, session) => {
+db.auth.onAuthStateChange(event => {
   if (event === "SIGNED_OUT") {
     currentAdmin = null;
     $("adminApp").hidden = true;
