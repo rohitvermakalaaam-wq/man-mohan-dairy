@@ -1,0 +1,460 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daily Milk Report | Man Mohan Dairy</title>
+  <link rel="stylesheet" href="admin.css">
+
+  <style>
+    .report-page {
+      max-width: 1200px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    .report-page .sub,
+    .muted { color: #777; }
+
+    .report-page .panel,
+    .report-page .stat {
+      background: var(--card-bg, #fff);
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .report-page .panel { margin-top: 20px; }
+
+    .report-page .toolbar {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .report-page label {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 6px;
+      color: #666;
+    }
+
+    .report-page input {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      min-height: 40px;
+    }
+
+    .report-page button {
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 16px;
+      background: #174b35;
+      color: white;
+      cursor: pointer;
+    }
+
+    .report-page button:disabled {
+      opacity: .6;
+      cursor: wait;
+    }
+
+    .report-page .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .report-page .stat small {
+      color: #777;
+      display: block;
+    }
+
+    .report-page .stat strong {
+      display: block;
+      font-size: 25px;
+      margin-top: 8px;
+    }
+
+    .report-page table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 650px;
+    }
+
+    .report-page th,
+    .report-page td {
+      text-align: left;
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+
+    .report-page th { background: #f7f9f7; }
+
+    .report-page .table-wrap { overflow-x: auto; }
+
+    .report-page .error { color: #b42318; }
+
+    .report-page .status {
+      padding: 7px 10px;
+      display: inline-block;
+      border-radius: 20px;
+      background: #e8f5e9;
+      color: #176b36;
+    }
+
+    @media(max-width:600px) {
+      .report-page { padding: 12px; }
+      .report-page .stat strong { font-size: 22px; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="report-page">
+
+  <h1>Daily Milk Report</h1>
+  <p class="sub">Man Mohan Dairy · Daily Milk Accounting</p>
+
+  <div class="panel">
+    <div class="toolbar">
+      <div>
+        <label for="reportDate">Select Report Date</label>
+        <input type="date" id="reportDate">
+      </div>
+
+      <button id="loadBtn">View Report</button>
+      <button id="todayBtn" type="button">Today</button>
+    </div>
+
+    <p id="message" class="muted">Loading report...</p>
+  </div>
+
+  <div class="stats">
+
+    <div class="stat">
+      <small>Opening Stock</small>
+      <strong id="opening">— L</strong>
+    </div>
+
+    <div class="stat">
+      <small>Milk Collected</small>
+      <strong id="collected">— L</strong>
+    </div>
+
+    <div class="stat">
+      <small>Collection Adjustments</small>
+      <strong id="adjustments">— L</strong>
+    </div>
+
+    <div class="stat">
+      <small>Total Sold</small>
+      <strong id="sold">— L</strong>
+    </div>
+
+    <div class="stat">
+      <small>Milk Returned</small>
+      <strong id="returned">— L</strong>
+    </div>
+
+    <div class="stat">
+      <small>Closing Stock</small>
+      <strong id="closing">— L</strong>
+    </div>
+
+  </div>
+
+  <div class="panel">
+    <h2>Daily Stock Summary</h2>
+    <p id="stockStatus" class="status">Select a date</p>
+    <p class="muted">
+      Opening and closing stock are taken from the first and last
+      stock movements recorded on the selected date.
+    </p>
+  </div>
+
+  <div class="panel">
+    <h2>Selected Date Transactions</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Movement</th>
+            <th>Quantity</th>
+            <th>Previous Stock</th>
+            <th>New Stock</th>
+            <th>Order ID</th>
+          </tr>
+        </thead>
+
+        <tbody id="reportBody">
+          <tr>
+            <td colspan="6">Loading transactions...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const SUPABASE_URL =
+  "https://cscjphfjksvskdvcwrmk.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+
+const db = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const $ = id => document.getElementById(id);
+
+const PAGE_SIZE = 1000;
+
+function litres(value) {
+  const number = Number(value || 0);
+  return (Number.isFinite(number) ? number : 0).toFixed(3) + " L";
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function localDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function showMessage(message, error = false) {
+  $("message").textContent = message;
+  $("message").className = error ? "error" : "muted";
+}
+
+async function checkAdmin() {
+  const { data: sessionData, error } =
+    await db.auth.getSession();
+
+  if (error || !sessionData.session) {
+    location.href = "index.html";
+    return false;
+  }
+
+  const { data: admin, error: adminError } = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", sessionData.session.user.id)
+    .maybeSingle();
+
+  if (adminError || !admin) {
+    showMessage("Admin access required.", true);
+    return false;
+  }
+
+  return true;
+}
+
+async function getAllMovements() {
+  let records = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await db
+      .from("milk_stock_movements")
+      .select("*")
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) throw error;
+
+    const batch = data || [];
+    records = records.concat(batch);
+
+    if (batch.length < PAGE_SIZE) break;
+
+    from += PAGE_SIZE;
+  }
+
+  return records;
+}
+
+function renderEmpty() {
+  [
+    "opening",
+    "collected",
+    "adjustments",
+    "sold",
+    "returned",
+    "closing"
+  ].forEach(id => {
+    $(id).textContent = "— L";
+  });
+
+  $("stockStatus").textContent = "No stock movements for this date";
+
+  $("reportBody").innerHTML =
+    '<tr><td colspan="6">No transactions found for this date.</td></tr>';
+}
+
+function createDailyReport(allMovements, selectedDate) {
+  const daily = allMovements.filter(item => {
+    if (!item.created_at) return false;
+
+    const date = localDateString(new Date(item.created_at));
+    return date === selectedDate;
+  });
+
+  if (!daily.length) {
+    renderEmpty();
+    return;
+  }
+
+  // Records are already ordered from oldest to newest.
+  const firstMovement = daily[0];
+  const lastMovement = daily[daily.length - 1];
+
+  const opening = Number(firstMovement.previous_stock || 0);
+  const closing = Number(lastMovement.new_stock || 0);
+
+  let collected = 0;
+  let adjustments = 0;
+  let sold = 0;
+  let returned = 0;
+
+  daily.forEach(item => {
+    const type = item.movement_type;
+    const quantity = Number(item.quantity_litres || 0);
+
+    if (type === "Milk Collection") {
+      collected += quantity;
+    }
+
+    if (
+      type === "Collection Adjustment" ||
+      type === "Collection Reversal"
+    ) {
+      adjustments +=
+        Number(item.new_stock || 0) -
+        Number(item.previous_stock || 0);
+    }
+
+    if (type === "Milk Sale") {
+      sold += quantity;
+    }
+
+    if (type === "Milk Return") {
+      returned += quantity;
+    }
+  });
+
+  $("opening").textContent = litres(opening);
+  $("collected").textContent = litres(collected);
+  $("adjustments").textContent = litres(adjustments);
+  $("sold").textContent = litres(sold);
+  $("returned").textContent = litres(returned);
+  $("closing").textContent = litres(closing);
+
+  $("stockStatus").textContent =
+    closing <= 10
+      ? "LOW STOCK · " + litres(closing)
+      : "Stock Available · " + litres(closing);
+
+  $("stockStatus").className =
+    closing <= 10 ? "status" : "status";
+
+  $("reportBody").innerHTML = daily.map(item => {
+    const time = new Date(item.created_at).toLocaleTimeString("en-IN");
+
+    return `
+      <tr>
+        <td>${escapeHTML(time)}</td>
+        <td>${escapeHTML(item.movement_type)}</td>
+        <td>${litres(item.quantity_litres)}</td>
+        <td>${litres(item.previous_stock)}</td>
+        <td>${litres(item.new_stock)}</td>
+        <td>${escapeHTML(item.order_id ?? "—")}</td>
+      </tr>
+    `;
+  }).join("");
+
+  showMessage(
+    `Report loaded: ${daily.length} stock movements found.`
+  );
+}
+
+let loading = false;
+
+async function loadReport() {
+  if (loading) return;
+
+  const selectedDate = $("reportDate").value;
+
+  if (!selectedDate) {
+    showMessage("Please select a date.", true);
+    return;
+  }
+
+  loading = true;
+  $("loadBtn").disabled = true;
+
+  showMessage("Loading daily milk report...");
+
+  try {
+    const movements = await getAllMovements();
+
+    createDailyReport(movements, selectedDate);
+
+  } catch (error) {
+    console.error(error);
+    showMessage(
+      "Could not load report: " + (error.message || "Unknown error"),
+      true
+    );
+  } finally {
+    loading = false;
+    $("loadBtn").disabled = false;
+  }
+}
+
+$("loadBtn").addEventListener("click", loadReport);
+
+$("todayBtn").addEventListener("click", () => {
+  $("reportDate").value = localDateString();
+  loadReport();
+});
+
+async function start() {
+  $("reportDate").value = localDateString();
+
+  const allowed = await checkAdmin();
+
+  if (allowed) {
+    await loadReport();
+  }
+}
+
+start();
+</script>
+
+</body>
+</html>
