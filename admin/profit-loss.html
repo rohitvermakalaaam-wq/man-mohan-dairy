@@ -1,0 +1,298 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profit & Loss Report | Man Mohan Dairy</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f4f7f4;color:#20352a;font-family:Arial,sans-serif}
+    header{background:#174b35;color:white;padding:20px}
+    header h1{margin:0 0 6px;font-size:23px}
+    header p{margin:0;color:#d9e9df;font-size:13px}
+    .container{max-width:1150px;margin:24px auto;padding:0 16px}
+    .nav{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:20px}
+    .nav a{background:white;color:#174b35;text-decoration:none;padding:10px 13px;border-radius:8px;font-size:13px;border:1px solid #dce6de}
+    .panel{background:white;border:1px solid #e1e9e2;border-radius:12px;padding:18px;margin-bottom:18px}
+    .filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+    label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+    input{padding:11px;border:1px solid #ccd9ce;border-radius:8px;font-size:14px}
+    button{border:0;border-radius:8px;padding:11px 16px;background:#174b35;color:white;font-weight:600;cursor:pointer}
+    button.secondary{background:#e8f0e9;color:#174b35}
+    .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .card{background:white;border:1px solid #e1e9e2;border-radius:12px;padding:17px}
+    .card small{color:#687a6e;font-size:13px}
+    .card h2{font-size:23px;margin:10px 0 0;overflow-wrap:anywhere}
+    .green{color:#16834b}.red{color:#c0392b}
+    .section-title{font-size:18px;margin:0 0 14px}
+    .rowline{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid #edf1ed}
+    .rowline:last-child{border-bottom:0}
+    .muted{color:#718075;font-size:13px;line-height:1.5}
+    .notice{background:#fff8e7;border:1px solid #f0dfae;padding:13px;border-radius:9px;color:#6b5721;font-size:13px;line-height:1.5}
+    #message{margin:12px 0;color:#a33;font-size:14px}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;min-width:550px}
+    th,td{text-align:left;padding:12px;border-bottom:1px solid #edf1ed;font-size:13px}
+    th{background:#f5f8f5;color:#496050}
+    .right{text-align:right}
+    @media(max-width:800px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:480px){.cards{grid-template-columns:1fr 1fr}.card h2{font-size:18px}.container{padding:0 11px}}
+    @media print{
+      body{background:white}
+      .nav,.filters button{display:none!important}
+      .container{max-width:none;margin:10px auto}
+      .panel,.card{break-inside:avoid}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Profit & Loss Report</h1>
+  <p>Man Mohan Dairy · Business Financial Summary</p>
+</header>
+
+<div class="container">
+  <nav class="nav">
+    <a href="index.html">Admin Dashboard</a>
+    <a href="purchases.html">Purchases</a>
+    <a href="purchase-reports.html">Purchase Reports</a>
+    <a href="expenses.html">Business Expenses</a>
+    <a href="stock.html">Stock Management</a>
+    <a href="suppliers.html">Suppliers</a>
+  </nav>
+
+  <section class="panel">
+    <h3 class="section-title">Select Report Period</h3>
+    <div class="filters">
+      <div>
+        <label for="fromDate">From Date</label>
+        <input type="date" id="fromDate">
+      </div>
+      <div>
+        <label for="toDate">To Date</label>
+        <input type="date" id="toDate">
+      </div>
+      <button id="applyBtn">Apply Filter</button>
+      <button class="secondary" id="thisMonthBtn">This Month</button>
+      <button class="secondary" id="printBtn">Print / Save PDF</button>
+    </div>
+    <div id="message"></div>
+  </section>
+
+  <section class="cards">
+    <div class="card">
+      <small>Delivered Sales</small>
+      <h2 id="salesTotal">₹0.00</h2>
+    </div>
+    <div class="card">
+      <small>Purchase Payments</small>
+      <h2 id="purchaseTotal">₹0.00</h2>
+    </div>
+    <div class="card">
+      <small>Business Expenses</small>
+      <h2 id="expenseTotal">₹0.00</h2>
+    </div>
+    <div class="card">
+      <small>Estimated Cash Movement</small>
+      <h2 id="cashTotal">₹0.00</h2>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:18px">
+    <h3 class="section-title">Financial Summary</h3>
+    <div class="rowline"><span>Delivered sales revenue</span><strong id="summarySales">₹0.00</strong></div>
+    <div class="rowline"><span>Purchase payments / stock additions</span><strong id="summaryPurchases">₹0.00</strong></div>
+    <div class="rowline"><span>Business expenses</span><strong id="summaryExpenses">₹0.00</strong></div>
+    <div class="rowline"><strong>Estimated cash movement</strong><strong id="summaryCash">₹0.00</strong></div>
+    <p class="muted">Estimated cash movement = delivered sales − recorded purchases − recorded expenses. This is a cash-flow estimate, not formal net profit.</p>
+  </section>
+
+  <section class="panel">
+    <h3 class="section-title">Report Details</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Particulars</th><th class="right">Records</th><th class="right">Amount</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Delivered orders</td><td class="right" id="salesCount">0</td><td class="right" id="salesTable">₹0.00</td></tr>
+          <tr><td>Purchase entries</td><td class="right" id="purchaseCount">0</td><td class="right" id="purchaseTable">₹0.00</td></tr>
+          <tr><td>Expense entries</td><td class="right" id="expenseCount">0</td><td class="right" id="expenseTable">₹0.00</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="notice">
+    <strong>Accounting note:</strong> Purchases add stock to your inventory. Unsold stock should not automatically be treated as the cost of goods sold. To calculate accurate gross and net profit, inventory valuation and product-wise cost at the time of sale are also required.
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let salesData = [];
+let purchasesData = [];
+let expensesData = [];
+
+const $ = id => document.getElementById(id);
+const money = value => Number(value || 0).toLocaleString("en-IN", {
+  style: "currency", currency: "INR", maximumFractionDigits: 2
+});
+
+function localDate(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function setThisMonth() {
+  const now = new Date();
+  $("fromDate").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-01`;
+  $("toDate").value = localDate(now);
+}
+
+function showMessage(message, isError = true) {
+  $("message").textContent = message;
+  $("message").style.color = isError ? "#a33" : "#16834b";
+}
+
+async function checkAdmin() {
+  const { data: { session }, error } = await db.auth.getSession();
+
+  if (error || !session) {
+    showMessage("Please log in through the Admin Dashboard first.");
+    return false;
+  }
+
+  const { data, error: adminError } = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+
+  if (adminError || !data) {
+    showMessage("Admin access required. Please use an authorised admin account.");
+    return false;
+  }
+
+  return true;
+}
+
+async function loadReportData() {
+  showMessage("Loading financial records...", false);
+
+  const [salesResult, purchasesResult, expensesResult] = await Promise.all([
+    db.from("orders")
+      .select("id,total_amount,status,created_at")
+      .order("created_at", { ascending: false }),
+
+    db.from("purchases")
+      .select("id,total_cost,created_at")
+      .order("created_at", { ascending: false }),
+
+    db.from("business_expenses")
+      .select("id,amount,expense_date")
+      .order("expense_date", { ascending: false })
+  ]);
+
+  if (salesResult.error || purchasesResult.error || expensesResult.error) {
+    const errors = [
+      salesResult.error && "Orders: " + salesResult.error.message,
+      purchasesResult.error && "Purchases: " + purchasesResult.error.message,
+      expensesResult.error && "Expenses: " + expensesResult.error.message
+    ].filter(Boolean);
+    showMessage(errors.join(" | "));
+    return;
+  }
+
+  salesData = salesResult.data || [];
+  purchasesData = purchasesResult.data || [];
+  expensesData = expensesResult.data || [];
+
+  showMessage("Financial records loaded.", false);
+  renderReport();
+}
+
+function isInRange(dateValue, from, to) {
+  if (!dateValue) return false;
+  const date = String(dateValue).slice(0, 10);
+  return date >= from && date <= to;
+}
+
+function renderReport() {
+  const from = $("fromDate").value;
+  const to = $("toDate").value;
+
+  if (!from || !to || from > to) {
+    showMessage("Please select a valid date range.");
+    return;
+  }
+
+  const sales = salesData.filter(order =>
+    String(order.status || "").toLowerCase() === "delivered" &&
+    isInRange(order.created_at, from, to)
+  );
+
+  const purchases = purchasesData.filter(item =>
+    isInRange(item.created_at, from, to)
+  );
+
+  const expenses = expensesData.filter(item =>
+    isInRange(item.expense_date, from, to)
+  );
+
+  const salesSum = sales.reduce((sum, item) => sum + Number(item.total_amount || 0), 0);
+  const purchasesSum = purchases.reduce((sum, item) => sum + Number(item.total_cost || 0), 0);
+  const expensesSum = expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const cashMovement = salesSum - purchasesSum - expensesSum;
+
+  $("salesTotal").textContent = money(salesSum);
+  $("purchaseTotal").textContent = money(purchasesSum);
+  $("expenseTotal").textContent = money(expensesSum);
+
+  $("cashTotal").textContent = money(cashMovement);
+  $("cashTotal").className = cashMovement >= 0 ? "green" : "red";
+
+  $("summarySales").textContent = money(salesSum);
+  $("summaryPurchases").textContent = money(purchasesSum);
+  $("summaryExpenses").textContent = money(expensesSum);
+  $("summaryCash").textContent = money(cashMovement);
+  $("summaryCash").className = cashMovement >= 0 ? "green" : "red";
+
+  $("salesCount").textContent = sales.length;
+  $("purchaseCount").textContent = purchases.length;
+  $("expenseCount").textContent = expenses.length;
+
+  $("salesTable").textContent = money(salesSum);
+  $("purchaseTable").textContent = money(purchasesSum);
+  $("expenseTable").textContent = money(expensesSum);
+}
+
+async function init() {
+  setThisMonth();
+
+  const allowed = await checkAdmin();
+  if (!allowed) return;
+
+  await loadReportData();
+}
+
+$("applyBtn").addEventListener("click", renderReport);
+
+$("thisMonthBtn").addEventListener("click", () => {
+  setThisMonth();
+  renderReport();
+});
+
+$("printBtn").addEventListener("click", () => window.print());
+
+init();
+</script>
+</body>
+</html>
