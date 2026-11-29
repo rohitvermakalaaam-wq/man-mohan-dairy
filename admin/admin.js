@@ -1,9 +1,8 @@
-
 // MAN MOHAN DAIRY - ADMIN DASHBOARD
 // Supabase publishable key only. Never use service_role key in frontend.
 
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA"; 
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let products = [];
@@ -310,6 +309,89 @@ async function loadOperationalOverview() {
   }
 }
 
+// ---------------- STOCK ALERTS ----------------
+
+function renderStockAlerts() {
+  const container = $("stockAlerts");
+  if (!container) return;
+
+  const trackedProducts = products.filter(product =>
+    product.track_stock === true ||
+    product.track_stock === "true" ||
+    product.track_stock === 1
+  );
+
+  if (!trackedProducts.length) {
+    container.innerHTML = `
+      <div class="analytics-empty">
+        No products currently have stock tracking enabled.
+        Open Stock Management to enable tracking for products.
+      </div>
+    `;
+    return;
+  }
+
+  const alerts = trackedProducts.map(product => {
+    const quantity = Number(product.stock_quantity || 0);
+    const threshold = Number(product.low_stock_threshold || 0);
+
+    let status = "In Stock";
+    let statusClass = "ok";
+
+    if (quantity <= 0) {
+      status = "Out of Stock";
+      statusClass = "out";
+    } else if (quantity <= threshold) {
+      status = "Low Stock";
+      statusClass = "low";
+    }
+
+    return {
+      product,
+      quantity,
+      threshold,
+      status,
+      statusClass,
+      needsAttention: statusClass !== "ok"
+    };
+  });
+
+  const attention = alerts
+    .filter(item => item.needsAttention)
+    .sort((a, b) => {
+      if (a.statusClass === "out" && b.statusClass !== "out") return -1;
+      if (b.statusClass === "out" && a.statusClass !== "out") return 1;
+      return a.quantity - b.quantity;
+    });
+
+  if (!attention.length) {
+    container.innerHTML = `
+      <div class="stock-alert-row">
+        <div>
+          <div class="stock-alert-name">All tracked products are sufficiently stocked</div>
+          <div class="stock-alert-meta">${trackedProducts.length} product(s) checked</div>
+        </div>
+        <span class="stock-alert-status ok">All Clear</span>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = attention.map(item => `
+    <div class="stock-alert-row">
+      <div>
+        <div class="stock-alert-name">${escapeHTML(item.product.name || "Unnamed product")}</div>
+        <div class="stock-alert-meta">
+          Available: ${item.quantity} ${escapeHTML(item.product.unit || "units")}
+          · Alert threshold: ${item.threshold}
+        </div>
+      </div>
+      <span class="stock-alert-status ${item.statusClass}">
+        ${item.status}
+      </span>
+    </div>
+  `).join("");
+}
 // ---------------- LOAD DATABASE ----------------
 
 async function loadDashboard() {
@@ -333,6 +415,7 @@ async function loadDashboard() {
     renderCustomers();
     updateSales();
     renderAnalytics();
+    renderStockAlerts();
 
     addOperationalCards();
     await loadOperationalOverview();
@@ -470,7 +553,6 @@ async function deleteProduct(id) {
 }
 
 // ---------------- ORDERS ----------------
-
 function renderOrders() {
   $("totalOrders").textContent = orders.length;
 
@@ -745,8 +827,6 @@ $("printInvoiceButton").addEventListener("click", () => {
   printWindow.print();
 });
 
-// ---------------- CUSTOMERS ----------------
-
 function renderCustomers() {
   $("totalCustomers").textContent = customers.length;
 
@@ -775,7 +855,7 @@ function deliveredOrders() {
 function updateSales() {
   const delivered = deliveredOrders();
 
-const total = delivered.reduce(
+  const total = delivered.reduce(
     (sum, order) => sum + Number(order.total_amount || 0),
     0
   );
@@ -943,3 +1023,4 @@ $("refreshDashboardButton").addEventListener("click", async function () {
 });
 
 restoreSession();
+
