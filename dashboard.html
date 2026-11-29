@@ -28,6 +28,7 @@ button.secondary{background:#e8f0eb;color:#174b35}
 button:disabled{opacity:.5;cursor:not-allowed}
 .muted{color:#718078;font-size:13px}
 .notice{padding:12px;background:#edf5ef;border-radius:8px;margin:8px 0}
+.notice.unread{border-left:4px solid #174b35}
 .order{border:1px solid #e1e9e3;padding:14px;border-radius:9px;margin:10px 0}
 .status{display:inline-block;background:#edf5ef;color:#174b35;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold}
 .table-wrap{overflow-x:auto}
@@ -39,10 +40,19 @@ th{background:#f5f8f5}
 .success{color:#176b38;background:#edf8ef;padding:10px;border-radius:8px}
 footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
 .tracking-link{color:#174b35}
+.delivery-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:20px 0}
+.progress-step{text-align:center;font-size:11px;color:#78847c;line-height:1.4}
+.progress-dot{width:25px;height:25px;border-radius:50%;background:#dce5de;color:#65736a;margin:0 auto 7px;display:grid;place-items:center;font-weight:bold}
+.progress-step.done{color:#174b35;font-weight:bold}
+.progress-step.done .progress-dot{background:#174b35;color:white}
+.delivery-call{display:inline-block;background:#edf5ef;color:#174b35;padding:10px 14px;border-radius:8px;text-decoration:none;font-weight:bold}
+.tracking-update{background:#f5f8f5;border-radius:8px;padding:12px;margin-top:12px}
 @media(max-width:600px){
  header{padding:15px}
  .wrap{margin:16px auto}
  .card{padding:16px}
+ .delivery-progress{gap:2px}
+ .progress-step{font-size:10px}
 }
 </style>
 </head>
@@ -73,7 +83,6 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
       <h2>My Profile</h2>
 
       <form id="profileForm">
-
         <label for="fullName">Full Name</label>
         <input id="fullName" required maxlength="100">
 
@@ -93,9 +102,7 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
         <input id="pincode" maxlength="10">
 
         <button type="submit" id="profileSaveButton">Save Profile</button>
-
         <div id="profileMessage" aria-live="polite"></div>
-
       </form>
     </section>
 
@@ -110,7 +117,6 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
 
   <section class="card">
     <h2>My Orders</h2>
-
     <div class="table-wrap">
       <table>
         <thead>
@@ -121,11 +127,8 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
             <th>Status</th>
           </tr>
         </thead>
-
         <tbody id="ordersList">
-          <tr>
-            <td colspan="4" class="empty">Loading orders...</td>
-          </tr>
+          <tr><td colspan="4" class="empty">Loading orders...</td></tr>
         </tbody>
       </table>
     </div>
@@ -133,19 +136,14 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
 
   <section class="card">
     <h2>Live Order Tracking</h2>
-
     <div id="orderTracking">
       <p class="empty">Loading tracking information...</p>
     </div>
-
-    <p class="muted">
-      Delivery updates will appear here when your order is updated.
-    </p>
+    <p class="muted">Delivery updates will appear here when your order is updated.</p>
   </section>
 
   <section class="card">
     <h2>Order History & Invoices</h2>
-
     <div id="invoiceHistory">
       <p class="empty">Loading order history...</p>
     </div>
@@ -270,11 +268,7 @@ el("profileForm").addEventListener("submit", async event => {
 
     if (error) throw error;
 
-    showMessage(
-      "profileMessage",
-      "Profile saved successfully.",
-      "success"
-    );
+    showMessage("profileMessage", "Profile saved successfully.", "success");
 
   } catch (error) {
     showMessage("profileMessage", error.message, "error");
@@ -307,10 +301,11 @@ async function loadNotifications() {
   }
 
   el("notifications").innerHTML = data.map(item => `
-    <div class="notice">
+    <div class="notice ${item.is_read ? "" : "unread"}">
       <strong>${escapeHTML(item.title || "Order Update")}</strong>
       <p>${escapeHTML(item.message || "")}</p>
       <div class="muted">${formatDate(item.created_at)}</div>
+      ${item.is_read ? "" : '<span class="muted">New</span>'}
     </div>
   `).join("");
 }
@@ -348,11 +343,7 @@ async function loadOrders() {
         <td>#${escapeHTML(order.id)}</td>
         <td>${formatDate(order.created_at)}</td>
         <td>${money(order.total_amount)}</td>
-        <td>
-          <span class="status">
-            ${escapeHTML(order.status || "Pending")}
-          </span>
-        </td>
+        <td><span class="status">${escapeHTML(order.status || "Pending")}</span></td>
       </tr>
     `).join("");
   }
@@ -365,9 +356,30 @@ async function loadOrders() {
 
 /* CUSTOMER DELIVERY TRACKING */
 
-async function loadCustomerDeliveries() {
-  const container = el("orderTracking");
+function getDeliveryStage(status) {
+  const value = String(status || "").trim().toLowerCase()
+    .replace(/[_-]+/g, " ");
 
+  if (["delivered", "complete", "completed"].includes(value)) return 3;
+
+  if ([
+    "out for delivery",
+    "in transit",
+    "on the way",
+    "on way"
+  ].includes(value)) return 2;
+
+  if ([
+    "assigned",
+    "accepted",
+    "picked up",
+    "ready"
+  ].includes(value)) return 1;
+
+  return 0;
+}
+
+async function loadCustomerDeliveries() {
   if (!currentOrders.length) {
     customerDeliveries = {};
     renderOrderTracking();
@@ -390,10 +402,11 @@ async function loadCustomerDeliveries() {
       delivered_at,
       updated_at
     `)
-    .in("order_id", orderIds);
+    .in("order_id", orderIds)
+    .order("updated_at", { ascending: false });
 
   if (error) {
-    container.innerHTML =
+    el("orderTracking").innerHTML =
       `<p class="error">Delivery tracking unavailable: ${escapeHTML(error.message)}</p>`;
     return;
   }
@@ -401,7 +414,12 @@ async function loadCustomerDeliveries() {
   customerDeliveries = {};
 
   (data || []).forEach(delivery => {
-    customerDeliveries[String(delivery.order_id)] = delivery;
+    const key = String(delivery.order_id);
+
+    // Keep the latest delivery row for each order.
+    if (!customerDeliveries[key]) {
+      customerDeliveries[key] = delivery;
+    }
   });
 
   renderOrderTracking();
@@ -416,27 +434,46 @@ function renderOrderTracking() {
     return;
   }
 
+  const steps = [
+    "Order Placed",
+    "Assigned",
+    "Out for Delivery",
+    "Delivered"
+  ];
+
   container.innerHTML = currentOrders.slice(0, 10).map(order => {
     const delivery = customerDeliveries[String(order.id)];
+    const stage = delivery
+      ? getDeliveryStage(delivery.delivery_status)
+      : 0;
 
-    const status = delivery?.delivery_status || "Not Assigned";
+    const progress = steps.map((step, index) => `
+      <div class="progress-step ${index <= stage ? "done" : ""}">
+        <div class="progress-dot">${index <= stage ? "✓" : index + 1}</div>
+        ${step}
+      </div>
+    `).join("");
+
+    const phone = String(delivery?.delivery_phone || "")
+      .replace(/[^\d+]/g, "");
 
     return `
       <div class="order">
-
         <strong>Order #${escapeHTML(order.id)}</strong>
 
         <p>
           Order Status:
-          <span class="status">
-            ${escapeHTML(order.status || "Pending")}
-          </span>
+          <span class="status">${escapeHTML(order.status || "Pending")}</span>
         </p>
 
         <p>
           Delivery Status:
-          <span class="status">${escapeHTML(status)}</span>
+          <span class="status">${escapeHTML(delivery?.delivery_status || "Not Assigned")}</span>
         </p>
+
+        <div class="delivery-progress">
+          ${progress}
+        </div>
 
         ${
           delivery?.delivery_person
@@ -445,13 +482,8 @@ function renderOrderTracking() {
         }
 
         ${
-          delivery?.delivery_phone
-          ? `<p><b>Delivery Phone:</b>
-              <a class="tracking-link"
-                 href="tel:${escapeHTML(delivery.delivery_phone)}">
-                ${escapeHTML(delivery.delivery_phone)}
-              </a>
-            </p>`
+          phone
+          ? `<p><a class="delivery-call" href="tel:${escapeHTML(phone)}">Call Delivery Person</a></p>`
           : ""
         }
 
@@ -461,22 +493,13 @@ function renderOrderTracking() {
           : ""
         }
 
-        <p class="muted">
-          Assigned: ${formatDate(delivery?.assigned_at)}
-        </p>
-
-        <p class="muted">
-          Out for Delivery: ${formatDate(delivery?.out_for_delivery_at)}
-        </p>
-
-        <p class="muted">
-          Delivered: ${formatDate(delivery?.delivered_at)}
-        </p>
-
-        <p class="muted">
-          Order placed: ${formatDate(order.created_at)}
-        </p>
-
+        <div class="tracking-update">
+          <p class="muted">Assigned: ${formatDate(delivery?.assigned_at)}</p>
+          <p class="muted">Out for Delivery: ${formatDate(delivery?.out_for_delivery_at)}</p>
+          <p class="muted">Delivered: ${formatDate(delivery?.delivered_at)}</p>
+          <p class="muted">Last Update: ${formatDate(delivery?.updated_at)}</p>
+          <p class="muted">Order Placed: ${formatDate(order.created_at)}</p>
+        </div>
       </div>
     `;
   }).join("");
@@ -523,21 +546,10 @@ async function loadOrderHistory(orders) {
     return `
       <div class="order">
         <strong>Order #${escapeHTML(order.id)}</strong>
-
         <p class="muted">${formatDate(order.created_at)}</p>
-
-        <p>
-          Status:
-          <span class="status">
-            ${escapeHTML(order.status || "Pending")}
-          </span>
-        </p>
-
+        <p>Status: <span class="status">${escapeHTML(order.status || "Pending")}</span></p>
         <p>Total: <strong>${money(order.total_amount)}</strong></p>
-
-        <p class="muted">
-          ${items.length ? items.length + " item(s)" : "Item details unavailable"}
-        </p>
+        <p class="muted">${items.length ? items.length + " item(s)" : "Item details unavailable"}</p>
 
         <button
           ${items.length ? "" : "disabled"}
@@ -598,7 +610,6 @@ function printOrderInvoice(orderId) {
     <head>
       <title>Invoice - Order ${escapeHTML(order.id)}</title>
       <meta name="viewport" content="width=device-width, initial-scale=1">
-
       <style>
         body{font-family:Arial,sans-serif;color:#222;padding:25px}
         h1{color:#174b35}
@@ -610,43 +621,25 @@ function printOrderInvoice(orderId) {
         @media print{button{display:none}}
       </style>
     </head>
-
     <body>
       <h1>Man Mohan Dairy</h1>
       <p>Customer Invoice</p>
-
       <div class="line"></div>
-
       <p><strong>Invoice / Order No:</strong> #${escapeHTML(order.id)}</p>
       <p><strong>Date:</strong> ${formatDate(order.created_at)}</p>
       <p><strong>Customer:</strong> ${escapeHTML(customerName)}</p>
       <p><strong>Email:</strong> ${escapeHTML(currentUser.email || "")}</p>
       <p><strong>Address:</strong> ${escapeHTML(address || "Not provided")}</p>
-
       <table>
         <thead>
-          <tr>
-            <th>Product</th>
-            <th>Unit</th>
-            <th>Qty</th>
-            <th>Price</th>
-            <th>Amount</th>
-          </tr>
+          <tr><th>Product</th><th>Unit</th><th>Qty</th><th>Price</th><th>Amount</th></tr>
         </thead>
-
         <tbody>${rows}</tbody>
       </table>
-
-      <div class="total">
-        Grand Total: ${money(order.total_amount)}
-      </div>
-
+      <div class="total">Grand Total: ${money(order.total_amount)}</div>
       <p>Order Status: ${escapeHTML(order.status || "Pending")}</p>
-
       <div class="line"></div>
-
       <p>Thank you for choosing Man Mohan Dairy!</p>
-
       <button onclick="window.print()">Print / Save as PDF</button>
     </body>
     </html>
@@ -658,18 +651,9 @@ function printOrderInvoice(orderId) {
 /* REALTIME UPDATES */
 
 function subscribeToOrderUpdates() {
-
-  if (ordersChannel) {
-    db.removeChannel(ordersChannel);
-  }
-
-  if (notificationsChannel) {
-    db.removeChannel(notificationsChannel);
-  }
-
-  if (deliveriesChannel) {
-    db.removeChannel(deliveriesChannel);
-  }
+  if (ordersChannel) db.removeChannel(ordersChannel);
+  if (notificationsChannel) db.removeChannel(notificationsChannel);
+  if (deliveriesChannel) db.removeChannel(deliveriesChannel);
 
   ordersChannel = db
     .channel("customer-orders-" + currentUser.id)
@@ -678,16 +662,16 @@ function subscribeToOrderUpdates() {
       schema: "public",
       table: "orders",
       filter: "customer_id=eq." + currentUser.id
-    }, () => {
-      loadOrders();
-      loadNotifications();
+    }, async () => {
+      await loadOrders();
+      await loadNotifications();
     })
     .subscribe();
 
   notificationsChannel = db
     .channel("customer-notifications-" + currentUser.id)
     .on("postgres_changes", {
-      event: "INSERT",
+      event: "*",
       schema: "public",
       table: "notifications",
       filter: "user_id=eq." + currentUser.id
@@ -702,8 +686,9 @@ function subscribeToOrderUpdates() {
       event: "*",
       schema: "public",
       table: "deliveries"
-    }, () => {
-      loadCustomerDeliveries();
+    }, async () => {
+      await loadCustomerDeliveries();
+      await loadNotifications();
     })
     .subscribe();
 }
@@ -726,19 +711,4 @@ async function logout() {
 async function initDashboard() {
   const loggedIn = await checkLogin();
 
-  if (!loggedIn) return;
-
-  await Promise.all([
-    loadProfile(),
-    loadNotifications(),
-    loadOrders()
-  ]);
-
-  subscribeToOrderUpdates();
-}
-
-initDashboard();
-</script>
-
-</body>
-</html>
+  if (!log
