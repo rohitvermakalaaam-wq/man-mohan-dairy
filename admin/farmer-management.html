@@ -1,0 +1,470 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farmer Management | Man Mohan Dairy</title>
+  <link rel="stylesheet" href="admin.css">
+
+  <style>
+    .farmer-page {
+      max-width: 1200px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    .farmer-page .sub,
+    .muted { color: #777; }
+
+    .farmer-page .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+      gap: 14px;
+      margin: 20px 0;
+    }
+
+    .farmer-page .stat,
+    .farmer-page .panel {
+      background: var(--card-bg,#fff);
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .farmer-page .stat small {
+      display: block;
+      color: #777;
+    }
+
+    .farmer-page .stat strong {
+      display: block;
+      font-size: 25px;
+      margin-top: 8px;
+    }
+
+    .farmer-page .panel { margin-top: 20px; }
+
+    .farmer-page .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
+    .farmer-page input {
+      padding: 11px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      min-width: 220px;
+    }
+
+    .farmer-page button,
+    .farmer-page .action-link {
+      display: inline-block;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      background: #174b35;
+      color: white;
+      text-decoration: none;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .farmer-page .action-link.secondary {
+      background: #52645a;
+    }
+
+    .farmer-page .table-wrap { overflow-x: auto; }
+
+    .farmer-page table {
+      width: 100%;
+      min-width: 850px;
+      border-collapse: collapse;
+    }
+
+    .farmer-page th,
+    .farmer-page td {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    .farmer-page th { background: #f7f9f7; }
+
+    .farmer-page .active {
+      color: #176b36;
+      background: #e8f5e9;
+      padding: 5px 9px;
+      border-radius: 20px;
+    }
+
+    .farmer-page .inactive {
+      color: #986000;
+      background: #fff2d9;
+      padding: 5px 9px;
+      border-radius: 20px;
+    }
+
+    .farmer-page .error { color: #b42318; }
+
+    @media(max-width:600px) {
+      .farmer-page { padding: 12px; }
+      .farmer-page .stat strong { font-size: 22px; }
+      .farmer-page input { width: 100%; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="farmer-page">
+
+  <h1>Farmer Management</h1>
+  <p class="sub">Man Mohan Dairy · Farmer Records and Payments</p>
+
+  <div class="toolbar">
+    <p id="message" class="muted">Loading farmer records...</p>
+    <div>
+      <a class="action-link" href="milk-collection.html">
+        Add Milk Collection
+      </a>
+      <a class="action-link secondary" href="farmer-payments.html">
+        Farmer Payments
+      </a>
+    </div>
+  </div>
+
+  <div class="stats">
+
+    <div class="stat">
+      <small>Total Farmers</small>
+      <strong id="totalFarmers">—</strong>
+    </div>
+
+    <div class="stat">
+      <small>Active Farmers</small>
+      <strong id="activeFarmers">—</strong>
+    </div>
+
+    <div class="stat">
+      <small>Total Milk Collected</small>
+      <strong id="totalMilk">— L</strong>
+    </div>
+
+    <div class="stat">
+      <small>Total Milk Value</small>
+      <strong id="totalValue">₹—</strong>
+    </div>
+
+    <div class="stat">
+      <small>Total Paid</small>
+      <strong id="totalPaid">₹—</strong>
+    </div>
+
+    <div class="stat">
+      <small>Pending Payment</small>
+      <strong id="totalPending">₹—</strong>
+    </div>
+
+  </div>
+
+  <div class="panel">
+    <div class="toolbar">
+      <h2>Farmer Directory</h2>
+      <input
+        type="search"
+        id="searchInput"
+        placeholder="Search farmer name..."
+      >
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Farmer ID</th>
+            <th>Farmer Name</th>
+            <th>Status</th>
+            <th>Milk Collected</th>
+            <th>Milk Value</th>
+            <th>Paid</th>
+            <th>Pending</th>
+          </tr>
+        </thead>
+
+        <tbody id="farmerBody">
+          <tr>
+            <td colspan="7">Loading farmers...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const SUPABASE_URL =
+  "https://cscjphfjksvskdvcwrmk.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+
+const db = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const $ = id => document.getElementById(id);
+
+let farmerRows = [];
+
+function money(value) {
+  return "₹" + Number(value || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function litres(value) {
+  return Number(value || 0).toFixed(3) + " L";
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function showMessage(message, error = false) {
+  $("message").textContent = message;
+  $("message").className = error ? "error" : "muted";
+}
+
+async function checkAdmin() {
+  const { data: sessionData, error } =
+    await db.auth.getSession();
+
+  if (error || !sessionData.session) {
+    location.href = "index.html";
+    return false;
+  }
+
+  const { data: admin, error: adminError } = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", sessionData.session.user.id)
+    .maybeSingle();
+
+  if (adminError || !admin) {
+    showMessage("Admin access required.", true);
+    return false;
+  }
+
+  return true;
+}
+
+async function fetchAll(table, columns) {
+  const pageSize = 1000;
+  let records = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await db
+      .from(table)
+      .select(columns)
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+
+    const batch = data || [];
+    records = records.concat(batch);
+
+    if (batch.length < pageSize) break;
+
+    from += pageSize;
+  }
+
+  return records;
+}
+
+function renderFarmers() {
+  const search = $("searchInput").value
+    .trim()
+    .toLowerCase();
+
+  const filtered = farmerRows.filter(farmer =>
+    String(farmer.name || "").toLowerCase().includes(search)
+  );
+
+  $("farmerBody").innerHTML = filtered.length
+    ? filtered.map(farmer => `
+      <tr>
+        <td>${escapeHTML(farmer.id)}</td>
+        <td>${escapeHTML(farmer.name)}</td>
+        <td>
+          <span class="${farmer.is_active ? "active" : "inactive"}">
+            ${farmer.is_active ? "Active" : "Inactive"}
+          </span>
+        </td>
+        <td>${litres(farmer.quantity)}</td>
+        <td>${money(farmer.value)}</td>
+        <td>${money(farmer.paid)}</td>
+        <td>${money(farmer.pending)}</td>
+      </tr>
+    `).join("")
+    : '<tr><td colspan="7">No farmers found.</td></tr>';
+}
+
+async function loadFarmers() {
+  showMessage("Loading farmer information...");
+
+  try {
+    const [suppliers, collections, payments] =
+      await Promise.all([
+        fetchAll("suppliers", "id,name,is_active"),
+        fetchAll(
+          "milk_collections",
+          "farmer_id,farmer_name,quantity_litres,total_amount"
+        ),
+        fetchAll(
+          "farmer_payments",
+          "farmer_id,farmer_name,amount"
+        )
+      ]);
+
+    const farmerMap = new Map();
+
+    suppliers.forEach(supplier => {
+      farmerMap.set(String(supplier.id), {
+        id: supplier.id,
+        name: supplier.name || "Unnamed Farmer",
+        is_active: supplier.is_active === true,
+        quantity: 0,
+        value: 0,
+        paid: 0,
+        pending: 0
+      });
+    });
+
+    collections.forEach(item => {
+      const key = item.farmer_id == null
+        ? null
+        : String(item.farmer_id);
+
+      if (key === null) return;
+
+      if (!farmerMap.has(key)) {
+        farmerMap.set(key, {
+          id: item.farmer_id,
+          name: item.farmer_name || "Unknown Farmer",
+          is_active: false,
+          quantity: 0,
+          value: 0,
+          paid: 0,
+          pending: 0
+        });
+      }
+
+      const farmer = farmerMap.get(key);
+
+      farmer.quantity += Number(item.quantity_litres || 0);
+      farmer.value += Number(item.total_amount || 0);
+    });
+
+    payments.forEach(payment => {
+      const key = payment.farmer_id == null
+        ? null
+        : String(payment.farmer_id);
+
+      if (key === null) return;
+
+      if (!farmerMap.has(key)) {
+        farmerMap.set(key, {
+          id: payment.farmer_id,
+          name: payment.farmer_name || "Unknown Farmer",
+          is_active: false,
+          quantity: 0,
+          value: 0,
+          paid: 0,
+          pending: 0
+        });
+      }
+
+      farmerMap.get(key).paid += Number(payment.amount || 0);
+    });
+
+    farmerRows = Array.from(farmerMap.values())
+      .map(farmer => ({
+        ...farmer,
+        pending: farmer.value - farmer.paid
+      }))
+      .sort((a, b) =>
+        String(a.name).localeCompare(String(b.name))
+      );
+
+    const totalMilk = farmerRows.reduce(
+      (sum, f) => sum + f.quantity, 0
+    );
+
+    const totalValue = farmerRows.reduce(
+      (sum, f) => sum + f.value, 0
+    );
+
+    const totalPaid = farmerRows.reduce(
+      (sum, f) => sum + f.paid, 0
+    );
+
+    const totalPending = totalValue - totalPaid;
+
+    $("totalFarmers").textContent = suppliers.length;
+
+    $("activeFarmers").textContent =
+      suppliers.filter(f => f.is_active === true).length;
+
+    $("totalMilk").textContent = litres(totalMilk);
+    $("totalValue").textContent = money(totalValue);
+    $("totalPaid").textContent = money(totalPaid);
+    $("totalPending").textContent = money(totalPending);
+
+    renderFarmers();
+
+    showMessage(
+      `Farmer records loaded successfully · ${farmerRows.length} records`
+    );
+
+  } catch (error) {
+    console.error("Farmer management error:", error);
+
+    showMessage(
+      "Could not load farmer records: " +
+      (error.message || "Unknown error"),
+      true
+    );
+  }
+}
+
+$("searchInput").addEventListener("input", renderFarmers);
+
+async function start() {
+  const allowed = await checkAdmin();
+
+  if (allowed) {
+    await loadFarmers();
+  }
+}
+
+start();
+</script>
+
+</body>
+</html>
