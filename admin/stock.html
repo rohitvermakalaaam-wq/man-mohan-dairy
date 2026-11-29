@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -25,7 +26,7 @@ h3{color:#174b35;margin-top:0}
 .product h3{margin:0 0 8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 label{display:block;font-size:14px;font-weight:bold;margin-bottom:6px}
-input[type=number]{width:100%;padding:11px;border:1px solid #ccd8cf;border-radius:7px;font-size:16px}
+input[type=number],select{width:100%;padding:11px;border:1px solid #ccd8cf;border-radius:7px;font-size:16px;background:white}
 .check{display:flex;align-items:center;gap:8px;margin:12px 0}
 .check label{margin:0}
 button{background:#174b35;color:white;border:0;border-radius:7px;padding:11px 17px;font-size:14px;font-weight:bold;cursor:pointer}
@@ -65,36 +66,53 @@ footer{text-align:center;padding:25px;color:#78847c;font-size:13px}
   <section class="panel">
     <h3>Stock Overview</h3>
     <div class="stats">
-      <div class="stat">
-        <span>Total Products</span>
-        <strong id="totalProducts">—</strong>
-      </div>
-      <div class="stat">
-        <span>Stock Tracked</span>
-        <strong id="trackedProducts">—</strong>
-      </div>
-      <div class="stat">
-        <span>Low Stock</span>
-        <strong id="lowStockProducts">—</strong>
-      </div>
-      <div class="stat">
-        <span>Out of Stock</span>
-        <strong id="outStockProducts">—</strong>
-      </div>
+      <div class="stat"><span>Total Products</span><strong id="totalProducts">—</strong></div>
+      <div class="stat"><span>Stock Tracked</span><strong id="trackedProducts">—</strong></div>
+      <div class="stat"><span>Low Stock</span><strong id="lowStockProducts">—</strong></div>
+      <div class="stat"><span>Out of Stock</span><strong id="outStockProducts">—</strong></div>
     </div>
     <p id="summary" class="muted">Loading database...</p>
     <div id="message" role="status" aria-live="polite"></div>
   </section>
 
+  <!-- ADD STOCK ENTRY -->
+  <section class="panel">
+    <h3>Add New Stock</h3>
+    <p class="muted">Record newly received stock. The quantity will be added to the existing stock.</p>
+
+    <form id="addStockForm">
+      <div class="grid">
+        <div>
+          <label for="addProduct">Select Product</label>
+          <select id="addProduct" required>
+            <option value="">Loading products...</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="addQuantity">New Stock Quantity (Whole Units)</label>
+          <input
+            id="addQuantity"
+            type="number"
+            min="1"
+            step="1"
+            placeholder="Example: 20"
+            required
+          >
+        </div>
+      </div>
+
+      <p id="currentStockInfo" class="muted">Select a product to see its current stock.</p>
+
+      <button type="submit" id="addStockButton">Add Stock</button>
+    </form>
+  </section>
+
   <section class="panel">
     <h3>Product Stock</h3>
     <div class="toolbar">
-      <input id="search" type="search"
-        placeholder="Search product..."
-        aria-label="Search products">
-      <button type="button" id="refreshButton" class="secondary">
-        Refresh Stock
-      </button>
+      <input id="search" type="search" placeholder="Search product..." aria-label="Search products">
+      <button type="button" id="refreshButton" class="secondary">Refresh Stock</button>
     </div>
     <div id="products">
       <p class="muted">Loading products...</p>
@@ -108,23 +126,20 @@ footer{text-align:center;padding:25px;color:#78847c;font-size:13px}
 "use strict";
 
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let products = [];
 let adminVerified = false;
 let savingProducts = new Set();
+let addingStock = false;
 
 const $ = id => document.getElementById(id);
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#039;"
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
   })[char]);
 }
 
@@ -141,9 +156,7 @@ function clearMessage() {
 }
 
 function stockStatus(product) {
-  if (!product.track_stock) {
-    return ["Stock tracking off", ""];
-  }
+  if (!product.track_stock) return ["Stock tracking off", ""];
 
   const quantity = Number(product.stock_quantity || 0);
   const threshold = Number(product.low_stock_threshold || 0);
@@ -160,9 +173,7 @@ function updateOverview() {
     Number(p.stock_quantity || 0) > 0 &&
     Number(p.stock_quantity || 0) <= Number(p.low_stock_threshold || 0)
   );
-  const out = tracked.filter(p =>
-    Number(p.stock_quantity || 0) <= 0
-  );
+  const out = tracked.filter(p => Number(p.stock_quantity || 0) <= 0);
 
   $("totalProducts").textContent = products.length;
   $("trackedProducts").textContent = tracked.length;
@@ -191,7 +202,6 @@ async function verifyAdmin() {
 
   if (adminError || !admin) {
     await db.auth.signOut();
-
     $("summary").textContent = "Not authorised.";
     $("products").innerHTML =
       '<p class="error">Access denied. An authorised admin account is required.</p>';
@@ -205,9 +215,6 @@ async function verifyAdmin() {
 async function loadProducts() {
   if (!adminVerified) return;
 
-  clearMessage();
-  $("summary").textContent = "Loading products...";
-
   const { data, error } = await db
     .from("products")
     .select("id,name,price,unit,is_available,stock_quantity,low_stock_threshold,track_stock")
@@ -217,12 +224,52 @@ async function loadProducts() {
     $("summary").textContent = "Unable to load stock.";
     $("products").innerHTML =
       `<p class="error">${escapeHTML(error.message)}</p>`;
+    showMessage("Unable to load products: " + error.message, true);
     return;
   }
 
   products = data || [];
   updateOverview();
   renderProducts();
+  renderAddStockOptions();
+}
+
+function renderAddStockOptions() {
+  const select = $("addProduct");
+  const previousValue = select.value;
+
+  if (!products.length) {
+    select.innerHTML = '<option value="">No products available</option>';
+    $("currentStockInfo").textContent = "Add products before recording stock.";
+    return;
+  }
+
+  select.innerHTML =
+    '<option value="">Choose a product</option>' +
+    products.map(p => `
+      <option value="${escapeHTML(p.id)}">
+        ${escapeHTML(p.name)} (${escapeHTML(p.unit || "unit")})
+      </option>
+    `).join("");
+
+  if (products.some(p => String(p.id) === previousValue)) {
+    select.value = previousValue;
+  }
+
+  updateCurrentStockInfo();
+}
+
+function updateCurrentStockInfo() {
+  const id = $("addProduct").value;
+  const product = products.find(p => String(p.id) === id);
+
+  if (!product) {
+    $("currentStockInfo").textContent = "Select a product to see its current stock.";
+    return;
+  }
+
+  $("currentStockInfo").textContent =
+    `Current stock: ${Number(product.stock_quantity || 0)} ${product.unit || "units"}`;
 }
 
 function renderProducts() {
@@ -233,8 +280,7 @@ function renderProducts() {
   );
 
   if (!filtered.length) {
-    $("products").innerHTML =
-      '<p class="muted">No matching products found.</p>';
+    $("products").innerHTML = '<p class="muted">No matching products found.</p>';
     return;
   }
 
@@ -248,68 +294,120 @@ function renderProducts() {
     return `
       <article class="product" data-product="${id}">
         <h3>${escapeHTML(product.name)}</h3>
-
-        <p>
-          Price: ₹${Number(product.price || 0).toFixed(2)}
-          · ${escapeHTML(product.unit || "")}
-        </p>
-
+        <p>Price: ₹${Number(product.price || 0).toFixed(2)} · ${escapeHTML(product.unit || "")}</p>
         <p class="status ${style}">${status}</p>
 
         <div class="grid">
           <div>
             <label for="qty-${id}">Stock Quantity</label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              id="qty-${id}"
-              value="${quantity}"
-            >
+            <input type="number" min="0" step="1" id="qty-${id}" value="${quantity}">
           </div>
-
           <div>
             <label for="threshold-${id}">Low Stock Alert At</label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              id="threshold-${id}"
-              value="${threshold}"
-            >
+            <input type="number" min="0" step="1" id="threshold-${id}" value="${threshold}">
           </div>
         </div>
 
         <div class="check">
-          <input
-            type="checkbox"
-            id="track-${id}"
-            ${product.track_stock ? "checked" : ""}
-          >
+          <input type="checkbox" id="track-${id}" ${product.track_stock ? "checked" : ""}>
           <label for="track-${id}">Enable stock tracking</label>
         </div>
 
         <div class="check">
-          <input
-            type="checkbox"
-            id="available-${id}"
-            ${product.is_available ? "checked" : ""}
-          >
-          <label for="available-${id}">
-            Product available for customers
-          </label>
+          <input type="checkbox" id="available-${id}" ${product.is_available ? "checked" : ""}>
+          <label for="available-${id}">Product available for customers</label>
         </div>
 
-        <button
-          type="button"
-          data-save-stock="${id}"
-          ${saving ? "disabled" : ""}
-        >
+        <button type="button" data-save-stock="${id}" ${saving ? "disabled" : ""}>
           ${saving ? "Saving..." : "Save Stock"}
         </button>
       </article>
     `;
   }).join("");
+}
+
+async function callStockUpdate(product, quantity, threshold, track, available) {
+  const { data, error } = await db.rpc("admin_update_product_stock", {
+    p_product_id: product.id,
+    p_stock_quantity: quantity,
+    p_low_stock_threshold: threshold,
+    p_track_stock: track,
+    p_is_available: available
+  });
+
+  if (error) throw error;
+
+  if (data?.success !== true) {
+    throw new Error("Stock update was not confirmed by the database.");
+  }
+
+  return data;
+}
+
+async function addStock(event) {
+  event.preventDefault();
+
+  if (!adminVerified || addingStock) return;
+
+  const id = $("addProduct").value;
+  const quantityToAdd = Number($("addQuantity").value);
+  const product = products.find(p => String(p.id) === id);
+
+  if (!product) {
+    showMessage("Please select a valid product.", true);
+    return;
+  }
+
+  if (!Number.isInteger(quantityToAdd) || quantityToAdd <= 0) {
+    showMessage("Enter a valid positive whole number.", true);
+    return;
+  }
+
+  addingStock = true;
+  $("addStockButton").disabled = true;
+  $("addStockButton").textContent = "Adding Stock...";
+
+  try {
+    // Fetch the latest stock before adding the new quantity.
+    const { data: latest, error } = await db
+      .from("products")
+      .select("id,name,stock_quantity,low_stock_threshold,track_stock,is_available")
+      .eq("id", product.id)
+      .single();
+
+    if (error) throw error;
+
+    const previousStock = Number(latest.stock_quantity || 0);
+    const newStock = previousStock + quantityToAdd;
+
+    if (!Number.isSafeInteger(newStock)) {
+      throw new Error("The resulting stock quantity is too large.");
+    }
+
+    await callStockUpdate(
+      latest,
+      newStock,
+      Number(latest.low_stock_threshold || 0),
+      latest.track_stock,
+      latest.is_available
+    );
+
+    $("addQuantity").value = "";
+    showMessage(
+      `${latest.name}: ${quantityToAdd} ${product.unit || "units"} added successfully. New stock: ${newStock}.`
+    );
+
+    await loadProducts();
+    updateCurrentStockInfo();
+
+  } catch (error) {
+    console.error("Add stock error:", error);
+    showMessage("Could not add stock: " + error.message, true);
+  } finally {
+    addingStock = false;
+    $("addStockButton").disabled = false;
+    $("addStockButton").textContent = "Add Stock";
+  }
 }
 
 async function saveProduct(id) {
@@ -346,34 +444,9 @@ async function saveProduct(id) {
   renderProducts();
 
   try {
-    const { data, error } = await db.rpc(
-      "admin_update_product_stock",
-      {
-        p_product_id: product.id,
-        p_stock_quantity: quantity,
-        p_low_stock_threshold: threshold,
-        p_track_stock: track,
-        p_is_available: isAvailable
-      }
-    );
-
-    if (error) throw error;
-
-    // Accept either a boolean true or the existing {success:true} response.
-    const confirmed = data === true || data?.success === true;
-
-    if (!confirmed) {
-      throw new Error(
-        "Stock update was not confirmed by the database. Check the RPC response."
-      );
-    }
-
-    showMessage(
-      `Stock for ${product.name} updated successfully.`
-    );
-
+    await callStockUpdate(product, quantity, threshold, track, isAvailable);
+    showMessage(`Stock for ${product.name} updated successfully.`);
     await loadProducts();
-
   } catch (error) {
     console.error("Stock update error:", error);
     showMessage("Stock update failed: " + error.message, true);
@@ -394,41 +467,32 @@ async function logout() {
   window.location.href = "../account.html";
 }
 
-/* ---------------- EVENT LISTENERS ---------------- */
-
+/* Event listeners */
 $("search").addEventListener("input", renderProducts);
 $("refreshButton").addEventListener("click", loadProducts);
 $("logoutButton").addEventListener("click", logout);
+$("addStockForm").addEventListener("submit", addStock);
+$("addProduct").addEventListener("change", updateCurrentStockInfo);
 
 $("products").addEventListener("click", event => {
   const button = event.target.closest("[data-save-stock]");
-
-  if (button) {
-    saveProduct(button.dataset.saveStock);
-  }
+  if (button) saveProduct(button.dataset.saveStock);
 });
 
-/* ---------------- REALTIME ---------------- */
-    
-    function startRealtime() {
+/* Realtime updates */
+function startRealtime() {
   db.channel("admin-stock-live")
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "products"
-      },
-      () => loadProducts()
-    )
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "products"
+    }, () => loadProducts())
     .subscribe();
 }
 
-/* ---------------- INITIALIZATION ---------------- */
-
+/* Initialization */
 async function init() {
   const allowed = await verifyAdmin();
-
   if (!allowed) return;
 
   await loadProducts();
@@ -443,7 +507,6 @@ db.auth.onAuthStateChange(event => {
 });
 
 init();
-
 </script>
 </body>
 </html>
