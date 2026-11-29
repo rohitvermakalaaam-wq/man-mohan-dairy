@@ -1,4 +1,3 @@
-
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
 
@@ -17,6 +16,7 @@ const overlay = document.getElementById("overlay");
 const modal = document.getElementById("noticeModal");
 
 const money = n => "₹" + Number(n).toLocaleString("en-IN");
+const PAYMENT_METHOD = "Cash on Delivery";
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -402,6 +402,15 @@ async function startCheckout() {
     </div>
 
     <div class="checkout-section">
+      <h3>Payment Method</h3>
+      <div style="padding:14px;border:1px solid #174b35;border-radius:10px;background:#f2f8f4;">
+        <strong>💵 ${PAYMENT_METHOD}</strong>
+        <p style="margin:6px 0 0;">Pay when your order is delivered.</p>
+        <small>Payment status: Pending</small>
+      </div>
+    </div>
+
+    <div class="checkout-section">
       <label for="deliveryInstructions">
         <strong>Delivery Instructions (Optional)</strong>
       </label>
@@ -415,16 +424,16 @@ async function startCheckout() {
       <small>Maximum 500 characters.</small>
     </div>
 
-    <p>Payment and delivery timing will be confirmed separately by the store.</p>
+    <p>Payment will be collected at delivery. Delivery timing will be confirmed separately by the store.</p>
 
     <p id="checkoutMessage" role="status"></p>
 
     <button class="primary-btn" data-place-order>
-      Place Order · ${money(total)}
+      Place COD Order · ${money(total)}
     </button>
   `;
 
-  openModal();
+openModal();
 }
 
 async function placeOrder(button) {
@@ -451,14 +460,40 @@ async function placeOrder(button) {
     quantity: Number(quantity)
   }));
 
-  const { data, error } = await db.rpc("create_customer_order", {
-    p_items: items,
-    p_delivery_instructions: instructions
-  });
+  try {
+    const { data, error } = await db.rpc("create_customer_order", {
+      p_items: items,
+      p_delivery_instructions: instructions
+    });
 
-  placingOrder = false;
+    if (error) throw error;
 
-  if (error) {
+    cart = {};
+    renderCart();
+    closeCart();
+
+    modal.innerHTML = `
+      <span class="modal-icon">✓</span>
+      <h2>Order Placed Successfully!</h2>
+      <p>Your order number is <strong>#${escapeHTML(data)}</strong>.</p>
+
+      <div class="checkout-section">
+        <p><strong>Payment Method:</strong> ${PAYMENT_METHOD}</p>
+        <p><strong>Payment Status:</strong> Pending</p>
+        <p>Please pay when your order is delivered.</p>
+      </div>
+
+      <p>Your order status is Pending. The store will confirm it separately.</p>
+
+      <button class="primary-btn" data-modal-close>Continue Shopping</button>
+      <p><a href="dashboard.html">View My Orders</a></p>
+    `;
+
+    openModal();
+
+    await loadProducts();
+
+  } catch (error) {
     console.error("Order error:", error);
 
     const message = document.getElementById("checkoutMessage");
@@ -469,25 +504,10 @@ async function placeOrder(button) {
 
     button.disabled = false;
     button.textContent = "Try Again";
-    return;
+
+  } finally {
+    placingOrder = false;
   }
-
-  cart = {};
-  renderCart();
-  closeCart();
-
-  modal.innerHTML = `
-    <span class="modal-icon">✓</span>
-    <h2>Order Placed Successfully!</h2>
-    <p>Your order number is <strong>#${escapeHTML(data)}</strong>.</p>
-    <p>Your order status is Pending. The store will confirm it separately.</p>
-    <button class="primary-btn" data-modal-close>Continue Shopping</button>
-    <p><a href="dashboard.html">View My Orders</a></p>
-  `;
-
-  openModal();
-
-  await loadProducts();
 }
 
 document.getElementById("checkoutBtn")
