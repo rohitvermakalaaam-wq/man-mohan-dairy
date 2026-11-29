@@ -10,7 +10,7 @@
 </head>
 <body>
 
-  <!-- LOGIN -->
+  <!-- ADMIN LOGIN -->
   <section id="loginScreen" class="login-screen">
     <div class="login-card">
       <div class="brand-logo">MM</div>
@@ -28,6 +28,7 @@
 
         <button type="submit" id="loginButton">Sign In</button>
       </form>
+
       <p id="loginMessage" class="message" role="status"></p>
     </div>
   </section>
@@ -43,17 +44,15 @@
         </div>
       </div>
 
-      
-<nav class="navigation">
-  <a href="#dashboard" class="active">Dashboard</a>
-  <a href="#products">Products</a>
-  <a href="#orders">Orders</a>
-  <a href="#customers">Customers</a>
-  <a href="stock.html">Stock Management</a>
-  <a href="../stock-history.html">Stock History</a>
-  <a href="deliveries.html">Delivery Management</a>
-</nav>
-      
+      <nav class="navigation">
+        <a href="#dashboard" class="active">Dashboard</a>
+        <a href="#products">Products</a>
+        <a href="#orders">Orders</a>
+        <a href="#customers">Customers</a>
+        <a href="stock.html">Stock Management</a>
+        <a href="../stock-history.html">Stock History</a>
+        <a href="deliveries.html">Delivery Management</a>
+      </nav>
 
       <button id="logoutButton" class="logout-button">Logout</button>
     </aside>
@@ -72,24 +71,29 @@
       <!-- DASHBOARD -->
       <section id="dashboard" class="panel-section">
         <h2>Business Overview</h2>
+
         <div class="stats-grid">
           <article class="stat-card">
             <span>Total Products</span>
             <strong id="totalProducts">—</strong>
           </article>
+
           <article class="stat-card">
             <span>Total Orders</span>
             <strong id="totalOrders">—</strong>
           </article>
+
           <article class="stat-card">
             <span>Registered Customers</span>
             <strong id="totalCustomers">—</strong>
           </article>
+
           <article class="stat-card">
             <span>Delivered Sales</span>
             <strong id="totalSales">—</strong>
           </article>
         </div>
+
         <p class="muted">Figures are loaded from your Supabase database.</p>
       </section>
 
@@ -100,7 +104,10 @@
             <p class="eyebrow">CATALOGUE</p>
             <h2>Manage Products</h2>
           </div>
-          <button id="showProductFormButton" type="button">+ Add Product</button>
+
+          <button id="showProductFormButton" type="button">
+            + Add Product
+          </button>
         </div>
 
         <form id="productForm" class="product-form" hidden>
@@ -145,6 +152,7 @@
                 <th>Actions</th>
               </tr>
             </thead>
+
             <tbody id="productList">
               <tr><td colspan="5">Loading products...</td></tr>
             </tbody>
@@ -156,6 +164,7 @@
       <section id="orders" class="panel-section">
         <p class="eyebrow">CUSTOMER ACTIVITY</p>
         <h2>Real Customer Orders</h2>
+
         <div class="table-wrap">
           <table>
             <thead>
@@ -166,9 +175,10 @@
                 <th>Amount</th>
                 <th>Date</th>
                 <th>Status</th>
-                <th>Update</th>
+                <th>Actions</th>
               </tr>
             </thead>
+
             <tbody id="orderList">
               <tr><td colspan="7">Loading orders...</td></tr>
             </tbody>
@@ -180,6 +190,7 @@
       <section id="customers" class="panel-section">
         <p class="eyebrow">CUSTOMER INFORMATION</p>
         <h2>Registered Customers</h2>
+
         <div class="table-wrap">
           <table>
             <thead>
@@ -191,6 +202,7 @@
                 <th>PIN Code</th>
               </tr>
             </thead>
+
             <tbody id="customerList">
               <tr><td colspan="5">Loading customers...</td></tr>
             </tbody>
@@ -200,6 +212,41 @@
 
       <footer>© 2026 Man Mohan Dairy · Admin Panel</footer>
     </main>
+  </div>
+
+  <!-- ORDER DETAILS MODAL -->
+  <div id="orderDetailsModal" class="order-modal" hidden>
+    <div class="order-modal-backdrop" data-close-order-modal></div>
+
+    <section class="order-modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="orderModalTitle">
+
+      <div class="order-modal-header">
+        <div>
+          <p class="eyebrow">MAN MOHAN DAIRY</p>
+          <h2 id="orderModalTitle">Order Details</h2>
+        </div>
+
+        <button type="button" id="closeOrderModal"
+          class="modal-close-button" aria-label="Close">
+          ×
+        </button>
+      </div>
+
+      <div id="orderDetailsContent"></div>
+
+      <div class="order-modal-actions">
+        <button type="button" id="printInvoiceButton">
+          Print / Save Invoice PDF
+        </button>
+
+        <button type="button" id="closeOrderModalBottom">
+          Close
+        </button>
+      </div>
+    </section>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
