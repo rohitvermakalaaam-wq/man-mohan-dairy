@@ -2,323 +2,541 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Purchase Management | Man Mohan Dairy</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;font-family:Arial,sans-serif;background:#f4f6f9;color:#202938}
-    header{background:#153e35;color:white;padding:18px 22px}
-    header h2{margin:0 0 12px}
-    nav{display:flex;gap:16px;flex-wrap:wrap}
-    nav a{color:white;text-decoration:none;font-size:14px}
-    main{max-width:1100px;margin:25px auto;padding:0 15px}
-    .card{background:white;padding:20px;border-radius:12px;margin-bottom:20px;box-shadow:0 2px 10px #0000000b}
-    h3{margin-top:0}
-    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px;margin-bottom:20px}
-    .stat{background:white;padding:18px;border-radius:12px}
-    .stat strong{display:block;font-size:23px;margin-top:8px;color:#176b50}
-    .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
-    label{display:block;font-weight:600;font-size:14px;margin-bottom:7px}
-    input,select,textarea{width:100%;padding:12px;border:1px solid #d5dbe3;border-radius:8px;font-size:15px;background:white}
-    textarea{min-height:75px;resize:vertical}
-    button{border:0;border-radius:8px;padding:12px 18px;background:#176b50;color:white;font-weight:bold;cursor:pointer}
-    button:disabled{opacity:.6;cursor:not-allowed}
-    .secondary{background:#52616b}
-    .hint{font-size:13px;color:#667085;margin-top:7px}
-    .total{font-size:20px;font-weight:bold;color:#176b50;margin:15px 0}
-    .table-wrap{overflow-x:auto}
-    table{width:100%;border-collapse:collapse;min-width:650px}
-    th,td{padding:12px;text-align:left;border-bottom:1px solid #edf0f2;font-size:14px}
-    th{background:#f7f9fa}
-    .message{margin-top:12px;font-size:14px}
-    .success{color:#13804a}.error{color:#c0392b}
-    .hidden{display:none}
-    @media(max-width:600px){.card{padding:15px}header{padding:16px}}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#174b35">
+<title>Purchase Management | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f7f4;color:#26352b}
+header{background:#174b35;color:white;padding:18px 22px}
+header h2{margin:0 0 12px}
+nav{display:flex;gap:16px;flex-wrap:wrap}
+nav a{color:white;text-decoration:none;font-size:14px}
+main{max-width:1150px;margin:25px auto;padding:0 15px}
+.card,.stat{background:white;border:1px solid #e4ebe5;border-radius:12px;padding:20px;margin-bottom:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}
+.stat{margin:0}
+.stat span{font-size:13px;color:#68786d}
+.stat strong{display:block;font-size:24px;color:#174b35;margin-top:9px;overflow-wrap:anywhere}
+h3{margin-top:0;color:#174b35}
+.form-grid,.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:15px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:7px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #d5ded7;border-radius:8px;font-size:15px;background:white}
+textarea{min-height:75px;resize:vertical}
+button{border:0;border-radius:8px;padding:12px 17px;background:#174b35;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+.secondary{background:#52645a}
+.hint{font-size:12px;color:#77847b;margin-top:6px}
+.total{font-size:20px;font-weight:bold;color:#176b50;margin:18px 0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #edf0ed;font-size:13px}
+th{background:#f3f7f3;color:#34513d}
+.message{margin-top:12px;font-size:14px}
+.success{color:#13804a}.error{color:#c0392b}
+.hidden{display:none}
+.empty{text-align:center;padding:22px;color:#77847b}
+@media(max-width:600px){.card,.stat{padding:15px}header{padding:16px}}
+@media print{
+ header,nav,.no-print,#purchaseFormCard{display:none!important}
+ body{background:white}
+ main{max-width:none;margin:0;padding:0}
+ .card,.stat{box-shadow:none;border:1px solid #ddd}
+}
+</style>
 </head>
+
 <body>
 <header>
-  <h2>Man Mohan Dairy — Purchases</h2>
-  <nav>
-    <a href="index.html">Dashboard</a>
-    <a href="stock.html">Stock Management</a>
-    <a href="suppliers.html">Supplier Management</a>
-    <a href="../index.html">Website</a>
-  </nav>
+<h2>Man Mohan Dairy — Purchase Management</h2>
+<nav>
+<a href="index.html">Dashboard</a>
+<a href="stock.html">Stock Management</a>
+<a href="suppliers.html">Supplier Management</a>
+<a href="purchase-reports.html">Purchase Reports</a>
+<a href="../index.html">Website</a>
+</nav>
 </header>
 
 <main>
-  <section class="stats">
-    <div class="stat">Total Purchases<strong id="purchaseCount">0</strong></div>
-    <div class="stat">Total Purchase Cost<strong id="purchaseTotal">₹0.00</strong></div>
-  </section>
 
-  <section class="card">
-    <h3>Record New Purchase</h3>
-    <form id="purchaseForm">
-      <div class="form-grid">
-        <div>
-          <label for="product">Select Product</label>
-          <select id="product" required>
-            <option value="">Loading products...</option>
-          </select>
-        </div>
+<section class="stats">
+<div class="stat">
+<span>Total Purchase Records</span>
+<strong id="purchaseCount">—</strong>
+</div>
+<div class="stat">
+<span>Total Purchase Cost</span>
+<strong id="purchaseTotal">₹0.00</strong>
+</div>
+<div class="stat">
+<span>Filtered Records</span>
+<strong id="filteredCount">—</strong>
+</div>
+<div class="stat">
+<span>Filtered Purchase Cost</span>
+<strong id="filteredTotal">₹0.00</strong>
+</div>
+</section>
 
-        <div>
-          <label for="supplier">Select Supplier</label>
-          <select id="supplier">
-            <option value="">Manual supplier entry</option>
-          </select>
-          <div class="hint">
-            Supplier list is managed from Supplier Management.
-          </div>
-        </div>
+<section class="card" id="purchaseFormCard">
+<h3>Record New Purchase</h3>
 
-        <div id="manualSupplierBox">
-          <label for="manualSupplier">Supplier Name</label>
-          <input id="manualSupplier" type="text" placeholder="Enter supplier name">
-        </div>
+<form id="purchaseForm">
+<div class="form-grid">
 
-        <div>
-          <label for="quantity">Quantity (whole units)</label>
-          <input id="quantity" type="number" min="1" step="1" required placeholder="Enter quantity">
-        </div>
+<div>
+<label for="product">Select Product</label>
+<select id="product" required>
+<option value="">Loading products...</option>
+</select>
+</div>
 
-        <div>
-          <label for="unitCost">Cost Per Unit (₹)</label>
-          <input id="unitCost" type="number" min="0" step="0.01" required placeholder="Enter unit cost">
-        </div>
+<div>
+<label for="supplier">Select Supplier</label>
+<select id="supplier">
+<option value="">Manual supplier entry</option>
+</select>
+<div class="hint">Choose a registered supplier or enter a name manually.</div>
+</div>
 
-        <div>
-          <label for="note">Purchase Note (optional)</label>
-          <textarea id="note" maxlength="500" placeholder="Additional details"></textarea>
-        </div>
-      </div>
+<div id="manualSupplierBox">
+<label for="manualSupplier">Supplier Name</label>
+<input id="manualSupplier" type="text" maxlength="150"
+placeholder="Enter supplier name">
+</div>
 
-      <div class="total">Total Cost: <span id="totalCost">₹0.00</span></div>
-      <button type="submit" id="saveButton">Save Purchase</button>
-      <div id="formMessage" class="message"></div>
-    </form>
-  </section>
+<div>
+<label for="quantity">Quantity (whole units)</label>
+<input id="quantity" type="number" min="1" step="1" required
+placeholder="Enter quantity">
+</div>
 
-  <section class="card">
-    <h3>Purchase History</h3>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Purchase ID</th>
-            <th>Date</th>
-            <th>Product</th>
-            <th>Supplier</th>
-            <th>Quantity</th>
-            <th>Unit Cost</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody id="purchaseHistory">
-          <tr><td colspan="7">Loading purchases...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+<div>
+<label for="unitCost">Cost Per Unit (₹)</label>
+<input id="unitCost" type="number" min="0" step="0.01" required
+placeholder="Enter unit cost">
+</div>
+
+<div>
+<label for="note">Purchase Note</label>
+<textarea id="note" maxlength="500"
+placeholder="Additional details (optional)"></textarea>
+</div>
+
+</div>
+
+<div class="total">Total Cost: <span id="totalCost">₹0.00</span></div>
+
+<button type="submit" id="saveButton">Save Purchase</button>
+<div id="formMessage" class="message" role="status"></div>
+</form>
+</section>
+
+<section class="card">
+<h3>Purchase History & Reports</h3>
+
+<div class="filter-grid no-print">
+<div>
+<label for="fromDate">From Date</label>
+<input type="date" id="fromDate">
+</div>
+<div>
+<label for="toDate">To Date</label>
+<input type="date" id="toDate">
+</div>
+<div>
+<label for="supplierFilter">Filter Supplier</label>
+<select id="supplierFilter">
+<option value="">All Suppliers</option>
+</select>
+</div>
+<div>
+<label for="productFilter">Filter Product</label>
+<select id="productFilter">
+<option value="">All Products</option>
+</select>
+</div>
+</div>
+
+<div class="actions no-print">
+<button type="button" id="applyFilter">Apply Filters</button>
+<button type="button" class="secondary" id="clearFilter">Clear Filters</button>
+<button type="button" id="exportButton">Export CSV</button>
+<button type="button" class="secondary" id="printButton">Print Report</button>
+</div>
+
+<p id="historyMessage" class="message" role="status"></p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Purchase ID</th>
+<th>Date</th>
+<th>Product</th>
+<th>Supplier</th>
+<th>Quantity</th>
+<th>Unit Cost</th>
+<th>Total Cost</th>
+</tr>
+</thead>
+<tbody id="purchaseHistory">
+<tr><td colspan="7">Loading purchases...</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
 </main>
 
 <script>
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let products = [];
 let suppliers = [];
+let allPurchases = [];
+let filteredPurchases = [];
 
 const $ = id => document.getElementById(id);
-const money = value => "₹" + Number(value || 0).toFixed(2);
+const money = value => "₹" + Number(value || 0).toLocaleString("en-IN",{
+minimumFractionDigits:2,maximumFractionDigits:2
+});
 
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
-  })[char]);
+function escapeHTML(value){
+return String(value ?? "").replace(/[&<>"']/g,char=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+})[char]);
 }
 
-function showMessage(message, type) {
-  $("formMessage").textContent = message;
-  $("formMessage").className = "message " + type;
+function showMessage(message,type){
+$("formMessage").textContent = message;
+$("formMessage").className = "message " + type;
 }
 
-async function checkAdmin() {
-  const {data:{session},error} = await db.auth.getSession();
-  if(error || !session) {
-    location.href = "index.html";
-    return false;
-  }
-
-  const {data,error:adminError} = await db
-    .from("admin_users")
-    .select("user_id")
-    .eq("user_id",session.user.id)
-    .maybeSingle();
-
-  if(adminError || !data) {
-    alert("Admin access required.");
-    await db.auth.signOut();
-    location.href = "index.html";
-    return false;
-  }
-  return true;
+function showHistoryMessage(message,type=""){
+$("historyMessage").textContent = message;
+$("historyMessage").className = "message " + type;
 }
 
-async function loadProducts() {
-  const {data,error} = await db
-    .from("products")
-    .select("id,name,stock_quantity")
-    .order("name");
+async function checkAdmin(){
+const {data:{session},error} = await db.auth.getSession();
 
-  if(error) throw error;
-  products = data || [];
-
-  $("product").innerHTML =
-    '<option value="">Choose product</option>' +
-    products.map(p =>
-      `<option value="${p.id}">${escapeHTML(p.name)} — Stock: ${Number(p.stock_quantity || 0)}</option>`
-    ).join("");
+if(error || !session){
+location.href = "index.html";
+return false;
 }
 
-async function loadSuppliers() {
-  const {data,error} = await db
-    .from("suppliers")
-    .select("id,name,phone")
-    .eq("is_active",true)
-    .order("name");
+const {data,error:adminError} = await db
+.from("admin_users")
+.select("user_id")
+.eq("user_id",session.user.id)
+.maybeSingle();
 
-  if(error) throw error;
-  suppliers = data || [];
-
-  $("supplier").innerHTML =
-    '<option value="">Manual supplier entry</option>' +
-    suppliers.map(s =>
-      `<option value="${s.id}">${escapeHTML(s.name)}${s.phone ? " — " + escapeHTML(s.phone) : ""}</option>`
-    ).join("");
-
-  toggleManualSupplier();
+if(adminError || !data){
+alert("Admin access required.");
+await db.auth.signOut();
+location.href = "index.html";
+return false;
 }
 
-function toggleManualSupplier() {
-  const selected = $("supplier").value;
-  $("manualSupplierBox").classList.toggle("hidden",Boolean(selected));
-  $("manualSupplier").required = !selected;
+return true;
 }
 
-function calculateTotal() {
-  const quantity = Number($("quantity").value || 0);
-  const cost = Number($("unitCost").value || 0);
-  $("totalCost").textContent = money(quantity * cost);
+async function fetchAll(query){
+let result = [];
+let start = 0;
+const pageSize = 1000;
+
+while(true){
+const {data,error} = await query.range(start,start+pageSize-1);
+if(error) throw error;
+
+result = result.concat(data || []);
+
+if(!data || data.length < pageSize) break;
+start += pageSize;
 }
 
-async function savePurchase(event) {
-  event.preventDefault();
-
-  const productId = Number($("product").value);
-  const supplierId = $("supplier").value
-    ? Number($("supplier").value)
-    : null;
-  const supplierName = supplierId
-    ? ""
-    : $("manualSupplier").value.trim();
-  const quantity = Number($("quantity").value);
-  const unitCost = Number($("unitCost").value);
-  const note = $("note").value.trim();
-
-  if(!productId || !Number.isInteger(quantity) || quantity <= 0 ||
-     !Number.isFinite(unitCost) || unitCost < 0) {
-    showMessage("Please enter valid purchase details.", "error");
-    return;
-  }
-
-  if(!supplierId && !supplierName) {
-    showMessage("Please select or enter a supplier.", "error");
-    return;
-  }
-
-  const button = $("saveButton");
-  button.disabled = true;
-  button.textContent = "Saving...";
-
-  try {
-    const {data,error} = await db.rpc("admin_record_purchase_with_supplier", {
-      p_product_id: productId,
-      p_supplier_id: supplierId,
-      p_supplier_name: supplierName,
-      p_quantity: quantity,
-      p_unit_cost: unitCost,
-      p_note: note || null
-    });
-
-    if(error) throw error;
-    if(data?.success !== true) throw new Error("Purchase could not be saved.");
-
-    showMessage(
-      `Purchase #${data.purchase_id} saved. New stock: ${data.new_stock}. Total: ${money(data.total_cost)}`,
-      "success"
-    );
-
-    $("purchaseForm").reset();
-    calculateTotal();
-    await Promise.all([loadProducts(),loadHistory()]);
-  } catch(error) {
-    showMessage(error.message || "Unable to save purchase.", "error");
-  } finally {
-    button.disabled = false;
-    button.textContent = "Save Purchase";
-  }
+return result;
 }
 
-async function loadHistory() {
-  const {data,error} = await db
-    .from("purchases")
-    .select("id,product_name,supplier_name,quantity,unit_cost,total_cost,created_at")
-    .order("created_at",{ascending:false})
-    .limit(500);
+async function loadProducts(){
+const {data,error} = await db
+.from("products")
+.select("id,name,stock_quantity")
+.order("name");
 
-  if(error) throw error;
+if(error) throw error;
 
-  const rows = data || [];
-  $("purchaseCount").textContent = rows.length;
+products = data || [];
 
-  const total = rows.reduce((sum,row) => sum + Number(row.total_cost || 0),0);
-  $("purchaseTotal").textContent = money(total);
+$("product").innerHTML =
+'<option value="">Choose product</option>' +
+products.map(p=>`
+<option value="${p.id}">
+${escapeHTML(p.name)} — Stock: ${Number(p.stock_quantity || 0)}
+</option>`).join("");
 
-  $("purchaseHistory").innerHTML = rows.length
-    ? rows.map(row => `
-      <tr>
-        <td>#${row.id}</td>
-        <td>${new Date(row.created_at).toLocaleDateString("en-IN")}</td>
-        <td>${escapeHTML(row.product_name)}</td>
-        <td>${escapeHTML(row.supplier_name)}</td>
-        <td>${Number(row.quantity)}</td>
-        <td>${money(row.unit_cost)}</td>
-        <td>${money(row.total_cost)}</td>
-      </tr>
-    `).join("")
-    : '<tr><td colspan="7">No purchase records found.</td></tr>';
+$("productFilter").innerHTML =
+'<option value="">All Products</option>' +
+products.map(p=>`
+<option value="${p.id}">${escapeHTML(p.name)}</option>
+`).join("");
 }
 
-async function init() {
-  if(!await checkAdmin()) return;
+async function loadSuppliers(){
+const {data,error} = await db
+.from("suppliers")
+.select("id,name,phone")
+.eq("is_active",true)
+.order("name");
 
-  try {
-    await Promise.all([loadProducts(),loadSuppliers(),loadHistory()]);
-  } catch(error) {
-    showMessage(error.message || "Unable to load purchase data.", "error");
-  }
+if(error) throw error;
+
+suppliers = data || [];
+
+$("supplier").innerHTML =
+'<option value="">Manual supplier entry</option>' +
+suppliers.map(s=>`
+<option value="${s.id}">
+${escapeHTML(s.name)}${s.phone ? " — "+escapeHTML(s.phone) : ""}
+</option>`).join("");
+
+$("supplierFilter").innerHTML =
+'<option value="">All Suppliers</option>' +
+suppliers.map(s=>`
+<option value="${s.id}">${escapeHTML(s.name)}</option>
+`).join("");
+
+toggleManualSupplier();
+}
+
+function toggleManualSupplier(){
+const selected = $("supplier").value;
+$("manualSupplierBox").classList.toggle("hidden",Boolean(selected));
+$("manualSupplier").required = !selected;
+}
+
+function calculateTotal(){
+const quantity = Number($("quantity").value || 0);
+const cost = Number($("unitCost").value || 0);
+$("totalCost").textContent = money(quantity*cost);
+}
+
+async function savePurchase(event){
+event.preventDefault();
+
+const productId = Number($("product").value);
+const supplierId = $("supplier").value
+? Number($("supplier").value) : null;
+
+const supplierName = supplierId
+? "" : $("manualSupplier").value.trim();
+
+const quantity = Number($("quantity").value);
+const unitCost = Number($("unitCost").value);
+const note = $("note").value.trim();
+
+if(!productId || !Number.isInteger(quantity) || quantity<=0 ||
+!Number.isFinite(unitCost) || unitCost<0){
+showMessage("Please enter valid purchase details.","error");
+return;
+}
+
+if(!supplierId && !supplierName){
+showMessage("Please select or enter a supplier.","error");
+return;
+}
+
+const button = $("saveButton");
+button.disabled = true;
+button.textContent = "Saving...";
+
+try{
+const {data,error} = await db.rpc("admin_record_purchase_with_supplier",{
+p_product_id:productId,
+p_supplier_id:supplierId,
+p_supplier_name:supplierName,
+p_quantity:quantity,
+p_unit_cost:unitCost,
+p_note:note || null
+});
+
+if(error) throw error;
+if(data?.success !== true){
+throw new Error(data?.message || "Purchase could not be saved.");
+}
+
+showMessage(
+`Purchase #${data.purchase_id} saved successfully. New stock: ${data.new_stock}. Total: ${money(data.total_cost)}`,
+"success"
+);
+
+$("purchaseForm").reset();
+toggleManualSupplier();
+calculateTotal();
+
+await Promise.all([loadProducts(),loadHistory()]);
+
+}catch(error){
+showMessage(error.message || "Unable to save purchase.","error");
+}finally{
+button.disabled = false;
+button.textContent = "Save Purchase";
+}
+}
+
+async function loadHistory(){
+showHistoryMessage("Loading purchase records...");
+
+const query = db.from("purchases")
+.select("id,product_id,product_name,supplier_id,supplier_name,quantity,unit_cost,total_cost,created_at")
+.order("created_at",{ascending:false});
+
+allPurchases = await fetchAll(query);
+
+$("purchaseCount").textContent = allPurchases.length;
+$("purchaseTotal").textContent = money(
+allPurchases.reduce((sum,row)=>sum+Number(row.total_cost || 0),0)
+);
+
+applyFilters();
+}
+
+function applyFilters(){
+const from = $("fromDate").value;
+const to = $("toDate").value;
+const supplierId = $("supplierFilter").value;
+const productId = $("productFilter").value;
+
+if(from && to && from>to){
+showHistoryMessage("From Date cannot be later than To Date.","error");
+return;
+}
+
+filteredPurchases = allPurchases.filter(row=>{
+const date = new Date(row.created_at);
+const day = [
+date.getFullYear(),
+String(date.getMonth()+1).padStart(2,"0"),
+String(date.getDate()).padStart(2,"0")
+].join("-");
+
+if(from && day<from) return false;
+if(to && day>to) return false;
+if(supplierId && String(row.supplier_id || "")!==supplierId) return false;
+if(productId && String(row.product_id)!==productId) return false;
+
+return true;
+});
+
+$("filteredCount").textContent = filteredPurchases.length;
+$("filteredTotal").textContent = money(
+filteredPurchases.reduce((sum,row)=>sum+Number(row.total_cost || 0),0)
+);
+
+$("purchaseHistory").innerHTML = filteredPurchases.length
+? filteredPurchases.map(row=>`
+<tr>
+<td>#${row.id}</td>
+<td>${new Date(row.created_at).toLocaleString("en-IN")}</td>
+<td>${escapeHTML(row.product_name)}</td>
+<td>${escapeHTML(row.supplier_name)}</td>
+<td>${Number(row.quantity)}</td>
+<td>${money(row.unit_cost)}</td>
+<td>${money(row.total_cost)}</td>
+</tr>`).join("")
+: '<tr><td colspan="7" class="empty">No purchase records found for these filters.</td></tr>';
+
+showHistoryMessage(
+`Showing ${filteredPurchases.length} of ${allPurchases.length} purchase records.`
+);
+}
+
+function clearFilters(){
+$("fromDate").value = "";
+$("toDate").value = "";
+$("supplierFilter").value = "";
+$("productFilter").value = "";
+applyFilters();
+}
+
+function csvSafe(value){
+let text = String(value ?? "");
+if(/^[\s]*[=+\-@]/.test(text)) text = "'" + text;
+return '"' + text.replace(/"/g,'""') + '"';
+}
+
+function exportCSV(){
+if(!filteredPurchases.length){
+showHistoryMessage("There are no records to export.","error");
+return;
+}
+
+const headers = [
+"Purchase ID","Date","Product","Supplier","Quantity",
+"Unit Cost","Total Cost","Note"
+];
+
+const lines = [headers.map(csvSafe).join(",")];
+
+filteredPurchases.forEach(row=>{
+lines.push([
+row.id,
+new Date(row.created_at).toLocaleString("en-IN"),
+row.product_name,
+row.supplier_name,
+row.quantity,
+row.unit_cost,
+row.total_cost,
+row.note || ""
+].map(csvSafe).join(","));
+});
+
+const blob = new Blob(["\uFEFF"+lines.join("\r\n")],{
+type:"text/csv;charset=utf-8;"
+});
+
+const url = URL.createObjectURL(blob);
+const link = document.createElement("a");
+link.href = url;
+link.download = "man-mohan-dairy-purchases.csv";
+document.body.appendChild(link);
+link.click();
+link.remove();
+URL.revokeObjectURL(url);
+}
+
+async function init(){
+if(!await checkAdmin()) return;
+
+try{
+await Promise.all([
+loadProducts(),
+loadSuppliers(),
+loadHistory()
+]);
+}catch(error){
+showMessage(error.message || "Unable to load purchase data.","error");
+showHistoryMessage(error.message || "Unable to load purchase records.","error");
+}
 }
 
 $("supplier").addEventListener("change",toggleManualSupplier);
 $("quantity").addEventListener("input",calculateTotal);
 $("unitCost").addEventListener("input",calculateTotal);
 $("purchaseForm").addEventListener("submit",savePurchase);
+$("applyFilter").addEventListener("click",applyFilters);
+$("clearFilter").addEventListener("click",clearFilters);
+$("exportButton").addEventListener("click",exportCSV);
+$("printButton").addEventListener("click",()=>window.print());
 
 init();
 </script>
