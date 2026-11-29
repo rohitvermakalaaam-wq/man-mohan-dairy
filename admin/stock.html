@@ -1,20 +1,26 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174b35">
 <title>Stock Management | Man Mohan Dairy</title>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f7f5;color:#193b2b;font-family:Arial,sans-serif}
-header{background:#174b35;color:white;padding:18px 20px}
-header h2{margin:0}
-main{max-width:1000px;margin:22px auto;padding:0 14px}
+header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h2{margin:0;font-size:20px}
+header a{color:white;text-decoration:none}
+main{max-width:1100px;margin:22px auto;padding:0 14px}
 .panel{background:white;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 2px 10px #0000000c}
+h3{color:#174b35;margin-top:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{border:1px solid #e1e9e3;border-radius:10px;padding:15px}
+.stat span{font-size:13px;color:#607368}
+.stat strong{display:block;font-size:26px;color:#174b35;margin-top:7px}
+#search{width:100%;padding:12px;border:1px solid #ccd8cf;border-radius:8px;font-size:16px;margin-top:10px}
 .product{border:1px solid #e1e9e3;border-radius:10px;padding:16px;margin:14px 0}
 .product h3{margin:0 0 8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -24,275 +30,420 @@ input[type=number]{width:100%;padding:11px;border:1px solid #ccd8cf;border-radiu
 .check label{margin:0}
 button{background:#174b35;color:white;border:0;border-radius:7px;padding:11px 17px;font-size:14px;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:#64756a}
 .status{font-weight:bold;margin:10px 0}
 .good{color:#168044}.low{color:#b47700}.out{color:#c0392b}
 #message{padding:12px;border-radius:8px;display:none;margin-top:12px;overflow-wrap:anywhere}
-#search{width:100%;padding:12px;border:1px solid #ccd8cf;border-radius:8px;font-size:16px}
+.error{background:#fde8e7;color:#a12620}
+.success{background:#e4f5e9;color:#176b37}
 small{color:#607368}
+.muted{color:#718078;font-size:13px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap}
+.toolbar button{white-space:nowrap}
+footer{text-align:center;padding:25px;color:#78847c;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:600px){
+ header{padding:15px}
+ header h2{font-size:17px}
+ main{margin:15px auto}
+ .panel{padding:14px}
+ .toolbar button{flex:1}
+}
 </style>
 </head>
 
 <body>
-
 <header>
-<h2>Man Mohan Dairy — Stock Management</h2>
+  <h2>Man Mohan Dairy — Stock Management</h2>
+  <div class="toolbar">
+    <a href="index.html">Admin Home</a>
+    <button type="button" id="logoutButton">Logout</button>
+  </div>
 </header>
 
 <main>
-<section class="panel">
-<h3>Product Stock</h3>
-<p id="summary">Loading products...</p>
-<input id="search" type="search"
-placeholder="Search product..." oninput="renderProducts()">
-<div id="message"></div>
-</section>
+  <section class="panel">
+    <h3>Stock Overview</h3>
+    <div class="stats">
+      <div class="stat">
+        <span>Total Products</span>
+        <strong id="totalProducts">—</strong>
+      </div>
+      <div class="stat">
+        <span>Stock Tracked</span>
+        <strong id="trackedProducts">—</strong>
+      </div>
+      <div class="stat">
+        <span>Low Stock</span>
+        <strong id="lowStockProducts">—</strong>
+      </div>
+      <div class="stat">
+        <span>Out of Stock</span>
+        <strong id="outStockProducts">—</strong>
+      </div>
+    </div>
+    <p id="summary" class="muted">Loading database...</p>
+    <div id="message" role="status" aria-live="polite"></div>
+  </section>
 
-<section class="panel">
-<div id="products"></div>
-</section>
+  <section class="panel">
+    <h3>Product Stock</h3>
+    <div class="toolbar">
+      <input id="search" type="search"
+        placeholder="Search product..."
+        aria-label="Search products">
+      <button type="button" id="refreshButton" class="secondary">
+        Refresh Stock
+      </button>
+    </div>
+    <div id="products">
+      <p class="muted">Loading products...</p>
+    </div>
+  </section>
 </main>
 
-<script>
-const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+<footer>© 2026 Man Mohan Dairy · Stock Management</footer>
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+<script>
+"use strict";
+
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let products = [];
 let adminVerified = false;
+let savingProducts = new Set();
 
-function showMessage(message, error=false) {
-    const box = document.getElementById("message");
+const $ = id => document.getElementById(id);
 
-    box.style.display = "block";
-    box.style.background = error ? "#fde8e7" : "#e4f5e9";
-    box.style.color = error ? "#a12620" : "#176b37";
-    box.textContent = message;
-
-    window.scrollTo({top:0,behavior:"smooth"});
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#039;"
+  })[char]);
 }
 
-async function init() {
-    const {data:{session},error} = await db.auth.getSession();
+function showMessage(message, error = false) {
+  const box = $("message");
+  box.style.display = "block";
+  box.className = error ? "error" : "success";
+  box.textContent = message;
+}
 
-    if (error || !session) {
-        document.getElementById("products").innerHTML =
-            "<p>Please login through the Admin Panel first.</p>";
+function clearMessage() {
+  $("message").style.display = "none";
+  $("message").textContent = "";
+}
 
-        document.getElementById("summary").textContent =
-            "Admin login required";
-        return;
-    }
+function stockStatus(product) {
+  if (!product.track_stock) {
+    return ["Stock tracking off", ""];
+  }
 
-    const {data:admin,error:adminError} = await db
-        .from("admin_users")
-        .select("user_id")
-        .eq("user_id",session.user.id)
-        .maybeSingle();
+  const quantity = Number(product.stock_quantity || 0);
+  const threshold = Number(product.low_stock_threshold || 0);
 
-    if (adminError || !admin) {
-        document.getElementById("products").innerHTML =
-            "<p>Access denied. Admin account required.</p>";
+  if (quantity <= 0) return ["Out of Stock", "out"];
+  if (quantity <= threshold) return ["Low Stock", "low"];
 
-        document.getElementById("summary").textContent =
-            "Not authorised";
-        return;
-    }
+  return ["In Stock", "good"];
+}
 
-    adminVerified = true;
-    await loadProducts();
+function updateOverview() {
+  const tracked = products.filter(p => p.track_stock);
+  const low = tracked.filter(p =>
+    Number(p.stock_quantity || 0) > 0 &&
+    Number(p.stock_quantity || 0) <= Number(p.low_stock_threshold || 0)
+  );
+  const out = tracked.filter(p =>
+    Number(p.stock_quantity || 0) <= 0
+  );
+
+  $("totalProducts").textContent = products.length;
+  $("trackedProducts").textContent = tracked.length;
+  $("lowStockProducts").textContent = low.length;
+  $("outStockProducts").textContent = out.length;
+
+  $("summary").textContent =
+    `${products.length} products loaded from your Supabase database.`;
+}
+
+async function verifyAdmin() {
+  const { data, error } = await db.auth.getSession();
+
+  if (error || !data.session?.user) {
+    $("summary").textContent = "Admin login required.";
+    $("products").innerHTML =
+      '<p class="error">Please sign in through the Admin Panel first.</p>';
+    return false;
+  }
+
+  const { data: admin, error: adminError } = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", data.session.user.id)
+    .maybeSingle();
+
+  if (adminError || !admin) {
+    await db.auth.signOut();
+
+    $("summary").textContent = "Not authorised.";
+    $("products").innerHTML =
+      '<p class="error">Access denied. An authorised admin account is required.</p>';
+    return false;
+  }
+
+  adminVerified = true;
+  return true;
 }
 
 async function loadProducts() {
-    document.getElementById("summary").textContent =
-        "Loading products...";
+  if (!adminVerified) return;
 
-    const {data,error} = await db
-        .from("products")
-        .select("id,name,price,unit,is_available,stock_quantity,low_stock_threshold,track_stock")
-        .order("id");
+  clearMessage();
+  $("summary").textContent = "Loading products...";
 
-    if (error) {
-        showMessage("Could not load products: " + error.message,true);
-        return;
-    }
+  const { data, error } = await db
+    .from("products")
+    .select("id,name,price,unit,is_available,stock_quantity,low_stock_threshold,track_stock")
+    .order("id", { ascending: true });
 
-    products = data || [];
+  if (error) {
+    $("summary").textContent = "Unable to load stock.";
+    $("products").innerHTML =
+      `<p class="error">${escapeHTML(error.message)}</p>`;
+    return;
+  }
 
-    document.getElementById("summary").textContent =
-        products.length + " products found";
-
-    renderProducts();
-}
-
-function getStockStatus(product) {
-    if (!product.track_stock)
-        return ["Stock tracking off",""];
-
-    if (product.stock_quantity <= 0)
-        return ["Out of Stock","out"];
-
-    if (product.stock_quantity <= product.low_stock_threshold)
-        return ["Low Stock","low"];
-
-    return ["In Stock","good"];
+  products = data || [];
+  updateOverview();
+  renderProducts();
 }
 
 function renderProducts() {
-    const search = document.getElementById("search").value.toLowerCase();
+  const search = $("search").value.trim().toLowerCase();
 
-    const filtered = products.filter(p =>
-        (p.name || "").toLowerCase().includes(search)
-    );
+  const filtered = products.filter(product =>
+    String(product.name || "").toLowerCase().includes(search)
+  );
 
-    const container = document.getElementById("products");
+  if (!filtered.length) {
+    $("products").innerHTML =
+      '<p class="muted">No matching products found.</p>';
+    return;
+  }
 
-    if (!filtered.length) {
-        container.innerHTML = "<p>No products found.</p>";
-        return;
-    }
+  $("products").innerHTML = filtered.map(product => {
+    const [status, style] = stockStatus(product);
+    const id = escapeHTML(product.id);
+    const quantity = Number(product.stock_quantity || 0);
+    const threshold = Number(product.low_stock_threshold || 0);
+    const saving = savingProducts.has(String(product.id));
 
-    container.innerHTML = filtered.map(p => {
-        const [status,style] = getStockStatus(p);
+    return `
+      <article class="product" data-product="${id}">
+        <h3>${escapeHTML(product.name)}</h3>
 
-        const initialAvailable = p.is_available ||
-            (p.track_stock && p.stock_quantity > 0);
+        <p>
+          Price: ₹${Number(product.price || 0).toFixed(2)}
+          · ${escapeHTML(product.unit || "")}
+        </p>
 
-        return `
-        <div class="product">
-            <h3>${escapeHTML(p.name)}</h3>
+        <p class="status ${style}">${status}</p>
 
-            <p>Price: ₹${Number(p.price || 0).toFixed(2)}
-            · ${escapeHTML(p.unit || "")}</p>
+        <div class="grid">
+          <div>
+            <label for="qty-${id}">Stock Quantity</label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              id="qty-${id}"
+              value="${quantity}"
+            >
+          </div>
 
-            <p class="status ${style}">${status}</p>
-
-            <div class="grid">
-                <div>
-                    <label for="qty-${p.id}">Stock Quantity</label>
-                    <input type="number" min="0" step="1"
-                    id="qty-${p.id}"
-                    value="${Number(p.stock_quantity || 0)}">
-                </div>
-
-                <div>
-                    <label for="threshold-${p.id}">Low Stock Alert At</label>
-                    <input type="number" min="0" step="1"
-                    id="threshold-${p.id}"
-                    value="${Number(p.low_stock_threshold || 0)}">
-                </div>
-            </div>
-
-            <div class="check">
-                <input type="checkbox" id="track-${p.id}"
-                ${p.track_stock ? "checked" : ""}>
-                <label for="track-${p.id}">
-                    Enable stock tracking
-                </label>
-            </div>
-
-            <div class="check">
-                <input type="checkbox" id="available-${p.id}"
-                ${initialAvailable ? "checked" : ""}>
-                <label for="available-${p.id}">
-                    Product available for customers
-                </label>
-            </div>
-
-            <button id="save-${p.id}"
-            onclick="saveProduct(${p.id})">
-                Save Stock
-            </button>
+          <div>
+            <label for="threshold-${id}">Low Stock Alert At</label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              id="threshold-${id}"
+              value="${threshold}"
+            >
+          </div>
         </div>
-        `;
-    }).join("");
-}
 
-function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, c => ({
-        "&":"&amp;",
-        "<":"&lt;",
-        ">":"&gt;",
-        '"':"&quot;",
-        "'":"&#39;"
-    })[c]);
+        <div class="check">
+          <input
+            type="checkbox"
+            id="track-${id}"
+            ${product.track_stock ? "checked" : ""}
+          >
+          <label for="track-${id}">Enable stock tracking</label>
+        </div>
+
+        <div class="check">
+          <input
+            type="checkbox"
+            id="available-${id}"
+            ${product.is_available ? "checked" : ""}
+          >
+          <label for="available-${id}">
+            Product available for customers
+          </label>
+        </div>
+
+        <button
+          type="button"
+          data-save-stock="${id}"
+          ${saving ? "disabled" : ""}
+        >
+          ${saving ? "Saving..." : "Save Stock"}
+        </button>
+      </article>
+    `;
+  }).join("");
 }
 
 async function saveProduct(id) {
-    if (!adminVerified) {
-        showMessage("Admin verification required.",true);
-        return;
-    }
+  if (!adminVerified) {
+    showMessage("Admin verification required.", true);
+    return;
+  }
 
-    const product = products.find(p => String(p.id) === String(id));
+  const key = String(id);
+  if (savingProducts.has(key)) return;
 
-    if (!product) return;
+  const product = products.find(p => String(p.id) === key);
+  if (!product) return;
 
-    const quantity = Number(
-        document.getElementById("qty-" + id).value
+  const card = document.querySelector(`[data-product="${CSS.escape(key)}"]`);
+  if (!card) return;
+
+  const quantity = Number(card.querySelector(`#qty-${CSS.escape(key)}`).value);
+  const threshold = Number(card.querySelector(`#threshold-${CSS.escape(key)}`).value);
+  const track = card.querySelector(`#track-${CSS.escape(key)}`).checked;
+  const manuallyAvailable = card.querySelector(`#available-${CSS.escape(key)}`).checked;
+
+  if (!Number.isInteger(quantity) || quantity < 0 ||
+      !Number.isInteger(threshold) || threshold < 0) {
+    showMessage("Enter valid non-negative whole numbers.", true);
+    return;
+  }
+
+  const isAvailable = track
+    ? quantity > 0 && manuallyAvailable
+    : manuallyAvailable;
+
+  savingProducts.add(key);
+  renderProducts();
+
+  try {
+    const { data, error } = await db.rpc(
+      "admin_update_product_stock",
+      {
+        p_product_id: product.id,
+        p_stock_quantity: quantity,
+        p_low_stock_threshold: threshold,
+        p_track_stock: track,
+        p_is_available: isAvailable
+      }
     );
 
-    const threshold = Number(
-        document.getElementById("threshold-" + id).value
+    if (error) throw error;
+
+    // Accept either a boolean true or the existing {success:true} response.
+    const confirmed = data === true || data?.success === true;
+
+    if (!confirmed) {
+      throw new Error(
+        "Stock update was not confirmed by the database. Check the RPC response."
+      );
+    }
+
+    showMessage(
+      `Stock for ${product.name} updated successfully.`
     );
 
-    const track = document.getElementById("track-" + id).checked;
+    await loadProducts();
 
-    const manuallyAvailable =
-        document.getElementById("available-" + id).checked;
-
-    const button = document.getElementById("save-" + id);
-
-    if (!Number.isInteger(quantity) || quantity < 0 ||
-        !Number.isInteger(threshold) || threshold < 0) {
-        showMessage("Enter valid non-negative whole numbers.",true);
-        return;
-    }
-
-    const isAvailable = track
-        ? (quantity > 0 && manuallyAvailable)
-        : manuallyAvailable;
-
-    button.disabled = true;
-    button.textContent = "Saving...";
-
-    try {
-        const {data,error} = await db.rpc(
-            "admin_update_product_stock",
-            {
-                p_product_id: id,
-                p_stock_quantity: quantity,
-                p_low_stock_threshold: threshold,
-                p_track_stock: track,
-                p_is_available: isAvailable
-            }
-        );
-
-        if (error) {
-            throw error;
-        }
-
-        if (!data || data.success !== true) {
-            throw new Error("Stock update was not confirmed.");
-        }
-
-        showMessage(
-            "Stock updated successfully. Stock history recorded."
-        );
-
-        await loadProducts();
-
-    } catch (error) {
-        showMessage("Save failed: " + error.message,true);
-
-    } finally {
-        button.disabled = false;
-        button.textContent = "Save Stock";
-    }
+  } catch (error) {
+    console.error("Stock update error:", error);
+    showMessage("Stock update failed: " + error.message, true);
+  } finally {
+    savingProducts.delete(key);
+    renderProducts();
+  }
 }
 
-init();
-</script>
+async function logout() {
+  const { error } = await db.auth.signOut();
 
+  if (error) {
+    showMessage(error.message, true);
+    return;
+  }
+
+  window.location.href = "../account.html";
+}
+
+/* ---------------- EVENT LISTENERS ---------------- */
+
+$("search").addEventListener("input", renderProducts);
+$("refreshButton").addEventListener("click", loadProducts);
+$("logoutButton").addEventListener("click", logout);
+
+$("products").addEventListener("click", event => {
+  const button = event.target.closest("[data-save-stock]");
+
+  if (button) {
+    saveProduct(button.dataset.saveStock);
+  }
+});
+
+/* ---------------- REALTIME ---------------- */
+    
+    function startRealtime() {
+  db.channel("admin-stock-live")
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "products"
+      },
+      () => loadProducts()
+    )
+    .subscribe();
+}
+
+/* ---------------- INITIALIZATION ---------------- */
+
+async function init() {
+  const allowed = await verifyAdmin();
+
+  if (!allowed) return;
+
+  await loadProducts();
+  startRealtime();
+}
+
+db.auth.onAuthStateChange(event => {
+  if (event === "SIGNED_OUT") {
+    adminVerified = false;
+    window.location.href = "../account.html";
+  }
+});
+
+init();
+
+</script>
 </body>
 </html>
