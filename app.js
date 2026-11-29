@@ -1,6 +1,6 @@
 
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -302,20 +302,31 @@ function closeModal() {
   modal.classList.remove("open");
 }
 
-async function startCheckout() {
-  const entries = Object.entries(cart).filter(([, q]) => q > 0);
+function getCartEntries() {
+  return Object.entries(cart)
+    .filter(([, quantity]) => quantity > 0);
+}
 
-  if (!entries.length) {
+function getCartTotal(entries) {
+  return entries.reduce((sum, [id, quantity]) => {
+    const product = products.find(p => String(p.id) === id);
+    return sum + (product ? product.price * quantity : 0);
+  }, 0);
+}
+
+async function startCheckout() {
+  if (placingOrder) return;
+
+  if (!getCartEntries().length) {
     alert("Your cart is empty. Please add products first.");
     return;
   }
 
   await loadProducts();
 
-  const refreshedEntries =
-    Object.entries(cart).filter(([, q]) => q > 0);
+  const entries = getCartEntries();
 
-  if (!refreshedEntries.length) {
+  if (!entries.length) {
     alert("Your cart items are no longer available. Please update your cart.");
     return;
   }
@@ -349,29 +360,68 @@ async function startCheckout() {
     return;
   }
 
-  const total = refreshedEntries.reduce((sum, [id, q]) => {
-    const p = products.find(x => String(x.id) === id);
-    return sum + (p ? p.price * q : 0);
-  }, 0);
+  const total = getCartTotal(entries);
+
+  const summary = entries.map(([id, quantity]) => {
+    const product = products.find(p => String(p.id) === id);
+    if (!product) return "";
+
+    return `
+      <div class="checkout-item">
+        <span>${escapeHTML(product.name)} × ${quantity}</span>
+        <strong>${money(product.price * quantity)}</strong>
+      </div>
+    `;
+  }).join("");
 
   modal.innerHTML = `
     <button class="close-btn modal-close" data-modal-close aria-label="Close">×</button>
+
     <span class="modal-icon">🥛</span>
     <h2>Confirm Your Order</h2>
-    <p><strong>Delivery Address</strong></p>
 
-    <p>
-      ${escapeHTML(profile.full_name)}<br>
-      ${escapeHTML(profile.phone)}<br>
-      ${escapeHTML(profile.address_line)}<br>
-      ${escapeHTML(profile.area)}, ${escapeHTML(profile.city)}<br>
-      PIN: ${escapeHTML(profile.pincode)}
-    </p>
+    <div class="checkout-section">
+      <h3>Order Summary</h3>
+      ${summary}
+      <div class="checkout-total">
+        <strong>Order Total</strong>
+        <strong>${money(total)}</strong>
+      </div>
+    </div>
 
-    <p><strong>Order Total: ${money(total)}</strong></p>
+    <div class="checkout-section">
+      <h3>Delivery Address</h3>
+      <p>
+        <strong>${escapeHTML(profile.full_name)}</strong><br>
+        ${escapeHTML(profile.phone)}<br>
+        ${escapeHTML(profile.address_line)}<br>
+        ${escapeHTML(profile.area)}, ${escapeHTML(profile.city)}<br>
+        PIN: ${escapeHTML(profile.pincode)}
+      </p>
+      <p><a href="dashboard.html">Edit address in My Account</a></p>
+    </div>
+
+    <div class="checkout-section">
+      <label for="deliveryInstructions">
+        <strong>Delivery Instructions (Optional)</strong>
+      </label>
+      <textarea
+        id="deliveryInstructions"
+        maxlength="500"
+        rows="3"
+        placeholder="Example: Please call before delivery."
+        style="width:100%;box-sizing:border-box;margin-top:8px;padding:12px;border:1px solid #ccc;border-radius:8px;font:inherit;"
+      ></textarea>
+      <small>Maximum 500 characters.</small>
+    </div>
+
     <p>Payment and delivery timing will be confirmed separately by the store.</p>
+
     <p id="checkoutMessage" role="status"></p>
-    <button class="primary-btn" data-place-order>Place Order</button>
+
+    <button class="primary-btn" data-place-order>
+      Place Order · ${money(total)}
+    </button>
   `;
 
   openModal();
@@ -380,12 +430,17 @@ async function startCheckout() {
 async function placeOrder(button) {
   if (placingOrder) return;
 
-  const entries = Object.entries(cart).filter(([, q]) => q > 0);
+  const entries = getCartEntries();
 
   if (!entries.length) {
     closeModal();
     return;
   }
+
+  const instructionsField = document.getElementById("deliveryInstructions");
+  const instructions = instructionsField
+    ? instructionsField.value.trim().slice(0, 500)
+    : "";
 
   placingOrder = true;
   button.disabled = true;
@@ -397,7 +452,8 @@ async function placeOrder(button) {
   }));
 
   const { data, error } = await db.rpc("create_customer_order", {
-    p_items: items
+    p_items: items,
+    p_delivery_instructions: instructions
   });
 
   placingOrder = false;
@@ -459,4 +515,3 @@ document.getElementById("year").textContent =
 
 renderCart();
 loadProducts();
-        
