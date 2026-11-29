@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#174b35">
 <title>My Dashboard | Man Mohan Dairy</title>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
@@ -29,6 +29,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .muted{color:#718078;font-size:13px}
 .notice{padding:12px;background:#edf5ef;border-radius:8px;margin:8px 0}
 .notice.unread{border-left:4px solid #174b35}
+.notice p{margin:8px 0}
+.notice-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.notice-actions button{margin-top:8px;padding:8px 11px;font-size:12px}
+.notification-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.notification-count{background:#174b35;color:white;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:bold}
+.notification-filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.notification-filters button{margin:0;padding:8px 12px;font-size:12px}
+.notification-filters button.active{background:#174b35;color:white}
+.notification-filters button:not(.active){background:#e8f0eb;color:#174b35}
 .order{border:1px solid #e1e9e3;padding:14px;border-radius:9px;margin:10px 0}
 .status{display:inline-block;background:#edf5ef;color:#174b35;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold}
 .table-wrap{overflow-x:auto}
@@ -39,7 +48,6 @@ th{background:#f5f8f5}
 .error{color:#b42318;background:#fff0ee;padding:10px;border-radius:8px}
 .success{color:#176b38;background:#edf8ef;padding:10px;border-radius:8px}
 footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
-.tracking-link{color:#174b35}
 .delivery-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:20px 0}
 .progress-step{text-align:center;font-size:11px;color:#78847c;line-height:1.4}
 .progress-dot{width:25px;height:25px;border-radius:50%;background:#dce5de;color:#65736a;margin:0 auto 7px;display:grid;place-items:center;font-weight:bold}
@@ -58,7 +66,6 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
 </head>
 
 <body>
-
 <header>
   <h1>Man Mohan Dairy</h1>
   <div>
@@ -69,7 +76,6 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
 </header>
 
 <main class="wrap">
-
   <section class="welcome">
     <h2>My Dashboard</h2>
     <div class="muted" id="userEmail">Checking account...</div>
@@ -78,10 +84,8 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
   <div id="pageMessage"></div>
 
   <div class="grid">
-
     <section class="card">
       <h2>My Profile</h2>
-
       <form id="profileForm">
         <label for="fullName">Full Name</label>
         <input id="fullName" required maxlength="100">
@@ -107,12 +111,25 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
     </section>
 
     <section class="card">
-      <h2>Notifications</h2>
+      <div class="notification-toolbar">
+        <h2 style="margin:0">Notifications</h2>
+        <span class="notification-count" id="unreadCount">0 Unread</span>
+      </div>
+
+      <button id="markAllReadButton" class="secondary" style="margin:0 0 12px">
+        Mark All as Read
+      </button>
+
+      <div class="notification-filters">
+        <button type="button" class="active" data-filter="all">All</button>
+        <button type="button" data-filter="unread">Unread</button>
+        <button type="button" data-filter="read">Read</button>
+      </div>
+
       <div id="notifications">
         <p class="empty">Loading notifications...</p>
       </div>
     </section>
-
   </div>
 
   <section class="card">
@@ -148,7 +165,6 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
       <p class="empty">Loading order history...</p>
     </div>
   </section>
-
 </main>
 
 <footer>© Man Mohan Dairy. All rights reserved.</footer>
@@ -163,6 +179,8 @@ let currentUser = null;
 let currentOrders = [];
 let orderItemsByOrder = {};
 let customerDeliveries = {};
+let allNotifications = [];
+let notificationFilter = "all";
 
 let ordersChannel = null;
 let notificationsChannel = null;
@@ -193,9 +211,7 @@ function showMessage(id, message, type) {
 
 function formatDate(value) {
   if (!value) return "—";
-
   const date = new Date(value);
-
   return Number.isNaN(date.getTime())
     ? "—"
     : date.toLocaleString("en-IN");
@@ -212,7 +228,6 @@ async function checkLogin() {
   }
 
   currentUser = data.session.user;
-
   el("userEmail").textContent =
     currentUser.email || "Customer account";
 
@@ -269,7 +284,6 @@ el("profileForm").addEventListener("submit", async event => {
     if (error) throw error;
 
     showMessage("profileMessage", "Profile saved successfully.", "success");
-
   } catch (error) {
     showMessage("profileMessage", error.message, "error");
   } finally {
@@ -294,21 +308,130 @@ async function loadNotifications() {
     return;
   }
 
-  if (!data || !data.length) {
-    el("notifications").innerHTML =
-      '<p class="empty">No notifications yet.</p>';
+  allNotifications = data || [];
+  renderNotifications();
+}
+
+function renderNotifications() {
+  const container = el("notifications");
+  const unreadTotal = allNotifications.filter(item => !item.is_read).length;
+
+  el("unreadCount").textContent = `${unreadTotal} Unread`;
+  el("markAllReadButton").disabled = unreadTotal === 0;
+
+  document.querySelectorAll("[data-filter]").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.filter === notificationFilter
+    );
+  });
+
+  let visible = allNotifications;
+
+  if (notificationFilter === "unread") {
+    visible = allNotifications.filter(item => !item.is_read);
+  } else if (notificationFilter === "read") {
+    visible = allNotifications.filter(item => item.is_read);
+  }
+
+  if (!allNotifications.length) {
+    container.innerHTML = '<p class="empty">No notifications yet.</p>';
     return;
   }
 
-  el("notifications").innerHTML = data.map(item => `
+  if (!visible.length) {
+    container.innerHTML =
+      `<p class="empty">No ${notificationFilter} notifications.</p>`;
+    return;
+  }
+
+  container.innerHTML = visible.map(item => `
     <div class="notice ${item.is_read ? "" : "unread"}">
       <strong>${escapeHTML(item.title || "Order Update")}</strong>
       <p>${escapeHTML(item.message || "")}</p>
       <div class="muted">${formatDate(item.created_at)}</div>
-      ${item.is_read ? "" : '<span class="muted">New</span>'}
+      <div class="notice-actions">
+        ${item.is_read
+          ? '<span class="muted">Read</span>'
+          : '<span class="muted">New</span>'}
+        <button
+          type="button"
+          class="secondary"
+          data-notification-action="toggle"
+          data-notification-id="${escapeHTML(item.id)}">
+          ${item.is_read ? "Mark as Unread" : "Mark as Read"}
+        </button>
+      </div>
     </div>
   `).join("");
 }
+
+document.querySelectorAll("[data-filter]").forEach(button => {
+  button.addEventListener("click", () => {
+    notificationFilter = button.dataset.filter;
+    renderNotifications();
+  });
+});
+
+el("notifications").addEventListener("click", async event => {
+  const button = event.target.closest("[data-notification-action]");
+  if (!button) return;
+
+  const notificationId = button.dataset.notificationId;
+  const notification = allNotifications.find(
+    item => String(item.id) === String(notificationId)
+  );
+
+  if (!notification) return;
+
+  await updateNotificationReadStatus(
+    notificationId,
+    !notification.is_read,
+    button
+  );
+});
+
+async function updateNotificationReadStatus(id, isRead, button) {
+  if (button) button.disabled = true;
+
+  try {
+    const { error } = await db
+      .from("notifications")
+      .update({ is_read: isRead })
+      .eq("id", id)
+      .eq("user_id", currentUser.id);
+
+    if (error) throw error;
+
+    await loadNotifications();
+  } catch (error) {
+    alert("Notification update failed: " + error.message);
+    if (button) button.disabled = false;
+  }
+}
+
+el("markAllReadButton").addEventListener("click", async () => {
+  const button = el("markAllReadButton");
+  button.disabled = true;
+  button.textContent = "Updating...";
+
+  try {
+    const { error } = await db
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("user_id", currentUser.id)
+      .eq("is_read", false);
+
+    if (error) throw error;
+
+    await loadNotifications();
+  } catch (error) {
+    alert("Could not mark notifications as read: " + error.message);
+  } finally {
+    button.textContent = "Mark All as Read";
+    button.disabled = false;
+  }
+});
 
 /* ORDERS */
 
@@ -328,7 +451,6 @@ async function loadOrders() {
 
     el("invoiceHistory").innerHTML =
       `<p class="error">${escapeHTML(error.message)}</p>`;
-
     return;
   }
 
@@ -415,8 +537,6 @@ async function loadCustomerDeliveries() {
 
   (data || []).forEach(delivery => {
     const key = String(delivery.order_id);
-
-    // Keep the latest delivery row for each order.
     if (!customerDeliveries[key]) {
       customerDeliveries[key] = delivery;
     }
@@ -460,38 +580,25 @@ function renderOrderTracking() {
     return `
       <div class="order">
         <strong>Order #${escapeHTML(order.id)}</strong>
-
-        <p>
-          Order Status:
+        <p>Order Status:
           <span class="status">${escapeHTML(order.status || "Pending")}</span>
         </p>
-
-        <p>
-          Delivery Status:
+        <p>Delivery Status:
           <span class="status">${escapeHTML(delivery?.delivery_status || "Not Assigned")}</span>
         </p>
+        <div class="delivery-progress">${progress}</div>
 
-        <div class="delivery-progress">
-          ${progress}
-        </div>
-
-        ${
-          delivery?.delivery_person
+        ${delivery?.delivery_person
           ? `<p><b>Delivery Person:</b> ${escapeHTML(delivery.delivery_person)}</p>`
-          : ""
-        }
+          : ""}
 
-        ${
-          phone
+        ${phone
           ? `<p><a class="delivery-call" href="tel:${escapeHTML(phone)}">Call Delivery Person</a></p>`
-          : ""
-        }
+          : ""}
 
-        ${
-          delivery?.delivery_note
+        ${delivery?.delivery_note
           ? `<p><b>Delivery Note:</b> ${escapeHTML(delivery.delivery_note)}</p>`
-          : ""
-        }
+          : ""}
 
         <div class="tracking-update">
           <p class="muted">Assigned: ${formatDate(delivery?.assigned_at)}</p>
@@ -536,7 +643,6 @@ async function loadOrderHistory(orders) {
     if (!orderItemsByOrder[item.order_id]) {
       orderItemsByOrder[item.order_id] = [];
     }
-
     orderItemsByOrder[item.order_id].push(item);
   });
 
@@ -550,7 +656,6 @@ async function loadOrderHistory(orders) {
         <p>Status: <span class="status">${escapeHTML(order.status || "Pending")}</span></p>
         <p>Total: <strong>${money(order.total_amount)}</strong></p>
         <p class="muted">${items.length ? items.length + " item(s)" : "Item details unavailable"}</p>
-
         <button
           ${items.length ? "" : "disabled"}
           onclick="printOrderInvoice('${escapeHTML(order.id)}')">
@@ -710,7 +815,6 @@ async function logout() {
 
 async function initDashboard() {
   const loggedIn = await checkLogin();
-
   if (!loggedIn) return;
 
   await Promise.all([
@@ -724,7 +828,5 @@ async function initDashboard() {
 
 document.addEventListener("DOMContentLoaded", initDashboard);
 </script>
-
 </body>
 </html>
-
