@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Milk Stock | Man Mohan Dairy</title>
+  <link rel="stylesheet" href="admin.css">
+  <style>
+    .milk-stock-page { padding: 20px; max-width: 1200px; margin: auto; }
+    .milk-stock-page h1 { margin-bottom: 6px; }
+    .milk-stock-page .sub { color: #777; margin-bottom: 22px; }
+    .milk-stock-page .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(190px,1fr));
+      gap: 15px; margin: 20px 0;
+    }
+    .milk-stock-page .stat {
+      background: var(--card-bg, #fff);
+      border: 1px solid #e5e7eb;
+      border-radius: 12px; padding: 18px;
+    }
+    .milk-stock-page .stat small { color: #777; display: block; }
+    .milk-stock-page .stat strong {
+      display: block; font-size: 27px; margin-top: 8px;
+    }
+    .milk-stock-page .panel {
+      background: var(--card-bg, #fff);
+      border: 1px solid #e5e7eb;
+      border-radius: 12px; padding: 18px; margin-top: 20px;
+      overflow-x: auto;
+    }
+    .milk-stock-page table {
+      width: 100%; border-collapse: collapse; min-width: 650px;
+    }
+    .milk-stock-page th,.milk-stock-page td {
+      padding: 12px; border-bottom: 1px solid #eee;
+      text-align: left; font-size: 14px;
+    }
+    .milk-stock-page th { background: #f7f9f7; }
+    .milk-stock-page .status {
+      display: inline-block; padding: 5px 9px;
+      border-radius: 20px; background: #e8f5e9; color: #176b36;
+    }
+    .milk-stock-page .warning { background: #fff2d9; color: #986000; }
+    .milk-stock-page button {
+      border: 0; border-radius: 8px; padding: 10px 15px;
+      background: #174b35; color: white; cursor: pointer;
+    }
+    .milk-stock-page .error { color: #b42318; }
+    .milk-stock-page .muted { color: #777; }
+    @media(max-width:600px) {
+      .milk-stock-page { padding: 12px; }
+      .milk-stock-page .stat strong { font-size: 23px; }
+    }
+  </style>
+</head>
+<body>
+<div class="milk-stock-page">
+  <h1>Milk Stock Management</h1>
+  <p class="sub">Man Mohan Dairy · Fresh Milk Inventory</p>
+
+  <div id="message" class="muted">Loading milk inventory...</div>
+
+  <div class="stats">
+    <div class="stat">
+      <small>Available Milk</small>
+      <strong id="available">— L</strong>
+    </div>
+    <div class="stat">
+      <small>Total Collected</small>
+      <strong id="collected">— L</strong>
+    </div>
+    <div class="stat">
+      <small>Total Sold</small>
+      <strong id="sold">— L</strong>
+    </div>
+    <div class="stat">
+      <small>Total Returned</small>
+      <strong id="returned">— L</strong>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Current Milk Stock</h2>
+    <p id="stockStatus" class="status">Loading...</p>
+    <p class="muted">All quantities are shown in litres.</p>
+    <button id="refreshBtn">Refresh Inventory</button>
+  </div>
+
+  <div class="panel">
+    <h2>Milk Stock History</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Movement</th>
+          <th>Quantity</th>
+          <th>Previous</th>
+          <th>New Stock</th>
+          <th>Order ID</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody">
+        <tr><td colspan="6">Loading history...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+const litres = value => Number(value || 0).toFixed(3) + " L";
+
+function showMessage(message, error = false) {
+  $("message").textContent = message;
+  $("message").className = error ? "error" : "muted";
+}
+
+async function checkAdmin() {
+  const { data: sessionData, error } = await db.auth.getSession();
+
+  if (error || !sessionData.session) {
+    location.href = "index.html";
+    return false;
+  }
+
+  const { data: admin, error: adminError } = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", sessionData.session.user.id)
+    .maybeSingle();
+
+  if (adminError || !admin) {
+    showMessage("Admin access required.", true);
+    return false;
+  }
+
+  return true;
+}
+
+async function loadInventory() {
+  showMessage("Loading milk inventory...");
+
+  const { data: balance, error: balanceError } = await db
+    .from("milk_stock_balance")
+    .select("quantity_litres")
+    .eq("id", 1)
+    .single();
+
+  if (balanceError) {
+    showMessage("Could not load milk stock: " + balanceError.message, true);
+    return;
+  }
+
+  const { data: movements, error: movementError } = await db
+    .from("milk_stock_movements")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  if (movementError) {
+    showMessage("Could not load stock history: " + movementError.message, true);
+    return;
+  }
+
+  let collected = 0, sold = 0, returned = 0;
+
+  movements.forEach(item => {
+    const qty = Number(item.quantity_litres || 0);
+    if (item.movement_type === "Milk Collection" ||
+        item.movement_type === "Opening Balance") collected += qty;
+    if (item.movement_type === "Milk Sale") sold += qty;
+    if (item.movement_type === "Milk Return") returned += qty;
+  });
+
+  $("available").textContent = litres(balance.quantity_litres);
+  $("collected").textContent = litres(collected);
+  $("sold").textContent = litres(sold);
+  $("returned").textContent = litres(returned);
+
+  const current = Number(balance.quantity_litres || 0);
+  $("stockStatus").textContent =
+    current <= 10 ? "Low stock · " + litres(current) :
+    "Stock available · " + litres(current);
+
+  $("stockStatus").className =
+    current <= 10 ? "status warning" : "status";
+
+  $("historyBody").innerHTML = movements.length
+    ? movements.map(item => `
+      <tr>
+        <td>${new Date(item.created_at).toLocaleString("en-IN")}</td>
+        <td>${escapeHTML(item.movement_type)}</td>
+        <td>${litres(item.quantity_litres)}</td>
+        <td>${litres(item.previous_stock)}</td>
+        <td>${litres(item.new_stock)}</td>
+        <td>${item.order_id ?? "—"}</td>
+      </tr>
+    `).join("")
+    : '<tr><td colspan="6">No stock history found.</td></tr>';
+
+  showMessage("Milk inventory updated successfully.");
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+async function start() {
+  const allowed = await checkAdmin();
+  if (allowed) await loadInventory();
+}
+
+$("refreshBtn").addEventListener("click", loadInventory);
+start();
+</script>
+</body>
+</html>
