@@ -3,457 +3,498 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#174b35">
 <title>Supplier Management | Man Mohan Dairy</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
-:root{--green:#174b35;--light:#f3f7f4;--border:#dce6df}
 *{box-sizing:border-box}
-body{margin:0;background:var(--light);font-family:Arial,sans-serif;color:#20352a}
-header{background:var(--green);color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+body{margin:0;background:#f3f7f4;font-family:Arial,sans-serif;color:#20352a}
+header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 header h2{margin:0;font-size:20px}
-.header-links{display:flex;gap:15px;align-items:center}
+.header-links{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
 a{color:inherit;text-decoration:none}
-main{max-width:1100px;margin:25px auto;padding:0 15px}
-.panel{background:white;border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px}
-h3{color:var(--green);margin:0 0 16px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
-.stat{background:white;border:1px solid var(--border);padding:17px;border-radius:10px}
+main{max-width:1200px;margin:25px auto;padding:0 15px}
+.panel{background:white;border:1px solid #dce6df;border-radius:12px;padding:20px;margin-bottom:20px}
+h3{color:#174b35;margin:0 0 16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:white;border:1px solid #dce6df;padding:17px;border-radius:10px}
 .stat small{display:block;color:#68776d;margin-bottom:8px}
-.stat strong{font-size:24px;color:var(--green)}
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.stat strong{font-size:23px;color:#174b35;overflow-wrap:anywhere}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .field{display:flex;flex-direction:column;gap:7px}
 .full{grid-column:1/-1}
 label{font-size:14px;font-weight:bold}
-input,textarea,select{width:100%;padding:12px;border:1px solid #ccd8cf;border-radius:7px;font-size:15px}
+input,textarea,select{width:100%;padding:12px;border:1px solid #ccd8cf;border-radius:7px;font-size:15px;background:white}
 textarea{resize:vertical;min-height:75px}
-button{border:0;border-radius:7px;padding:11px 16px;background:var(--green);color:white;font-weight:bold;cursor:pointer}
+button{border:0;border-radius:7px;padding:11px 15px;background:#174b35;color:white;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.6;cursor:not-allowed}
-.secondary{background:#e8efe9;color:var(--green)}
-.danger{background:#b52d2d}
-.actions{display:flex;gap:9px;flex-wrap:wrap}
+.secondary{background:#e8efe9;color:#174b35}
+.warning{background:#fff0d8;color:#805000}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
 .message{font-size:14px;margin-top:12px;white-space:pre-wrap}
-.success{color:#167342}
-.error{color:#bd2525}
+.success{color:#167342}.error{color:#bd2525}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
 .toolbar input{flex:1;min-width:180px}
+.toolbar select{max-width:170px}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:700px}
-th,td{padding:12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
-th{background:#f0f5f1;color:var(--green)}
+table{width:100%;border-collapse:collapse;min-width:850px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #dce6df;font-size:13px;vertical-align:middle}
+th{background:#f0f5f1;color:#174b35}
 .status{font-weight:bold}
-.active{color:#168044}
-.inactive{color:#bd2525}
+.active{color:#168044}.inactive{color:#bd2525}
 .empty{text-align:center;color:#68776d;padding:25px}
+.hint{font-size:12px;color:#77847b}
 @media(max-width:600px){
- .stats{grid-template-columns:1fr}
  .form-grid{grid-template-columns:1fr}
  .full{grid-column:auto}
  .panel{padding:15px}
+ header{padding:16px}
 }
 </style>
 </head>
-
 <body>
 
 <header>
-  <h2>Man Mohan Dairy — Suppliers</h2>
-  <div class="header-links">
-    <a href="index.html">Admin Home</a>
-    <a href="purchases.html">Purchases</a>
-    <button id="logoutButton">Logout</button>
-  </div>
+<h2>Man Mohan Dairy — Suppliers</h2>
+<div class="header-links">
+<a href="index.html">Admin Home</a>
+<a href="milk-collection.html">Milk Collection</a>
+<a href="purchases.html">Purchases</a>
+<button id="logoutButton">Logout</button>
+</div>
 </header>
 
 <main>
 
 <section class="stats">
-  <div class="stat">
-    <small>Total Suppliers</small>
-    <strong id="totalSuppliers">0</strong>
-  </div>
-  <div class="stat">
-    <small>Active Suppliers</small>
-    <strong id="activeSuppliers">0</strong>
-  </div>
-  <div class="stat">
-    <small>Inactive Suppliers</small>
-    <strong id="inactiveSuppliers">0</strong>
-  </div>
+<div class="stat"><small>Total Suppliers</small><strong id="totalSuppliers">—</strong></div>
+<div class="stat"><small>Active Suppliers</small><strong id="activeSuppliers">—</strong></div>
+<div class="stat"><small>Inactive Suppliers</small><strong id="inactiveSuppliers">—</strong></div>
+<div class="stat"><small>Total Linked Purchases</small><strong id="totalPurchaseValue">₹0.00</strong></div>
 </section>
 
 <section class="panel">
-  <h3 id="formTitle">Add New Supplier</h3>
+<h3 id="formTitle">Add New Supplier</h3>
 
-  <form id="supplierForm">
-    <input type="hidden" id="supplierId">
+<form id="supplierForm">
+<input type="hidden" id="supplierId">
 
-    <div class="form-grid">
+<div class="form-grid">
 
-      <div class="field">
-        <label for="supplierName">Supplier Name *</label>
-        <input id="supplierName" type="text"
-          maxlength="120" required placeholder="Enter supplier name">
-      </div>
+<div class="field">
+<label for="supplierName">Supplier / Farmer Name *</label>
+<input id="supplierName" type="text" maxlength="120" required placeholder="Enter name">
+</div>
 
-      <div class="field">
-        <label for="supplierPhone">Mobile Number</label>
-        <input id="supplierPhone" type="tel"
-          maxlength="20" placeholder="Enter mobile number">
-      </div>
+<div class="field">
+<label for="supplierPhone">Mobile Number</label>
+<input id="supplierPhone" type="tel" maxlength="20" placeholder="Enter mobile number">
+</div>
 
-      <div class="field full">
-        <label for="supplierAddress">Address</label>
-        <textarea id="supplierAddress"
-          maxlength="500" placeholder="Enter supplier address"></textarea>
-      </div>
+<div class="field">
+<label for="supplierRate">Milk Rate per Litre (₹)</label>
+<input id="supplierRate" type="number" min="0" step="0.01" value="0" required>
+<div class="hint">This rate is used as the default in Milk Collection.</div>
+</div>
 
-      <div class="field full">
-        <label for="supplierNotes">Notes</label>
-        <textarea id="supplierNotes"
-          maxlength="500" placeholder="Additional information"></textarea>
-      </div>
+<div class="field">
+<label for="supplierStatus">Supplier Status</label>
+<select id="supplierStatus">
+<option value="true">Active</option>
+<option value="false">Inactive</option>
+</select>
+</div>
 
-      <div class="field">
-        <label for="supplierStatus">Supplier Status</label>
-        <select id="supplierStatus">
-          <option value="true">Active</option>
-          <option value="false">Inactive</option>
-        </select>
-      </div>
+<div class="field full">
+<label for="supplierAddress">Address</label>
+<textarea id="supplierAddress" maxlength="500" placeholder="Supplier address"></textarea>
+</div>
 
-    </div>
+<div class="field full">
+<label for="supplierNotes">Notes</label>
+<textarea id="supplierNotes" maxlength="500" placeholder="Additional information"></textarea>
+</div>
 
-    <div class="actions" style="margin-top:17px">
-      <button type="submit" id="saveButton">Save Supplier</button>
-      <button type="button" class="secondary" id="cancelButton">
-        Clear Form
-      </button>
-    </div>
+</div>
 
-    <p id="formMessage" class="message" role="status"></p>
-  </form>
+<div class="actions" style="margin-top:17px">
+<button type="submit" id="saveButton">Save Supplier</button>
+<button type="button" class="secondary" id="cancelButton">Clear Form</button>
+</div>
+
+<p id="formMessage" class="message" role="status"></p>
+</form>
 </section>
 
 <section class="panel">
-  <h3>Supplier Directory</h3>
+<h3>Supplier Directory</h3>
 
-  <div class="toolbar">
-    <input id="searchInput" type="search"
-      placeholder="Search supplier name or phone...">
+<div class="toolbar">
+<input id="searchInput" type="search" placeholder="Search supplier name or phone...">
+<select id="statusFilter">
+<option value="all">All Suppliers</option>
+<option value="true">Active</option>
+<option value="false">Inactive</option>
+</select>
+<button type="button" class="secondary" id="refreshButton">Refresh</button>
+</div>
 
-    <select id="statusFilter" style="max-width:160px">
-      <option value="all">All Suppliers</option>
-      <option value="true">Active</option>
-      <option value="false">Inactive</option>
-    </select>
-
-    <button type="button" class="secondary" id="refreshButton">
-      Refresh
-    </button>
-  </div>
-
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Mobile</th>
-          <th>Address</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-
-      <tbody id="supplierRows">
-        <tr><td colspan="5" class="empty">Loading suppliers...</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <p id="listMessage" class="message" role="status"></p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Mobile</th>
+<th>Rate / Litre</th>
+<th>Address</th>
+<th>Purchase Total</th>
+<th>Status</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="supplierRows">
+<tr><td colspan="7" class="empty">Loading suppliers...</td></tr>
+</tbody>
+</table>
+</div>
+<p id="listMessage" class="message" role="status"></p>
 </section>
 
 </main>
 
 <script>
-const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY="sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let suppliers=[];
+let purchaseTotals={};
+let busy=false;
 
-let suppliers = [];
-let busy = false;
+const $=id=>document.getElementById(id);
+const money=value=>"₹"+Number(value||0).toLocaleString("en-IN",{
+ minimumFractionDigits:2,maximumFractionDigits:2
+});
 
-const $ = id => document.getElementById(id);
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  })[c]);
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
 }
 
-function message(id, text, type="") {
-  $(id).textContent = text;
-  $(id).className = "message " + type;
+function message(id,text,type=""){
+ $(id).textContent=text;
+ $(id).className="message "+type;
 }
 
-async function checkAdmin() {
-  const {data:{session}, error} = await db.auth.getSession();
+async function checkAdmin(){
+ const {data:{session},error}=await db.auth.getSession();
 
-  if (error || !session) {
-    location.href = "index.html";
-    return false;
+ if(error||!session){
+  location.href="index.html";
+  return false;
+ }
+
+ const {data:admin,error:adminError}=await db
+  .from("admin_users")
+  .select("user_id")
+  .eq("user_id",session.user.id)
+  .maybeSingle();
+
+ if(adminError||!admin){
+  alert("Admin access required.");
+  await db.auth.signOut();
+  location.href="index.html";
+  return false;
+ }
+
+ return true;
+}
+
+async function fetchAll(query){
+ let rows=[];
+ let start=0;
+ const size=1000;
+
+ while(true){
+  const {data,error}=await query.range(start,start+size-1);
+  if(error)throw error;
+
+  rows=rows.concat(data||[]);
+  if(!data||data.length<size)break;
+  start+=size;
+ }
+
+ return rows;
+}
+
+async function loadSuppliers(){
+ message("listMessage","Loading suppliers...");
+
+ const {data,error}=await db
+  .from("suppliers")
+  .select("id,name,phone,address,notes,is_active,rate_per_litre,created_at")
+  .order("created_at",{ascending:false});
+
+ if(error)throw error;
+ suppliers=data||[];
+}
+
+async function loadPurchaseTotals(){
+ purchaseTotals={};
+
+ const query=db.from("purchases").select("supplier_id,total_cost");
+ const rows=await fetchAll(query);
+
+ rows.forEach(row=>{
+  if(row.supplier_id==null)return;
+  const id=String(row.supplier_id);
+  purchaseTotals[id]=(purchaseTotals[id]||0)+Number(row.total_cost||0);
+ });
+}
+
+function updateStats(){
+ $("totalSuppliers").textContent=suppliers.length;
+ $("activeSuppliers").textContent=suppliers.filter(s=>s.is_active).length;
+ $("inactiveSuppliers").textContent=suppliers.filter(s=>!s.is_active).length;
+
+ const total=Object.values(purchaseTotals)
+  .reduce((sum,value)=>sum+value,0);
+
+ $("totalPurchaseValue").textContent=money(total);
+}
+
+function renderSuppliers(){
+ const search=$("searchInput").value.trim().toLowerCase();
+ const filter=$("statusFilter").value;
+
+ const filtered=suppliers.filter(s=>{
+  const matchesSearch=
+   (s.name||"").toLowerCase().includes(search)||
+   (s.phone||"").toLowerCase().includes(search);
+
+  const matchesStatus=
+   filter==="all"||String(s.is_active)===filter;
+
+  return matchesSearch&&matchesStatus;
+ });
+
+ if(!filtered.length){
+  $("supplierRows").innerHTML=
+   '<tr><td colspan="7" class="empty">No suppliers found.</td></tr>';
+  return;
+ }
+
+ $("supplierRows").innerHTML=filtered.map(s=>{
+  const id=Number(s.id);
+  const active=Boolean(s.is_active);
+
+  return `
+  <tr>
+   <td><strong>${escapeHTML(s.name)}</strong></td>
+   <td>${escapeHTML(s.phone||"—")}</td>
+   <td>${money(s.rate_per_litre)} / L</td>
+   <td>${escapeHTML(s.address||"—")}</td>
+   <td>${money(purchaseTotals[String(id)]||0)}</td>
+   <td><span class="status ${active?"active":"inactive"}">
+    ${active?"Active":"Inactive"}
+   </span></td>
+   <td>
+    <div class="actions">
+     <button type="button" class="secondary"
+      data-action="edit" data-id="${id}">Edit</button>
+     <button type="button" class="${active?"warning":"secondary"}"
+      data-action="toggle" data-id="${id}">
+      ${active?"Deactivate":"Activate"}
+     </button>
+    </div>
+   </td>
+  </tr>`;
+ }).join("");
+}
+
+function resetForm(){
+ $("supplierForm").reset();
+ $("supplierId").value="";
+ $("supplierRate").value="0";
+ $("supplierStatus").value="true";
+ $("formTitle").textContent="Add New Supplier";
+ $("saveButton").textContent="Save Supplier";
+ message("formMessage","");
+}
+
+function editSupplier(id){
+ const s=suppliers.find(item=>Number(item.id)===Number(id));
+ if(!s)return;
+
+ $("supplierId").value=s.id;
+ $("supplierName").value=s.name||"";
+ $("supplierPhone").value=s.phone||"";
+ $("supplierRate").value=Number(s.rate_per_litre||0);
+ $("supplierAddress").value=s.address||"";
+ $("supplierNotes").value=s.notes||"";
+ $("supplierStatus").value=String(Boolean(s.is_active));
+
+ $("formTitle").textContent="Edit Supplier";
+ $("saveButton").textContent="Update Supplier";
+ message("formMessage","Editing: "+s.name,"success");
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function saveSupplier(event){
+ event.preventDefault();
+ if(busy)return;
+
+ const id=$("supplierId").value;
+ const name=$("supplierName").value.trim();
+ const phone=$("supplierPhone").value.trim();
+ const address=$("supplierAddress").value.trim();
+ const notes=$("supplierNotes").value.trim();
+ const rate=Number($("supplierRate").value);
+ const is_active=$("supplierStatus").value==="true";
+
+ if(!name){
+  message("formMessage","Supplier name is required.","error");
+  return;
+ }
+
+ if(!Number.isFinite(rate)||rate<0){
+  message("formMessage","Enter a valid milk rate.","error");
+  return;
+ }
+
+ const payload={
+  name,phone,address,notes,
+  rate_per_litre:rate,
+  is_active
+ };
+
+ busy=true;
+ $("saveButton").disabled=true;
+ $("saveButton").textContent=id?"Updating...":"Saving...";
+
+ try{
+  let result;
+
+  if(id){
+   result=await db.from("suppliers")
+    .update(payload).eq("id",Number(id));
+  }else{
+   result=await db.from("suppliers").insert(payload);
   }
 
-  const {data:admin, error:adminError} = await db
-    .from("admin_users")
-    .select("user_id")
-    .eq("user_id", session.user.id)
-    .maybeSingle();
+  if(result.error)throw result.error;
 
-  if (adminError || !admin) {
-    await db.auth.signOut();
-    location.href = "index.html";
-    return false;
-  }
+  resetForm();
+  message("formMessage",id?
+   "Supplier updated successfully.":
+   "Supplier added successfully.","success");
 
-  return true;
-}
-
-async function loadSuppliers() {
-  message("listMessage", "Loading suppliers...");
-
-  const {data, error} = await db
-    .from("suppliers")
-    .select("*")
-    .order("created_at", {ascending:false});
-
-  if (error) throw error;
-
-  suppliers = data || [];
+  await loadSuppliers();
   renderSuppliers();
   updateStats();
+
+ }catch(error){
+  console.error(error);
+  message("formMessage",error.message||"Unable to save supplier.","error");
+ }finally{
+  busy=false;
+  $("saveButton").disabled=false;
+  $("saveButton").textContent=$("supplierId").value?
+   "Update Supplier":"Save Supplier";
+ }
 }
 
-function updateStats() {
-  $("totalSuppliers").textContent = suppliers.length;
-  $("activeSuppliers").textContent =
-    suppliers.filter(s => s.is_active).length;
-  $("inactiveSuppliers").textContent =
-    suppliers.filter(s => !s.is_active).length;
+async function toggleSupplier(id){
+ if(busy)return;
+
+ const s=suppliers.find(item=>Number(item.id)===Number(id));
+ if(!s)return;
+
+ const nextStatus=!s.is_active;
+ const action=nextStatus?"activate":"deactivate";
+
+ if(!confirm(`${action.toUpperCase()} supplier "${s.name}"?`))return;
+
+ busy=true;
+
+ try{
+  const {error}=await db.from("suppliers")
+   .update({is_active:nextStatus})
+   .eq("id",Number(id));
+
+  if(error)throw error;
+
+  if($("supplierId").value===String(id))resetForm();
+
+  await loadSuppliers();
+  renderSuppliers();
+  updateStats();
+
+  message("listMessage",
+   `Supplier ${nextStatus?"activated":"deactivated"} successfully.`,
+   "success");
+
+ }catch(error){
+  console.error(error);
+  message("listMessage",error.message||"Unable to update supplier.","error");
+ }finally{
+  busy=false;
+ }
 }
 
-function renderSuppliers() {
-  const search = $("searchInput").value.trim().toLowerCase();
-  const filter = $("statusFilter").value;
+async function refresh(){
+ try{
+  await loadSuppliers();
 
-  const filtered = suppliers.filter(s => {
-    const matchesSearch =
-      (s.name || "").toLowerCase().includes(search) ||
-      (s.phone || "").toLowerCase().includes(search);
-
-    const matchesStatus =
-      filter === "all" || String(s.is_active) === filter;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  if (!filtered.length) {
-    $("supplierRows").innerHTML =
-      '<tr><td colspan="5" class="empty">No suppliers found.</td></tr>';
-    return;
+  try{
+   await loadPurchaseTotals();
+  }catch(error){
+   console.error("Purchase totals unavailable:",error);
+   purchaseTotals={};
+   message("listMessage",
+    "Supplier list loaded, but purchase totals could not be retrieved: "+error.message,
+    "error");
   }
 
-  $("supplierRows").innerHTML = filtered.map(s => `
-    <tr>
-      <td><strong>${escapeHTML(s.name)}</strong></td>
-      <td>${escapeHTML(s.phone || "—")}</td>
-      <td>${escapeHTML(s.address || "—")}</td>
-      <td>
-        <span class="status ${s.is_active ? "active" : "inactive"}">
-          ${s.is_active ? "Active" : "Inactive"}
-        </span>
-      </td>
-      <td>
-        <div class="actions">
-          <button type="button" class="secondary"
-            data-action="edit" data-id="${Number(s.id)}">Edit</button>
-          <button type="button" class="danger"
-            data-action="delete" data-id="${Number(s.id)}">Delete</button>
-        </div>
-      </td>
-    </tr>
-  `).join("");
-}
+  renderSuppliers();
+  updateStats();
 
-function resetForm() {
-  $("supplierForm").reset();
-  $("supplierId").value = "";
-  $("formTitle").textContent = "Add New Supplier";
-  $("saveButton").textContent = "Save Supplier";
-  $("supplierStatus").value = "true";
-  message("formMessage", "");
-}
-
-function editSupplier(id) {
-  const s = suppliers.find(item => Number(item.id) === Number(id));
-  if (!s) return;
-
-  $("supplierId").value = s.id;
-  $("supplierName").value = s.name || "";
-  $("supplierPhone").value = s.phone || "";
-  $("supplierAddress").value = s.address || "";
-  $("supplierNotes").value = s.notes || "";
-  $("supplierStatus").value = String(s.is_active);
-
-  $("formTitle").textContent = "Edit Supplier";
-  $("saveButton").textContent = "Update Supplier";
-  message("formMessage", "Editing supplier: " + s.name, "success");
-
-  window.scrollTo({top:0, behavior:"smooth"});
-}
-
-async function saveSupplier(event) {
-  event.preventDefault();
-  if (busy) return;
-
-  const id = $("supplierId").value;
-  const name = $("supplierName").value.trim();
-  const phone = $("supplierPhone").value.trim();
-  const address = $("supplierAddress").value.trim();
-  const notes = $("supplierNotes").value.trim();
-  const is_active = $("supplierStatus").value === "true";
-
-  if (!name) {
-    message("formMessage", "Supplier name is required.", "error");
-    return;
+  if(!$("listMessage").classList.contains("error")){
+   message("listMessage","Supplier list refreshed.","success");
   }
-
-  const payload = {name, phone, address, notes, is_active};
-
-  busy = true;
-  $("saveButton").disabled = true;
-  $("saveButton").textContent = id ? "Updating..." : "Saving...";
-
-  try {
-    let result;
-
-    if (id) {
-      result = await db
-        .from("suppliers")
-        .update(payload)
-        .eq("id", Number(id));
-    } else {
-      result = await db
-        .from("suppliers")
-        .insert(payload);
-    }
-
-    if (result.error) throw result.error;
-
-    resetForm();
-    message(
-      "formMessage",
-      id ? "Supplier updated successfully." : "Supplier added successfully.",
-      "success"
-    );
-
-    await loadSuppliers();
-
-  } catch (error) {
-    console.error(error);
-    message("formMessage", error.message || "Unable to save supplier.", "error");
-  } finally {
-    busy = false;
-    $("saveButton").disabled = false;
-    $("saveButton").textContent =
-      $("supplierId").value ? "Update Supplier" : "Save Supplier";
-  }
+ }catch(error){
+  console.error(error);
+  message("listMessage",error.message||"Unable to load suppliers.","error");
+ }
 }
 
-async function deleteSupplier(id) {
-  const s = suppliers.find(item => Number(item.id) === Number(id));
-  if (!s || busy) return;
+$("supplierForm").addEventListener("submit",saveSupplier);
+$("cancelButton").addEventListener("click",resetForm);
+$("searchInput").addEventListener("input",renderSuppliers);
+$("statusFilter").addEventListener("change",renderSuppliers);
+$("refreshButton").addEventListener("click",refresh);
 
-  const confirmed = confirm(
-    `Delete supplier "${s.name}"?\n\nExisting purchase records will be retained, but their supplier link will be cleared.`
-  );
+$("supplierRows").addEventListener("click",event=>{
+ const button=event.target.closest("button[data-action]");
+ if(!button)return;
 
-  if (!confirmed) return;
+ const id=Number(button.dataset.id);
 
-  busy = true;
-
-  try {
-    const {error} = await db
-      .from("suppliers")
-      .delete()
-      .eq("id", Number(id));
-
-    if (error) throw error;
-
-    if ($("supplierId").value === String(id)) resetForm();
-
-    await loadSuppliers();
-    message("listMessage", "Supplier deleted successfully.", "success");
-
-  } catch (error) {
-    console.error(error);
-    message("listMessage", error.message || "Unable to delete supplier.", "error");
-  } finally {
-    busy = false;
-  }
-}
-
-$("supplierForm").addEventListener("submit", saveSupplier);
-$("cancelButton").addEventListener("click", resetForm);
-
-$("searchInput").addEventListener("input", renderSuppliers);
-$("statusFilter").addEventListener("change", renderSuppliers);
-
-$("refreshButton").addEventListener("click", async () => {
-  try {
-    await loadSuppliers();
-    message("listMessage", "Supplier list refreshed.", "success");
-  } catch (error) {
-    message("listMessage", error.message, "error");
-  }
+ if(button.dataset.action==="edit")editSupplier(id);
+ if(button.dataset.action==="toggle")toggleSupplier(id);
 });
 
-$("supplierRows").addEventListener("click", event => {
-  const button = event.target.closest("button[data-action]");
-  if (!button) return;
-
-  const id = Number(button.dataset.id);
-
-  if (button.dataset.action === "edit") editSupplier(id);
-  if (button.dataset.action === "delete") deleteSupplier(id);
+$("logoutButton").addEventListener("click",async()=>{
+ await db.auth.signOut();
+ location.href="index.html";
 });
 
-$("logoutButton").addEventListener("click", async () => {
-  await db.auth.signOut();
-  location.href = "index.html";
-});
-
-db.auth.onAuthStateChange(event => {
-  if (event === "SIGNED_OUT") location.href = "index.html";
-});
-
-async function init() {
-  try {
-    const allowed = await checkAdmin();
-    if (!allowed) return;
-    await loadSuppliers();
-  } catch (error) {
-    console.error(error);
-    message("listMessage", error.message || "Unable to load suppliers.", "error");
-  }
+async function init(){
+ const allowed=await checkAdmin();
+ if(!allowed)return;
+ await refresh();
 }
 
 init();
