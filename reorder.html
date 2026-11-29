@@ -1,0 +1,406 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174b35">
+<title>Reorder | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}
+header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:21px}
+header a{color:white;text-decoration:none}
+main{max-width:900px;margin:25px auto;padding:0 15px}
+.card{background:white;padding:20px;border-radius:12px;margin-bottom:16px;box-shadow:0 3px 14px #0000000c}
+h2{color:#174b35;font-size:19px;margin-top:0}
+.order{border:1px solid #e0e8e1;border-radius:10px;padding:16px;margin:14px 0}
+.order-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.status{display:inline-block;background:#edf5ef;color:#174b35;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:bold}
+.item{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf0ed;font-size:14px}
+.item:last-child{border-bottom:0}
+.total{font-weight:bold;text-align:right;margin-top:12px}
+button{background:#174b35;color:white;border:0;border-radius:8px;padding:12px 17px;font-weight:bold;cursor:pointer;margin-top:12px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:#e8f0eb;color:#174b35}
+input,textarea{width:100%;padding:12px;border:1px solid #ccd7cf;border-radius:8px;font-size:15px}
+textarea{min-height:75px;resize:vertical}
+label{display:block;font-weight:bold;font-size:14px;margin:12px 0 6px}
+.muted{color:#78847c;font-size:13px}
+.message{padding:12px;border-radius:8px;margin:12px 0;overflow-wrap:anywhere}
+.error{background:#fff0ee;color:#b42318}
+.success{background:#edf8ef;color:#176b38}
+.empty{text-align:center;padding:25px;color:#78847c}
+footer{text-align:center;padding:25px;color:#78847c;font-size:13px}
+@media(max-width:600px){.card{padding:15px}.order{padding:12px}}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Man Mohan Dairy</h1>
+  <nav>
+    <a href="index.html">Home</a>
+    &nbsp; | &nbsp;
+    <a href="dashboard.html">My Dashboard</a>
+  </nav>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Reorder Your Products</h2>
+    <p class="muted">
+      Choose a previous order to buy the same products again.
+      Current prices and stock will be checked before placing your new order.
+    </p>
+    <div id="pageMessage" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <h2>Delivery Instructions</h2>
+    <label for="deliveryInstructions">
+      Instructions for your new order (optional)
+    </label>
+    <textarea id="deliveryInstructions"
+      maxlength="500"
+      placeholder="Example: Please deliver in the morning."></textarea>
+  </section>
+
+  <section class="card">
+    <h2>Your Previous Orders</h2>
+    <div id="ordersContainer">
+      <p class="empty">Loading your orders...</p>
+    </div>
+  </section>
+</main>
+
+<footer>© Man Mohan Dairy. All rights reserved.</footer>
+
+<script>
+"use strict";
+
+/* SUPABASE CONFIGURATION */
+
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let previousOrders = [];
+let orderItems = {};
+let placingOrder = false;
+
+function el(id) {
+  return document.getElementById(id);
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#039;"
+  })[char]);
+}
+
+function money(value) {
+  return "₹" + Number(value || 0).toFixed(2);
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString("en-IN");
+}
+
+function showMessage(message, type) {
+  el("pageMessage").innerHTML = message
+    ? `<div class="message ${type}">${escapeHTML(message)}</div>`
+    : "";
+}
+
+/* LOGIN */
+
+async function checkLogin() {
+  const { data, error } = await db.auth.getSession();
+
+  if (error || !data.session) {
+    window.location.href = "account.html";
+    return false;
+  }
+
+  currentUser = data.session.user;
+  return true;
+}
+
+/* LOAD PREVIOUS ORDERS */
+
+async function loadPreviousOrders() {
+  const container = el("ordersContainer");
+
+  const { data: orders, error } = await db
+    .from("orders")
+    .select("id,total_amount,status,created_at")
+    .eq("customer_id", currentUser.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    container.innerHTML =
+      `<div class="message error">${escapeHTML(error.message)}</div>`;
+    return;
+  }
+
+  previousOrders = orders || [];
+
+  if (!previousOrders.length) {
+    container.innerHTML =
+      '<p class="empty">You have not placed any orders yet.</p>';
+    return;
+  }
+
+  const orderIds = previousOrders.map(order => order.id);
+
+  const { data: items, error: itemError } = await db
+    .from("order_items")
+    .select("id,order_id,product_id,product_name,unit,quantity,unit_price,line_total")
+    .in("order_id", orderIds)
+    .order("id", { ascending: true });
+
+  if (itemError) {
+    container.innerHTML =
+      `<div class="message error">${escapeHTML(itemError.message)}</div>`;
+    return;
+  }
+
+  orderItems = {};
+
+  (items || []).forEach(item => {
+    const key = String(item.order_id);
+
+    if (!orderItems[key]) {
+      orderItems[key] = [];
+    }
+
+    orderItems[key].push(item);
+  });
+
+  renderPreviousOrders();
+}
+
+/* DISPLAY ORDERS */
+
+function renderPreviousOrders() {
+  const container = el("ordersContainer");
+
+  container.innerHTML = previousOrders.map(order => {
+    const items = orderItems[String(order.id)] || [];
+
+    const itemHTML = items.length
+      ? items.map(item => `
+          <div class="item">
+            <span>
+              ${escapeHTML(item.product_name || "Product")}
+              × ${escapeHTML(item.quantity)}
+              ${escapeHTML(item.unit || "")}
+            </span>
+            <strong>${money(item.line_total)}</strong>
+          </div>
+        `).join("")
+      : '<p class="muted">No product details available.</p>';
+
+    const canReorder = items.length > 0;
+
+    return `
+      <article class="order">
+        <div class="order-top">
+          <strong>Order #${escapeHTML(order.id)}</strong>
+          <span class="status">${escapeHTML(order.status || "Pending")}</span>
+        </div>
+
+        <p class="muted">${formatDate(order.created_at)}</p>
+
+        ${itemHTML}
+
+        <div class="total">
+          Previous Total: ${money(order.total_amount)}
+        </div>
+
+        <button
+          type="button"
+          data-reorder="${escapeHTML(order.id)}"
+          ${canReorder ? "" : "disabled"}>
+          Reorder This
+        </button>
+      </article>
+    `;
+  }).join("");
+}
+
+/* REORDER BUTTON */
+
+el("ordersContainer").addEventListener("click", async event => {
+  const button = event.target.closest("[data-reorder]");
+
+  if (!button || placingOrder) return;
+
+  const orderId = button.dataset.reorder;
+
+  await startReorder(orderId, button);
+});
+
+/* START REORDER */
+
+async function startReorder(orderId, button) {
+  const items = orderItems[String(orderId)] || [];
+
+  if (!items.length) {
+    showMessage("No products found in this previous order.", "error");
+    return;
+  }
+
+  const invalidItems = items.filter(item =>
+    !item.product_id ||
+    !Number.isFinite(Number(item.quantity)) ||
+    Number(item.quantity) <= 0
+  );
+
+  if (invalidItems.length) {
+    showMessage(
+      "Some previous order items cannot be reordered because their product information is missing.",
+      "error"
+    );
+    return;
+  }
+
+  if (!confirm(
+    "Create a new order with the same products and quantities? Current prices and stock will apply."
+  )) {
+    return;
+  }
+
+  placingOrder = true;
+  button.disabled = true;
+  button.textContent = "Checking Products...";
+
+  try {
+    const productIds = [
+      ...new Set(items.map(item => Number(item.product_id)))
+    ];
+
+    const { data: products, error } = await db
+      .from("products")
+      .select("id,name,unit,price,is_available,track_stock,stock_quantity")
+      .in("id", productIds);
+
+    if (error) throw error;
+
+    const productMap = new Map(
+      (products || []).map(product => [
+        String(product.id),
+        product
+      ])
+    );
+
+    const unavailable = [];
+    const currentItems = [];
+
+    for (const item of items) {
+      const product = productMap.get(String(item.product_id));
+
+      if (!product || product.is_available !== true) {
+        unavailable.push(item.product_name || "Unavailable product");
+        continue;
+      }
+
+      const quantity = Number(item.quantity);
+
+      if (
+        product.track_stock === true &&
+        Number(product.stock_quantity) < quantity
+      ) {
+        unavailable.push(
+          `${product.name}: insufficient stock`
+        );
+        continue;
+      }
+
+      currentItems.push({
+        product_id: Number(product.id),
+        quantity
+      });
+    }
+
+    if (unavailable.length) {
+      throw new Error(
+        "These products are unavailable or have insufficient stock: " +
+        unavailable.join(", ")
+      );
+    }
+
+    if (!currentItems.length) {
+      throw new Error("No available products found for this reorder.");
+    }
+
+    const instructions =
+      el("deliveryInstructions").value.trim();
+
+    button.textContent = "Placing New Order...";
+
+    const { data: newOrderId, error: orderError } = await db.rpc(
+      "create_customer_order",
+      {
+        p_items: currentItems,
+        p_delivery_instructions: instructions
+      }
+    );
+
+    if (orderError) throw orderError;
+
+    showMessage(
+      "Your new order #" + newOrderId +
+      " has been placed successfully!",
+      "success"
+    );
+
+    button.textContent = "Order Placed";
+
+    alert(
+      "Reorder successful! Your new Order ID is #" + newOrderId
+    );
+
+    await loadPreviousOrders();
+
+  } catch (error) {
+    showMessage(error.message || "Could not place your reorder.", "error");
+
+    button.disabled = false;
+    button.textContent = "Reorder This";
+
+  } finally {
+    placingOrder = false;
+  }
+}
+
+/* INITIALIZE */
+
+async function init() {
+  const loggedIn = await checkLogin();
+
+  if (!loggedIn) return;
+
+  await loadPreviousOrders();
+}
+
+init();
+</script>
+
+</body>
+</html>
