@@ -925,5 +925,21 @@ function renderBestSelling(delivered) {
 }
 
 // ---------------- START ----------------
+// DASHBOARD MANUAL REFRESH
+
+$("refreshDashboardButton").addEventListener("click", async function () {
+  this.disabled = true;
+  this.textContent = "Refreshing...";
+
+  try {
+    await loadDashboard();
+    showMessage("Dashboard refreshed successfully.");
+  } catch (error) {
+    showMessage("Refresh failed: " + error.message, true);
+  } finally {
+    this.disabled = false;
+    this.textContent = "↻ Refresh Dashboard";
+  }
+});
 
 restoreSession();
