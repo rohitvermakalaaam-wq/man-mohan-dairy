@@ -1,0 +1,530 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#174b35">
+  <title>Business Expenses | Man Mohan Dairy</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f4f7f4;color:#24352a;font-family:Arial,sans-serif}
+    header{background:#174b35;color:white;padding:20px 5%;display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+    header h1{font-size:23px;margin:0}
+    header p{font-size:12px;margin:5px 0 0;color:#d5e6d9}
+    a{color:#247047;text-decoration:none}
+    .container{max-width:1200px;margin:25px auto;padding:0 16px}
+    .nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+    .nav a{background:white;padding:10px 14px;border-radius:8px;border:1px solid #e0e8e1;font-size:13px}
+    .panel{background:white;border:1px solid #e2e9e3;border-radius:13px;padding:20px;margin-bottom:20px}
+    h2{font-size:19px;color:#174b35;margin:0 0 18px}
+    h3{font-size:16px;color:#174b35;margin:0 0 14px}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:20px}
+    .stat{background:white;border:1px solid #e2e9e3;border-radius:12px;padding:18px}
+    .stat span{font-size:13px;color:#718077;display:block;margin-bottom:9px}
+    .stat strong{font-size:24px;color:#174b35;overflow-wrap:anywhere}
+    .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    label{display:block;font-size:13px;font-weight:bold;margin-bottom:7px}
+    input,select,textarea{width:100%;padding:12px;border:1px solid #d8e2da;border-radius:8px;font:inherit;background:white;color:#24352a}
+    textarea{resize:vertical;min-height:75px}
+    .full{grid-column:1/-1}
+    button{border:0;border-radius:8px;padding:11px 16px;background:#174b35;color:white;font-weight:bold;cursor:pointer}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    .secondary{background:#eaf1eb;color:#174b35}
+    .danger{background:#fff0ed;color:#a83225}
+    .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+    .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+    .table-wrap{width:100%;overflow-x:auto}
+    table{width:100%;border-collapse:collapse;min-width:720px}
+    th,td{padding:12px;text-align:left;border-bottom:1px solid #e8eee9;font-size:13px}
+    th{background:#f2f6f2;color:#52665a}
+    .pill{display:inline-block;background:#eaf3ec;color:#22603c;padding:5px 9px;border-radius:20px;font-size:11px}
+    .message{margin-bottom:15px;font-size:14px}
+    .error{color:#b42318}
+    .success{color:#187442}
+    .muted{color:#7a887e;font-size:12px}
+    .empty{text-align:center;padding:25px;color:#78857b}
+    .hidden{display:none!important}
+    footer{text-align:center;padding:25px;color:#829087;font-size:12px}
+    @media(max-width:600px){
+      .form-grid{grid-template-columns:1fr}
+      .full{grid-column:auto}
+      .panel{padding:15px}
+      header h1{font-size:19px}
+    }
+    @media print{
+      body{background:white}
+      header{background:white;color:black;padding:10px 0}
+      header p{color:#555}
+      .nav,.no-print,#expenseFormPanel,footer{display:none!important}
+      .container{margin:0;max-width:none;padding:0}
+      .panel,.stat{border:1px solid #ccc;break-inside:avoid}
+      .stats{grid-template-columns:repeat(3,1fr)}
+      .table-wrap{overflow:visible}
+      table{min-width:0}
+      th,td{font-size:10px;padding:7px}
+      .actions{display:none}
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h1>Man Mohan Dairy</h1>
+    <p>Business Expense Management</p>
+  </div>
+  <a href="index.html" style="color:white">← Admin Dashboard</a>
+</header>
+
+<main class="container">
+
+  <nav class="nav no-print">
+    <a href="index.html">Dashboard</a>
+    <a href="purchases.html">Purchases</a>
+    <a href="suppliers.html">Suppliers</a>
+    <a href="purchase-reports.html">Purchase Reports</a>
+    <a href="stock.html">Stock</a>
+    <a href="expenses.html">Expenses</a>
+  </nav>
+
+  <div id="message" class="message" role="status"></div>
+
+  <section class="stats">
+    <article class="stat">
+      <span>Total Expenses (Filtered)</span>
+      <strong id="totalExpense">₹0</strong>
+    </article>
+    <article class="stat">
+      <span>This Month's Expenses</span>
+      <strong id="monthExpense">₹0</strong>
+    </article>
+    <article class="stat">
+      <span>Total Expense Records</span>
+      <strong id="recordCount">0</strong>
+    </article>
+  </section>
+
+  <section class="panel no-print" id="expenseFormPanel">
+    <h2 id="formTitle">Add New Expense</h2>
+
+    <form id="expenseForm">
+      <input type="hidden" id="expenseId">
+
+      <div class="form-grid">
+        <div>
+          <label for="category">Expense Category *</label>
+          <select id="category" required>
+            <option value="">Select Category</option>
+            <option value="Delivery">Delivery</option>
+            <option value="Packaging">Packaging</option>
+            <option value="Electricity">Electricity</option>
+            <option value="Transport">Transport</option>
+            <option value="Maintenance">Maintenance</option>
+            <option value="Equipment">Equipment</option>
+            <option value="Rent">Rent</option>
+            <option value="Marketing">Marketing</option>
+            <option value="Internet & Phone">Internet & Phone</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="amount">Amount (₹) *</label>
+          <input id="amount" type="number" min="0.01" step="0.01" required placeholder="Enter amount">
+        </div>
+
+        <div>
+          <label for="expenseDate">Expense Date *</label>
+          <input id="expenseDate" type="date" required>
+        </div>
+
+        <div class="full">
+          <label for="description">Description / Notes</label>
+          <textarea id="description" maxlength="500" placeholder="Enter expense details"></textarea>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" id="saveButton">Save Expense</button>
+        <button type="button" class="secondary hidden" id="cancelEdit">Cancel Edit</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Expense Records</h2>
+
+    <div class="filters no-print">
+      <div>
+        <label for="filterFrom">From Date</label>
+        <input type="date" id="filterFrom">
+      </div>
+      <div>
+        <label for="filterTo">To Date</label>
+        <input type="date" id="filterTo">
+      </div>
+      <div>
+        <label for="filterCategory">Category</label>
+        <select id="filterCategory">
+          <option value="">All Categories</option>
+          <option>Delivery</option>
+          <option>Packaging</option>
+          <option>Electricity</option>
+          <option>Transport</option>
+          <option>Maintenance</option>
+          <option>Equipment</option>
+          <option>Rent</option>
+          <option>Marketing</option>
+          <option>Internet & Phone</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div>
+        <label for="searchExpense">Search</label>
+        <input id="searchExpense" type="search" placeholder="Search description">
+      </div>
+    </div>
+
+    <div class="actions no-print" style="margin-bottom:15px">
+      <button class="secondary" type="button" id="clearFilters">Clear Filters</button>
+      <button type="button" id="printButton">Print / Save PDF</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Category</th>
+            <th>Description</th>
+            <th>Amount</th>
+            <th class="no-print">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="expenseList">
+          <tr><td colspan="5" class="empty">Loading expenses...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="muted" id="recordInfo"></p>
+  </section>
+
+  <footer>© 2026 Man Mohan Dairy · Business Management</footer>
+</main>
+
+<script>
+"use strict";
+
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+
+let expenses = [];
+let isAdmin = false;
+
+function money(value) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2
+  }).format(Number(value) || 0);
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#039;"
+  })[char]);
+}
+
+function localDate() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset();
+  return new Date(now.getTime() - offset * 60000)
+    .toISOString().slice(0, 10);
+}
+
+function showMessage(message, type = "success") {
+  $("message").textContent = message;
+  $("message").className = "message " + type;
+}
+
+function setDefaultDate() {
+  $("expenseDate").value = localDate();
+}
+
+async function checkAdmin() {
+  const { data: sessionData, error: sessionError } =
+    await db.auth.getSession();
+
+  if (sessionError || !sessionData.session) {
+    showMessage("Please sign in through the Admin Dashboard first.", "error");
+    $("expenseFormPanel").classList.add("hidden");
+    $("expenseList").innerHTML =
+      '<tr><td colspan="5" class="empty">Admin login required.</td></tr>';
+    return false;
+  }
+
+  const user = sessionData.session.user;
+
+  const { data, error } = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (error || !data) {
+    showMessage("This account is not authorised as an admin.", "error");
+    $("expenseFormPanel").classList.add("hidden");
+    return false;
+  }
+
+  isAdmin = true;
+  return true;
+}
+
+async function loadExpenses() {
+  if (!isAdmin) return;
+
+  $("expenseList").innerHTML =
+    '<tr><td colspan="5" class="empty">Loading...</td></tr>';
+
+  const { data, error } = await db
+    .from("business_expenses")
+    .select("id,category,amount,description,expense_date,created_at")
+    .order("expense_date", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(5000);
+
+  if (error) {
+    showMessage("Could not load expenses: " + error.message, "error");
+    $("expenseList").innerHTML =
+      '<tr><td colspan="5" class="empty">Unable to load records.</td></tr>';
+    return;
+  }
+
+  expenses = data || [];
+  renderExpenses();
+}
+
+function getFilteredExpenses() {
+  const from = $("filterFrom").value;
+  const to = $("filterTo").value;
+  const category = $("filterCategory").value;
+  const search = $("searchExpense").value.trim().toLowerCase();
+
+  return expenses.filter(item => {
+    if (from && item.expense_date < from) return false;
+    if (to && item.expense_date > to) return false;
+    if (category && item.category !== category) return false;
+
+    const text = (
+      (item.description || "") + " " + (item.category || "")
+    ).toLowerCase();
+
+    if (search && !text.includes(search)) return false;
+
+    return true;
+  });
+}
+
+function renderExpenses() {
+  const filtered = getFilteredExpenses();
+
+  const total = filtered.reduce(
+    (sum, item) => sum + Number(item.amount), 0
+  );
+
+  const month = localDate().slice(0, 7);
+
+  const monthlyTotal = expenses
+    .filter(item => item.expense_date.startsWith(month))
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+
+  $("totalExpense").textContent = money(total);
+  $("monthExpense").textContent = money(monthlyTotal);
+  $("recordCount").textContent = filtered.length;
+
+  if (!filtered.length) {
+    $("expenseList").innerHTML =
+      '<tr><td colspan="5" class="empty">No expense records found.</td></tr>';
+  } else {
+    $("expenseList").innerHTML = filtered.map(item => `
+      <tr>
+        <td>${escapeHTML(item.expense_date)}</td>
+        <td><span class="pill">${escapeHTML(item.category)}</span></td>
+        <td>${escapeHTML(item.description || "—")}</td>
+        <td><strong>${money(item.amount)}</strong></td>
+        <td class="no-print">
+          <div class="actions">
+            <button class="secondary" type="button"
+              data-edit="${item.id}">Edit</button>
+            <button class="danger" type="button"
+              data-delete="${item.id}">Delete</button>
+          </div>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  $("recordInfo").textContent =
+    `Showing ${filtered.length} of ${expenses.length} records.`;
+}
+
+function resetForm() {
+  $("expenseForm").reset();
+  $("expenseId").value = "";
+  $("formTitle").textContent = "Add New Expense";
+  $("saveButton").textContent = "Save Expense";
+  $("cancelEdit").classList.add("hidden");
+  setDefaultDate();
+}
+
+function editExpense(id) {
+  const item = expenses.find(row => String(row.id) === String(id));
+  if (!item) return;
+
+  $("expenseId").value = item.id;
+  $("category").value = item.category;
+  $("amount").value = item.amount;
+  $("expenseDate").value = item.expense_date;
+  $("description").value = item.description || "";
+
+  $("formTitle").textContent = "Edit Expense";
+  $("saveButton").textContent = "Update Expense";
+  $("cancelEdit").classList.remove("hidden");
+
+  $("expenseFormPanel").scrollIntoView({ behavior: "smooth" });
+}
+
+async function saveExpense(event) {
+  event.preventDefault();
+
+  if (!isAdmin) return;
+
+  const id = $("expenseId").value;
+  const amount = Number($("amount").value);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showMessage("Please enter a valid amount greater than zero.", "error");
+    return;
+  }
+
+  const payload = {
+    category: $("category").value,
+    amount,
+    expense_date: $("expenseDate").value,
+    description: $("description").value.trim() || null
+  };
+
+  if (!payload.category || !payload.expense_date) {
+    showMessage("Please complete all required fields.", "error");
+    return;
+  }
+
+  $("saveButton").disabled = true;
+  $("saveButton").textContent = "Saving...";
+
+  let result;
+
+  if (id) {
+    result = await db
+      .from("business_expenses")
+      .update(payload)
+      .eq("id", id);
+  } else {
+    payload.created_by = (await db.auth.getUser()).data.user.id;
+
+    result = await db
+      .from("business_expenses")
+      .insert(payload);
+  }
+
+  $("saveButton").disabled = false;
+  $("saveButton").textContent = id ? "Update Expense" : "Save Expense";
+
+  if (result.error) {
+    showMessage("Save failed: " + result.error.message, "error");
+    return;
+  }
+
+  showMessage(id ? "Expense updated successfully." : "Expense saved successfully.");
+  resetForm();
+  await loadExpenses();
+}
+
+async function deleteExpense(id) {
+  if (!isAdmin) return;
+
+  const item = expenses.find(row => String(row.id) === String(id));
+  if (!item) return;
+
+  if (!confirm("Delete this expense record? This cannot be undone.")) return;
+
+  const { error } = await db
+    .from("business_expenses")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    showMessage("Delete failed: " + error.message, "error");
+    return;
+  }
+
+  showMessage("Expense deleted successfully.");
+  await loadExpenses();
+}
+
+$("expenseForm").addEventListener("submit", saveExpense);
+
+$("cancelEdit").addEventListener("click", resetForm);
+
+$("expenseList").addEventListener("click", event => {
+  const editButton = event.target.closest("[data-edit]");
+  const deleteButton = event.target.closest("[data-delete]");
+
+  if (editButton) editExpense(editButton.dataset.edit);
+  if (deleteButton) deleteExpense(deleteButton.dataset.delete);
+});
+
+["filterFrom","filterTo","filterCategory","searchExpense"].forEach(id => {
+  $(id).addEventListener("input", renderExpenses);
+  $(id).addEventListener("change", renderExpenses);
+});
+
+$("clearFilters").addEventListener("click", () => {
+  $("filterFrom").value = "";
+  $("filterTo").value = "";
+  $("filterCategory").value = "";
+  $("searchExpense").value = "";
+  renderExpenses();
+});
+
+$("printButton").addEventListener("click", () => window.print());
+
+async function initialise() {
+  setDefaultDate();
+
+  const authorised = await checkAdmin();
+
+  if (authorised) {
+    await loadExpenses();
+  }
+}
+
+initialise();
+</script>
+
+</body>
+</html>
