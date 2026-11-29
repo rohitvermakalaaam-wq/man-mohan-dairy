@@ -5,7 +5,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stock History | Man Mohan Dairy</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f7f5;color:#193b2b;font-family:Arial,sans-serif}
@@ -25,35 +27,48 @@ th{background:#f1f6f2}
 .remove{color:#b47700;font-weight:bold}
 .order{color:#245db0;font-weight:bold}
 small{color:#68786e}
-button{padding:11px 16px;background:#174b35;color:white;border:0;border-radius:7px;font-weight:bold}
-#message{padding:12px;margin-top:12px;display:none;border-radius:8px}
+button{padding:11px 16px;background:#174b35;color:white;border:0;border-radius:7px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+#message{padding:12px;margin-top:12px;display:none;border-radius:8px;overflow-wrap:anywhere}
 </style>
 </head>
+
 <body>
-<header><h2>Man Mohan Dairy — Stock History</h2></header>
+
+<header>
+<h2>Man Mohan Dairy — Stock History</h2>
+</header>
+
 <main>
+
 <section class="panel">
 <h3>Stock Movement Overview</h3>
+
 <div class="stats">
 <div class="stat">Total Records<strong id="total">0</strong></div>
 <div class="stat">Stock Added<strong id="added">0</strong></div>
 <div class="stat">Stock Removed<strong id="removed">0</strong></div>
 <div class="stat">Order Deduction<strong id="deducted">0</strong></div>
 </div>
+
 <div id="message"></div>
 </section>
 
 <section class="panel">
 <h3>Movement Records</h3>
+
 <div class="filters">
-<input id="search" placeholder="Search product..." oninput="render()">
+<input id="search" type="search"
+placeholder="Search product..." oninput="render()">
+
 <select id="type" onchange="render()">
 <option value="">All Movement Types</option>
-<option>Stock Added</option>
-<option>Stock Removed</option>
-<option>Order Deduction</option>
+<option value="Stock Added">Stock Added</option>
+<option value="Stock Removed">Stock Removed</option>
+<option value="Order Deduction">Order Deduction</option>
 </select>
 </div>
+
 <div class="table-wrap">
 <table>
 <thead>
@@ -67,120 +82,202 @@ button{padding:11px 16px;background:#174b35;color:white;border:0;border-radius:7
 <th>Order ID</th>
 </tr>
 </thead>
+
 <tbody id="records">
 <tr><td colspan="7">Loading...</td></tr>
 </tbody>
 </table>
 </div>
+
 <p><small>Showing the latest 500 records.</small></p>
-<button onclick="loadHistory()">Refresh History</button>
+
+<button id="refreshButton" onclick="loadHistory()">
+Refresh History
+</button>
+
 </section>
 </main>
 
 <script>
-const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY="sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
-const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let historyRows=[];
+const SUPABASE_URL =
+"https://cscjphfjksvskdvcwrmk.supabase.co";
 
-function escapeHTML(value){
- return String(value??"").replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- })[c]);
+const SUPABASE_KEY =
+"sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+
+const db = supabase.createClient(
+SUPABASE_URL,
+SUPABASE_KEY
+);
+
+let historyRows = [];
+let adminVerified = false;
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+        "&":"&amp;",
+        "<":"&lt;",
+        ">":"&gt;",
+        '"':"&quot;",
+        "'":"&#39;"
+    })[c]);
 }
 
-function message(text,error=false){
- const el=document.getElementById("message");
- el.style.display="block";
- el.style.background=error?"#fde8e7":"#e4f5e9";
- el.style.color=error?"#a12620":"#176b37";
- el.textContent=text;
+function message(text,error=false) {
+    const el = document.getElementById("message");
+
+    el.style.display = "block";
+    el.style.background = error ? "#fde8e7" : "#e4f5e9";
+    el.style.color = error ? "#a12620" : "#176b37";
+    el.textContent = text;
 }
 
-async function init(){
- const {data:{session},error}=await db.auth.getSession();
- if(error||!session){
-  message("Please login through the Admin Panel first.",true);
-  document.getElementById("records").innerHTML=
-   '<tr><td colspan="7">Admin login required.</td></tr>';
-  return;
- }
+async function init() {
+    const {data:{session},error} =
+        await db.auth.getSession();
 
- const {data:admin,error:adminError}=await db
-  .from("admin_users").select("user_id")
-  .eq("user_id",session.user.id).maybeSingle();
+    if (error || !session) {
+        message("Please login through the Admin Panel first.",true);
 
- if(adminError||!admin){
-  message("Access denied. Admin account required.",true);
-  return;
- }
- await loadHistory();
+        document.getElementById("records").innerHTML =
+            '<tr><td colspan="7">Admin login required.</td></tr>';
+
+        return;
+    }
+
+    const {data:admin,error:adminError} = await db
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id",session.user.id)
+        .maybeSingle();
+
+    if (adminError || !admin) {
+        message("Access denied. Admin account required.",true);
+
+        document.getElementById("records").innerHTML =
+            '<tr><td colspan="7">Admin access required.</td></tr>';
+
+        return;
+    }
+
+    adminVerified = true;
+    await loadHistory();
 }
 
-async function loadHistory(){
- document.getElementById("records").innerHTML=
-  '<tr><td colspan="7">Loading...</td></tr>';
+async function loadHistory() {
+    if (!adminVerified) return;
 
- const {data,error}=await db
-  .from("stock_movements")
-  .select("*")
-  .order("created_at",{ascending:false})
-  .limit(500);
+    const button = document.getElementById("refreshButton");
 
- if(error){
-  message("Could not load history: "+error.message,true);
-  document.getElementById("records").innerHTML=
-   '<tr><td colspan="7">Unable to load records.</td></tr>';
-  return;
- }
+    button.disabled = true;
+    button.textContent = "Refreshing...";
 
- historyRows=data||[];
- updateStats();
- render();
+    document.getElementById("records").innerHTML =
+        '<tr><td colspan="7">Loading records...</td></tr>';
+
+    try {
+        const {data,error} = await db
+            .from("stock_movements")
+            .select("*")
+            .order("created_at",{ascending:false})
+            .limit(500);
+
+        if (error) throw error;
+
+        historyRows = data || [];
+
+        updateStats();
+        render();
+
+        message("Stock history loaded successfully.");
+
+    } catch(error) {
+        message("Could not load history: " + error.message,true);
+
+        document.getElementById("records").innerHTML =
+            '<tr><td colspan="7">Unable to load records.</td></tr>';
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Refresh History";
+    }
 }
 
-function updateStats(){
- document.getElementById("total").textContent=historyRows.length;
- document.getElementById("added").textContent=
-  historyRows.filter(x=>x.movement_type==="Stock Added").length;
- document.getElementById("removed").textContent=
-  historyRows.filter(x=>x.movement_type==="Stock Removed").length;
- document.getElementById("deducted").textContent=
-  historyRows.filter(x=>x.movement_type==="Order Deduction").length;
+function updateStats() {
+    document.getElementById("total").textContent =
+        historyRows.length;
+
+    document.getElementById("added").textContent =
+        historyRows.filter(x =>
+            x.movement_type === "Stock Added"
+        ).length;
+
+    document.getElementById("removed").textContent =
+        historyRows.filter(x =>
+            x.movement_type === "Stock Removed"
+        ).length;
+
+    document.getElementById("deducted").textContent =
+        historyRows.filter(x =>
+            x.movement_type === "Order Deduction"
+        ).length;
 }
 
-function render(){
- const search=document.getElementById("search").value.toLowerCase();
- const type=document.getElementById("type").value;
+function render() {
+    const search =
+        document.getElementById("search").value.toLowerCase();
 
- const rows=historyRows.filter(x=>
-  (x.product_name||"").toLowerCase().includes(search) &&
-  (!type||x.movement_type===type)
- );
+    const type =
+        document.getElementById("type").value;
 
- if(!rows.length){
-  document.getElementById("records").innerHTML=
-   '<tr><td colspan="7">No stock records found.</td></tr>';
-  return;
- }
+    const rows = historyRows.filter(x =>
+        (x.product_name || "").toLowerCase().includes(search) &&
+        (!type || x.movement_type === type)
+    );
 
- document.getElementById("records").innerHTML=rows.map(x=>{
-  let cls=x.movement_type==="Stock Added"?"add":
-   x.movement_type==="Order Deduction"?"order":"remove";
+    if (!rows.length) {
+        document.getElementById("records").innerHTML =
+            '<tr><td colspan="7">No stock records found.</td></tr>';
+        return;
+    }
 
-  return `<tr>
-   <td>${escapeHTML(new Date(x.created_at).toLocaleString())}</td>
-   <td>${escapeHTML(x.product_name)}</td>
-   <td class="${cls}">${escapeHTML(x.movement_type)}</td>
-   <td>${Number(x.quantity)}</td>
-   <td>${Number(x.previous_stock)}</td>
-   <td>${Number(x.new_stock)}</td>
-   <td>${x.order_id===null?"—":escapeHTML(x.order_id)}</td>
-  </tr>`;
- }).join("");
+    document.getElementById("records").innerHTML =
+        rows.map(x => {
+
+            let cls = "remove";
+
+            if (x.movement_type === "Stock Added") {
+                cls = "add";
+            } else if (x.movement_type === "Order Deduction") {
+                cls = "order";
+            }
+
+            const date = x.created_at
+                ? new Date(x.created_at).toLocaleString()
+                : "—";
+
+            return `
+            <tr>
+                <td>${escapeHTML(date)}</td>
+                <td>${escapeHTML(x.product_name)}</td>
+                <td class="${cls}">
+                    ${escapeHTML(x.movement_type)}
+                </td>
+                <td>${Number(x.quantity)}</td>
+                <td>${Number(x.previous_stock)}</td>
+                <td>${Number(x.new_stock)}</td>
+                <td>
+                    ${x.order_id == null
+                        ? "—"
+                        : escapeHTML(x.order_id)}
+                </td>
+            </tr>
+            `;
+        }).join("");
 }
 
 init();
 </script>
+
 </body>
 </html>
