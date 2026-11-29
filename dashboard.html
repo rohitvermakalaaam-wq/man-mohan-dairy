@@ -1,45 +1,52 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#174b35">
-  <title>My Dashboard | Man Mohan Dairy</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}
-    header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-    header h1{font-size:21px;margin:0}
-    header a{color:white;text-decoration:none}
-    .wrap{max-width:1050px;margin:25px auto;padding:0 15px}
-    .welcome{margin-bottom:20px}
-    .welcome h2{margin:0 0 5px}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
-    .card{background:white;padding:20px;border-radius:13px;margin-bottom:18px;box-shadow:0 3px 14px #0000000c}
-    .card h2{font-size:19px;margin:0 0 16px;color:#174b35}
-    label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
-    input,textarea{width:100%;padding:12px;border:1px solid #ccd7cf;border-radius:8px;font-size:15px}
-    textarea{min-height:75px;resize:vertical}
-    button{border:0;border-radius:8px;padding:11px 16px;background:#174b35;color:white;font-weight:600;cursor:pointer;margin-top:12px}
-    button.secondary{background:#e8f0eb;color:#174b35}
-    button:disabled{opacity:.5;cursor:not-allowed}
-    .muted{color:#718078;font-size:13px}
-    .notice{padding:12px;background:#edf5ef;border-radius:8px;margin:8px 0}
-    .order{border:1px solid #e1e9e3;padding:14px;border-radius:9px;margin:10px 0}
-    .status{display:inline-block;background:#edf5ef;color:#174b35;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold}
-    .table-wrap{overflow-x:auto}
-    table{width:100%;border-collapse:collapse;min-width:550px}
-    th,td{text-align:left;padding:12px;border-bottom:1px solid #e7ece8;font-size:14px}
-    th{background:#f5f8f5}
-    .empty{color:#78847c;padding:15px 0}
-    .error{color:#b42318;background:#fff0ee;padding:10px;border-radius:8px}
-    .success{color:#176b38;background:#edf8ef;padding:10px;border-radius:8px}
-    footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
-    @media(max-width:600px){header{padding:15px}.wrap{margin:16px auto}.card{padding:16px}}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174b35">
+<title>My Dashboard | Man Mohan Dairy</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}
+header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:21px;margin:0}
+header a{color:white;text-decoration:none}
+.wrap{max-width:1050px;margin:25px auto;padding:0 15px}
+.welcome{margin-bottom:20px}
+.welcome h2{margin:0 0 5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.card{background:white;padding:20px;border-radius:13px;margin-bottom:18px;box-shadow:0 3px 14px #0000000c}
+.card h2{font-size:19px;margin:0 0 16px;color:#174b35}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+input,textarea{width:100%;padding:12px;border:1px solid #ccd7cf;border-radius:8px;font-size:15px}
+textarea{min-height:75px;resize:vertical}
+button{border:0;border-radius:8px;padding:11px 16px;background:#174b35;color:white;font-weight:600;cursor:pointer;margin-top:12px}
+button.secondary{background:#e8f0eb;color:#174b35}
+button:disabled{opacity:.5;cursor:not-allowed}
+.muted{color:#718078;font-size:13px}
+.notice{padding:12px;background:#edf5ef;border-radius:8px;margin:8px 0}
+.order{border:1px solid #e1e9e3;padding:14px;border-radius:9px;margin:10px 0}
+.status{display:inline-block;background:#edf5ef;color:#174b35;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:550px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid #e7ece8;font-size:14px}
+th{background:#f5f8f5}
+.empty{color:#78847c;padding:15px 0}
+.error{color:#b42318;background:#fff0ee;padding:10px;border-radius:8px}
+.success{color:#176b38;background:#edf8ef;padding:10px;border-radius:8px}
+footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
+.tracking-link{color:#174b35}
+@media(max-width:600px){
+ header{padding:15px}
+ .wrap{margin:16px auto}
+ .card{padding:16px}
+}
+</style>
 </head>
+
 <body>
 
 <header>
@@ -52,6 +59,7 @@
 </header>
 
 <main class="wrap">
+
   <section class="welcome">
     <h2>My Dashboard</h2>
     <div class="muted" id="userEmail">Checking account...</div>
@@ -60,9 +68,12 @@
   <div id="pageMessage"></div>
 
   <div class="grid">
+
     <section class="card">
       <h2>My Profile</h2>
+
       <form id="profileForm">
+
         <label for="fullName">Full Name</label>
         <input id="fullName" required maxlength="100">
 
@@ -81,8 +92,10 @@
         <label for="pincode">PIN Code</label>
         <input id="pincode" maxlength="10">
 
-        <button type="submit">Save Profile</button>
+        <button type="submit" id="profileSaveButton">Save Profile</button>
+
         <div id="profileMessage" aria-live="polite"></div>
+
       </form>
     </section>
 
@@ -92,10 +105,12 @@
         <p class="empty">Loading notifications...</p>
       </div>
     </section>
+
   </div>
 
   <section class="card">
     <h2>My Orders</h2>
+
     <div class="table-wrap">
       <table>
         <thead>
@@ -106,8 +121,11 @@
             <th>Status</th>
           </tr>
         </thead>
+
         <tbody id="ordersList">
-          <tr><td colspan="4" class="empty">Loading orders...</td></tr>
+          <tr>
+            <td colspan="4" class="empty">Loading orders...</td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -115,31 +133,42 @@
 
   <section class="card">
     <h2>Live Order Tracking</h2>
+
     <div id="orderTracking">
       <p class="empty">Loading tracking information...</p>
     </div>
-    <p class="muted">Order status updates appear here when the store updates your order.</p>
+
+    <p class="muted">
+      Delivery updates will appear here when your order is updated.
+    </p>
   </section>
 
   <section class="card">
     <h2>Order History & Invoices</h2>
+
     <div id="invoiceHistory">
       <p class="empty">Loading order history...</p>
     </div>
   </section>
+
 </main>
 
 <footer>© Man Mohan Dairy. All rights reserved.</footer>
 
 <script>
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let currentUser = null;
 let currentOrders = [];
 let orderItemsByOrder = {};
+let customerDeliveries = {};
+
+let ordersChannel = null;
+let notificationsChannel = null;
+let deliveriesChannel = null;
 
 function el(id) {
   return document.getElementById(id);
@@ -160,14 +189,21 @@ function money(value) {
 }
 
 function showMessage(id, message, type) {
-  el(id).innerHTML = `<p class="${type}">${escapeHTML(message)}</p>`;
+  el(id).innerHTML =
+    `<p class="${type}">${escapeHTML(message)}</p>`;
 }
 
 function formatDate(value) {
   if (!value) return "—";
+
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("en-IN");
+
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString("en-IN");
 }
+
+/* LOGIN */
 
 async function checkLogin() {
   const { data, error } = await db.auth.getSession();
@@ -178,9 +214,14 @@ async function checkLogin() {
   }
 
   currentUser = data.session.user;
-  el("userEmail").textContent = currentUser.email || "Customer account";
+
+  el("userEmail").textContent =
+    currentUser.email || "Customer account";
+
   return true;
 }
+
+/* PROFILE */
 
 async function loadProfile() {
   const { data, error } = await db
@@ -207,6 +248,10 @@ async function loadProfile() {
 el("profileForm").addEventListener("submit", async event => {
   event.preventDefault();
 
+  const button = el("profileSaveButton");
+  button.disabled = true;
+  button.textContent = "Saving...";
+
   const profile = {
     user_id: currentUser.id,
     full_name: el("fullName").value.trim(),
@@ -218,16 +263,28 @@ el("profileForm").addEventListener("submit", async event => {
     updated_at: new Date().toISOString()
   };
 
-  const { error } = await db
-    .from("customer_profiles")
-    .upsert(profile, { onConflict: "user_id" });
+  try {
+    const { error } = await db
+      .from("customer_profiles")
+      .upsert(profile, { onConflict: "user_id" });
 
-  if (error) {
+    if (error) throw error;
+
+    showMessage(
+      "profileMessage",
+      "Profile saved successfully.",
+      "success"
+    );
+
+  } catch (error) {
     showMessage("profileMessage", error.message, "error");
-  } else {
-    showMessage("profileMessage", "Profile saved successfully.", "success");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Save Profile";
   }
 });
+
+/* NOTIFICATIONS */
 
 async function loadNotifications() {
   const { data, error } = await db
@@ -243,7 +300,7 @@ async function loadNotifications() {
     return;
   }
 
-  if (!data || data.length === 0) {
+  if (!data || !data.length) {
     el("notifications").innerHTML =
       '<p class="empty">No notifications yet.</p>';
     return;
@@ -258,22 +315,7 @@ async function loadNotifications() {
   `).join("");
 }
 
-function renderOrderTracking(orders) {
-  if (!orders.length) {
-    el("orderTracking").innerHTML =
-      '<p class="empty">You have no orders to track yet.</p>';
-    return;
-  }
-
-  el("orderTracking").innerHTML = orders.slice(0, 5).map(order => `
-    <div class="order">
-      <strong>Order #${escapeHTML(order.id)}</strong>
-      <p>Status: <span class="status">${escapeHTML(order.status || "Pending")}</span></p>
-      <p class="muted">Placed: ${formatDate(order.created_at)}</p>
-      <p>Total: <strong>${money(order.total_amount)}</strong></p>
-    </div>
-  `).join("");
-}
+/* ORDERS */
 
 async function loadOrders() {
   const { data, error } = await db
@@ -285,10 +327,13 @@ async function loadOrders() {
   if (error) {
     el("ordersList").innerHTML =
       `<tr><td colspan="4" class="error">${escapeHTML(error.message)}</td></tr>`;
+
     el("orderTracking").innerHTML =
       `<p class="error">${escapeHTML(error.message)}</p>`;
+
     el("invoiceHistory").innerHTML =
       `<p class="error">${escapeHTML(error.message)}</p>`;
+
     return;
   }
 
@@ -303,22 +348,148 @@ async function loadOrders() {
         <td>#${escapeHTML(order.id)}</td>
         <td>${formatDate(order.created_at)}</td>
         <td>${money(order.total_amount)}</td>
-        <td><span class="status">${escapeHTML(order.status || "Pending")}</span></td>
+        <td>
+          <span class="status">
+            ${escapeHTML(order.status || "Pending")}
+          </span>
+        </td>
       </tr>
     `).join("");
   }
 
-  renderOrderTracking(currentOrders);
-
-  // Important: load order history after orders are fetched.
-  await loadOrderHistory(currentOrders);
+  await Promise.all([
+    loadCustomerDeliveries(),
+    loadOrderHistory(currentOrders)
+  ]);
 }
+
+/* CUSTOMER DELIVERY TRACKING */
+
+async function loadCustomerDeliveries() {
+  const container = el("orderTracking");
+
+  if (!currentOrders.length) {
+    customerDeliveries = {};
+    renderOrderTracking();
+    return;
+  }
+
+  const orderIds = currentOrders.map(order => order.id);
+
+  const { data, error } = await db
+    .from("deliveries")
+    .select(`
+      id,
+      order_id,
+      delivery_person,
+      delivery_phone,
+      delivery_status,
+      delivery_note,
+      assigned_at,
+      out_for_delivery_at,
+      delivered_at,
+      updated_at
+    `)
+    .in("order_id", orderIds);
+
+  if (error) {
+    container.innerHTML =
+      `<p class="error">Delivery tracking unavailable: ${escapeHTML(error.message)}</p>`;
+    return;
+  }
+
+  customerDeliveries = {};
+
+  (data || []).forEach(delivery => {
+    customerDeliveries[String(delivery.order_id)] = delivery;
+  });
+
+  renderOrderTracking();
+}
+
+function renderOrderTracking() {
+  const container = el("orderTracking");
+
+  if (!currentOrders.length) {
+    container.innerHTML =
+      '<p class="empty">You have no orders to track yet.</p>';
+    return;
+  }
+
+  container.innerHTML = currentOrders.slice(0, 10).map(order => {
+    const delivery = customerDeliveries[String(order.id)];
+
+    const status = delivery?.delivery_status || "Not Assigned";
+
+    return `
+      <div class="order">
+
+        <strong>Order #${escapeHTML(order.id)}</strong>
+
+        <p>
+          Order Status:
+          <span class="status">
+            ${escapeHTML(order.status || "Pending")}
+          </span>
+        </p>
+
+        <p>
+          Delivery Status:
+          <span class="status">${escapeHTML(status)}</span>
+        </p>
+
+        ${
+          delivery?.delivery_person
+          ? `<p><b>Delivery Person:</b> ${escapeHTML(delivery.delivery_person)}</p>`
+          : ""
+        }
+
+        ${
+          delivery?.delivery_phone
+          ? `<p><b>Delivery Phone:</b>
+              <a class="tracking-link"
+                 href="tel:${escapeHTML(delivery.delivery_phone)}">
+                ${escapeHTML(delivery.delivery_phone)}
+              </a>
+            </p>`
+          : ""
+        }
+
+        ${
+          delivery?.delivery_note
+          ? `<p><b>Delivery Note:</b> ${escapeHTML(delivery.delivery_note)}</p>`
+          : ""
+        }
+
+        <p class="muted">
+          Assigned: ${formatDate(delivery?.assigned_at)}
+        </p>
+
+        <p class="muted">
+          Out for Delivery: ${formatDate(delivery?.out_for_delivery_at)}
+        </p>
+
+        <p class="muted">
+          Delivered: ${formatDate(delivery?.delivered_at)}
+        </p>
+
+        <p class="muted">
+          Order placed: ${formatDate(order.created_at)}
+        </p>
+
+      </div>
+    `;
+  }).join("");
+}
+
+/* ORDER HISTORY AND INVOICES */
 
 async function loadOrderHistory(orders) {
   const container = el("invoiceHistory");
 
   if (!orders.length) {
-    container.innerHTML = '<p class="empty">No order history available yet.</p>';
+    container.innerHTML =
+      '<p class="empty">No order history available yet.</p>';
     return;
   }
 
@@ -342,21 +513,34 @@ async function loadOrderHistory(orders) {
     if (!orderItemsByOrder[item.order_id]) {
       orderItemsByOrder[item.order_id] = [];
     }
+
     orderItemsByOrder[item.order_id].push(item);
   });
 
   container.innerHTML = orders.map(order => {
     const items = orderItemsByOrder[order.id] || [];
-    const hasItems = items.length > 0;
 
     return `
       <div class="order">
         <strong>Order #${escapeHTML(order.id)}</strong>
+
         <p class="muted">${formatDate(order.created_at)}</p>
-        <p>Status: <span class="status">${escapeHTML(order.status || "Pending")}</span></p>
+
+        <p>
+          Status:
+          <span class="status">
+            ${escapeHTML(order.status || "Pending")}
+          </span>
+        </p>
+
         <p>Total: <strong>${money(order.total_amount)}</strong></p>
-        <p class="muted">${hasItems ? items.length + " item(s)" : "Item details unavailable"}</p>
-        <button ${hasItems ? "" : "disabled"}
+
+        <p class="muted">
+          ${items.length ? items.length + " item(s)" : "Item details unavailable"}
+        </p>
+
+        <button
+          ${items.length ? "" : "disabled"}
           onclick="printOrderInvoice('${escapeHTML(order.id)}')">
           Print / Save Invoice as PDF
         </button>
@@ -365,8 +549,13 @@ async function loadOrderHistory(orders) {
   }).join("");
 }
 
+/* PRINT INVOICE */
+
 function printOrderInvoice(orderId) {
-  const order = currentOrders.find(item => String(item.id) === String(orderId));
+  const order = currentOrders.find(
+    item => String(item.id) === String(orderId)
+  );
+
   const items = orderItemsByOrder[orderId] || [];
 
   if (!order || !items.length) {
@@ -374,7 +563,11 @@ function printOrderInvoice(orderId) {
     return;
   }
 
-  const customerName = el("fullName").value.trim() || currentUser.email || "Customer";
+  const customerName =
+    el("fullName").value.trim() ||
+    currentUser.email ||
+    "Customer";
+
   const address = [
     el("addressLine").value,
     el("area").value,
@@ -405,6 +598,7 @@ function printOrderInvoice(orderId) {
     <head>
       <title>Invoice - Order ${escapeHTML(order.id)}</title>
       <meta name="viewport" content="width=device-width, initial-scale=1">
+
       <style>
         body{font-family:Arial,sans-serif;color:#222;padding:25px}
         h1{color:#174b35}
@@ -416,27 +610,43 @@ function printOrderInvoice(orderId) {
         @media print{button{display:none}}
       </style>
     </head>
+
     <body>
       <h1>Man Mohan Dairy</h1>
       <p>Customer Invoice</p>
+
       <div class="line"></div>
+
       <p><strong>Invoice / Order No:</strong> #${escapeHTML(order.id)}</p>
       <p><strong>Date:</strong> ${formatDate(order.created_at)}</p>
       <p><strong>Customer:</strong> ${escapeHTML(customerName)}</p>
       <p><strong>Email:</strong> ${escapeHTML(currentUser.email || "")}</p>
       <p><strong>Address:</strong> ${escapeHTML(address || "Not provided")}</p>
+
       <table>
         <thead>
           <tr>
-            <th>Product</th><th>Unit</th><th>Qty</th><th>Price</th><th>Amount</th>
+            <th>Product</th>
+            <th>Unit</th>
+            <th>Qty</th>
+            <th>Price</th>
+            <th>Amount</th>
           </tr>
         </thead>
+
         <tbody>${rows}</tbody>
       </table>
-      <div class="total">Grand Total: ${money(order.total_amount)}</div>
+
+      <div class="total">
+        Grand Total: ${money(order.total_amount)}
+      </div>
+
       <p>Order Status: ${escapeHTML(order.status || "Pending")}</p>
+
       <div class="line"></div>
+
       <p>Thank you for choosing Man Mohan Dairy!</p>
+
       <button onclick="window.print()">Print / Save as PDF</button>
     </body>
     </html>
@@ -445,10 +655,26 @@ function printOrderInvoice(orderId) {
   invoiceWindow.document.close();
 }
 
+/* REALTIME UPDATES */
+
 function subscribeToOrderUpdates() {
-  db.channel("customer-orders-" + currentUser.id)
+
+  if (ordersChannel) {
+    db.removeChannel(ordersChannel);
+  }
+
+  if (notificationsChannel) {
+    db.removeChannel(notificationsChannel);
+  }
+
+  if (deliveriesChannel) {
+    db.removeChannel(deliveriesChannel);
+  }
+
+  ordersChannel = db
+    .channel("customer-orders-" + currentUser.id)
     .on("postgres_changes", {
-      event: "UPDATE",
+      event: "*",
       schema: "public",
       table: "orders",
       filter: "customer_id=eq." + currentUser.id
@@ -458,7 +684,8 @@ function subscribeToOrderUpdates() {
     })
     .subscribe();
 
-  db.channel("customer-notifications-" + currentUser.id)
+  notificationsChannel = db
+    .channel("customer-notifications-" + currentUser.id)
     .on("postgres_changes", {
       event: "INSERT",
       schema: "public",
@@ -468,7 +695,20 @@ function subscribeToOrderUpdates() {
       loadNotifications();
     })
     .subscribe();
+
+  deliveriesChannel = db
+    .channel("customer-deliveries-" + currentUser.id)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "deliveries"
+    }, () => {
+      loadCustomerDeliveries();
+    })
+    .subscribe();
 }
+
+/* LOGOUT */
 
 async function logout() {
   const { error } = await db.auth.signOut();
@@ -481,8 +721,11 @@ async function logout() {
   window.location.href = "account.html";
 }
 
+/* INITIALIZE DASHBOARD */
+
 async function initDashboard() {
   const loggedIn = await checkLogin();
+
   if (!loggedIn) return;
 
   await Promise.all([
@@ -496,5 +739,6 @@ async function initDashboard() {
 
 initDashboard();
 </script>
+
 </body>
 </html>
