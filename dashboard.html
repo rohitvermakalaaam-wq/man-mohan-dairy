@@ -716,3 +716,15 @@ async function initDashboard() {
   const loggedIn = await checkLogin();
 
   if (!log
+  if (!loggedIn) return;
+
+  await Promise.all([
+    loadProfile(),
+    loadNotifications(),
+    loadOrders()
+  ]);
+
+  subscribeToOrderUpdates();
+}
+
+document.addEventListener("DOMContentLoaded", initDashboard);
