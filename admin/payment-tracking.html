@@ -1,0 +1,380 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#174b35">
+  <title>Payment Tracking | Man Mohan Dairy</title>
+
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}
+    header{background:#174b35;color:white;padding:20px 5%;display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+    header h1{font-size:22px;margin:0}
+    header p{font-size:12px;margin:5px 0 0;color:#d7e7dc}
+    a{color:inherit}
+    .back{background:#fff;color:#174b35;padding:10px 14px;border-radius:7px;text-decoration:none;font-weight:bold;font-size:13px}
+    main{max-width:1200px;margin:25px auto;padding:0 16px}
+    .panel{background:#fff;border:1px solid #e1e9e2;border-radius:12px;padding:20px;margin-bottom:20px}
+    .panel h2{font-size:19px;margin:0 0 16px;color:#174b35}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px}
+    .stat{background:#fff;border:1px solid #e1e9e2;border-radius:12px;padding:18px}
+    .stat span{font-size:13px;color:#68786d;display:block;margin-bottom:9px}
+    .stat strong{font-size:25px;color:#174b35}
+    .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:16px}
+    input,select{width:100%;padding:11px;border:1px solid #d4ded6;border-radius:7px;font-size:14px;background:white}
+    button{border:0;border-radius:7px;padding:10px 14px;background:#174b35;color:white;font-weight:bold;cursor:pointer}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;min-width:760px}
+    th,td{padding:13px 11px;border-bottom:1px solid #e8eee9;text-align:left;font-size:13px}
+    th{background:#f4f8f4;color:#405548}
+    .status{display:inline-block;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:bold}
+    .paid{background:#e0f3e5;color:#176334}
+    .pending{background:#fff0d5;color:#895800}
+    .other{background:#edf0ee;color:#536159}
+    .actions{display:flex;gap:7px;align-items:center}
+    .actions select{min-width:105px;padding:8px}
+    .actions button{padding:8px 10px;font-size:12px}
+    .message{padding:12px;border-radius:8px;margin-bottom:15px;display:none;font-size:14px}
+    .success{display:block;background:#e4f5e8;color:#176334}
+    .error{display:block;background:#fde8e8;color:#a12626}
+    .muted{color:#718078;font-size:13px}
+    .empty{text-align:center;padding:25px;color:#718078}
+    .login{max-width:420px;margin:70px auto;background:white;padding:25px;border-radius:12px;border:1px solid #e1e9e2}
+    .login h2{color:#174b35}
+    .login label{display:block;font-size:13px;margin:14px 0 6px}
+    .login button{width:100%;margin-top:16px}
+    footer{text-align:center;color:#87938b;font-size:12px;padding:20px}
+    @media(max-width:650px){
+      header{padding:17px}
+      header h1{font-size:19px}
+      .filters{grid-template-columns:1fr}
+      .panel{padding:15px}
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h1>Man Mohan Dairy</h1>
+    <p>Admin · Customer Payment Tracking</p>
+  </div>
+  <a class="back" href="index.html">← Admin Dashboard</a>
+</header>
+
+<section id="loginSection" class="login">
+  <h2>Admin Login</h2>
+  <p class="muted">Sign in with your authorised admin account.</p>
+
+  <form id="loginForm">
+    <label for="email">Email Address</label>
+    <input id="email" type="email" required autocomplete="username">
+
+    <label for="password">Password</label>
+    <input id="password" type="password" required autocomplete="current-password">
+
+    <button type="submit" id="loginButton">Sign In</button>
+  </form>
+  <p id="loginMessage" class="muted"></p>
+</section>
+
+<main id="paymentApp" hidden>
+  <div id="message" class="message" role="status"></div>
+
+  <section class="stats">
+    <article class="stat">
+      <span>Total Orders</span>
+      <strong id="totalOrders">0</strong>
+    </article>
+    <article class="stat">
+      <span>Payment Received</span>
+      <strong id="receivedAmount">₹0</strong>
+    </article>
+    <article class="stat">
+      <span>Payment Pending</span>
+      <strong id="pendingAmount">₹0</strong>
+    </article>
+    <article class="stat">
+      <span>Paid Orders</span>
+      <strong id="paidOrders">0</strong>
+    </article>
+  </section>
+
+  <section class="panel">
+    <h2>Payment Records</h2>
+    <div class="filters">
+      <input id="searchInput" type="search" placeholder="Search order ID or customer ID">
+      <select id="statusFilter">
+        <option value="all">All Payments</option>
+        <option value="pending">Pending</option>
+        <option value="paid">Paid</option>
+      </select>
+      <select id="methodFilter">
+        <option value="all">All Payment Methods</option>
+        <option value="cod">Cash on Delivery</option>
+        <option value="online">Online</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Order ID</th>
+            <th>Customer ID</th>
+            <th>Order Date</th>
+            <th>Order Status</th>
+            <th>Payment Method</th>
+            <th>Amount</th>
+            <th>Payment Status</th>
+            <th>Update Payment</th>
+          </tr>
+        </thead>
+        <tbody id="paymentRows">
+          <tr><td colspan="8" class="empty">Loading payment records...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">
+      Payment status updates are administrative records only. This page does not collect or process online payments.
+    </p>
+  </section>
+</main>
+
+<footer>© 2026 Man Mohan Dairy</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let allOrders = [];
+let currentUser = null;
+
+const $ = id => document.getElementById(id);
+const money = value => "₹" + Number(value || 0).toLocaleString("en-IN", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
+function showMessage(message, type = "success") {
+  const el = $("message");
+  el.textContent = message;
+  el.className = "message " + type;
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function paymentStatus(value) {
+  return String(value || "pending").toLowerCase();
+}
+
+function isPaid(order) {
+  return paymentStatus(order.payment_status) === "paid";
+}
+
+async function checkAdmin(user) {
+  const {data,error} = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id",user.id)
+    .maybeSingle();
+
+  if(error) throw error;
+  if(!data) throw new Error("This account is not authorised as an admin.");
+}
+
+async function loadOrders() {
+  $("paymentRows").innerHTML =
+    '<tr><td colspan="8" class="empty">Loading...</td></tr>';
+
+  const {data,error} = await db
+    .from("orders")
+    .select("id,customer_id,total_amount,status,created_at,payment_method,payment_status")
+    .order("created_at",{ascending:false})
+    .limit(2000);
+
+  if(error) throw error;
+
+  allOrders = data || [];
+  renderPayments();
+}
+
+function renderPayments() {
+  const search = $("searchInput").value.trim().toLowerCase();
+  const status = $("statusFilter").value;
+  const method = $("methodFilter").value;
+
+  const filtered = allOrders.filter(order => {
+    const payment = paymentStatus(order.payment_status);
+    const paymentMethod = String(order.payment_method || "cod").toLowerCase();
+
+    const matchesSearch =
+      String(order.id).toLowerCase().includes(search) ||
+      String(order.customer_id || "").toLowerCase().includes(search);
+
+    const matchesStatus = status === "all" || payment === status;
+    const matchesMethod = method === "all" ||
+      (method === "cod" && paymentMethod === "cod") ||
+      (method === "online" && paymentMethod !== "cod");
+
+    return matchesSearch && matchesStatus && matchesMethod;
+  });
+
+  const paid = allOrders.filter(isPaid);
+  const pending = allOrders.filter(order => !isPaid(order));
+
+  $("totalOrders").textContent = allOrders.length;
+  $("receivedAmount").textContent =
+    money(paid.reduce((sum,order) => sum + Number(order.total_amount || 0),0));
+  $("pendingAmount").textContent =
+    money(pending.reduce((sum,order) => sum + Number(order.total_amount || 0),0));
+  $("paidOrders").textContent = paid.length;
+
+  if(!filtered.length) {
+    $("paymentRows").innerHTML =
+      '<tr><td colspan="8" class="empty">No payment records found.</td></tr>';
+    return;
+  }
+
+  $("paymentRows").innerHTML = filtered.map(order => {
+    const paidStatus = isPaid(order);
+    const payment = paymentStatus(order.payment_status);
+    const method = String(order.payment_method || "cod").toUpperCase();
+    const date = order.created_at
+      ? new Date(order.created_at).toLocaleDateString("en-IN")
+      : "—";
+
+    return `
+      <tr>
+        <td>#${escapeHTML(order.id)}</td>
+        <td>${escapeHTML(order.customer_id || "—")}</td>
+        <td>${date}</td>
+        <td>${escapeHTML(order.status || "—")}</td>
+        <td>${escapeHTML(method)}</td>
+        <td>${money(order.total_amount)}</td>
+        <td>
+          <span class="status ${paidStatus ? "paid" : (payment === "pending" ? "pending" : "other")}">
+            ${escapeHTML(payment.toUpperCase())}
+          </span>
+        </td>
+        <td>
+          <div class="actions">
+            <select id="payment-${escapeHTML(order.id)}">
+              <option value="pending" ${payment === "pending" ? "selected" : ""}>Pending</option>
+              <option value="paid" ${payment === "paid" ? "selected" : ""}>Paid</option>
+            </select>
+            <button type="button" data-update-id="${escapeHTML(order.id)}">
+              Save
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  $("paymentRows").querySelectorAll("[data-update-id]").forEach(button => {
+    button.addEventListener("click", () => {
+      updatePayment(button.dataset.updateId,button);
+    });
+  });
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g,char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[char]));
+}
+
+async function updatePayment(orderId,button) {
+  const select = $("payment-" + orderId);
+  const newStatus = select.value;
+
+  if(!["paid","pending"].includes(newStatus)) return;
+
+  if(!confirm("Update payment status for Order #" + orderId + " to " + newStatus.toUpperCase() + "?")) {
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Saving...";
+
+  try {
+    const {data,error} = await db
+      .from("orders")
+      .update({payment_status:newStatus})
+      .eq("id",orderId)
+      .select("id,payment_status")
+      .single();
+
+    if(error) throw error;
+    if(!data) throw new Error("Payment record was not updated.");
+
+    const order = allOrders.find(item => String(item.id) === String(orderId));
+    if(order) order.payment_status = data.payment_status;
+
+    renderPayments();
+    showMessage("Payment status updated for Order #" + orderId + ".");
+  } catch(error) {
+    showMessage(error.message || "Unable to update payment status.","error");
+    button.disabled = false;
+    button.textContent = "Save";
+  }
+}
+
+async function openAdmin(user) {
+  currentUser = user;
+  await checkAdmin(user);
+
+  $("loginSection").hidden = true;
+  $("paymentApp").hidden = false;
+  await loadOrders();
+}
+
+$("loginForm").addEventListener("submit",async event => {
+  event.preventDefault();
+  $("loginButton").disabled = true;
+  $("loginButton").textContent = "Signing in...";
+  $("loginMessage").textContent = "";
+
+  try {
+    const {data,error} = await db.auth.signInWithPassword({
+      email:$("email").value.trim(),
+      password:$("password").value
+    });
+    if(error) throw error;
+    await openAdmin(data.user);
+  } catch(error) {
+    $("loginMessage").textContent = error.message || "Login failed.";
+    $("loginButton").disabled = false;
+    $("loginButton").textContent = "Sign In";
+  }
+});
+
+$("searchInput").addEventListener("input",renderPayments);
+$("statusFilter").addEventListener("change",renderPayments);
+$("methodFilter").addEventListener("change",renderPayments);
+
+async function initialise() {
+  try {
+    const {data,error} = await db.auth.getSession();
+    if(error) throw error;
+
+    if(data.session) {
+      await openAdmin(data.session.user);
+    }
+  } catch(error) {
+    $("loginMessage").textContent = error.message || "Unable to load admin session.";
+    $("loginSection").hidden = false;
+    $("paymentApp").hidden = true;
+  }
+}
+
+initialise();
+</script>
+</body>
+</html>
