@@ -1,0 +1,300 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174b35">
+<title>Customer Reports | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f4;color:#20352a;font-family:Arial,sans-serif}
+header{background:#174b35;color:white;padding:20px}
+header h1{margin:0 0 6px;font-size:23px}
+header p{margin:0;color:#d9e9df;font-size:13px}
+.container{max-width:1150px;margin:24px auto;padding:0 16px}
+nav{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:20px}
+nav a{background:white;color:#174b35;text-decoration:none;padding:10px 13px;border-radius:8px;font-size:13px;border:1px solid #dce6de}
+.panel{background:white;border:1px solid #e1e9e2;border-radius:12px;padding:18px;margin-bottom:18px}
+input{width:100%;padding:12px;border:1px solid #ccd9ce;border-radius:8px;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.card{background:white;border:1px solid #e1e9e2;border-radius:12px;padding:17px}
+.card small{color:#687a6e;font-size:13px}
+.card strong{display:block;font-size:23px;margin-top:10px;color:#174b35;overflow-wrap:anywhere}
+h2{font-size:19px;margin:0 0 15px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid #edf1ed;font-size:13px}
+th{background:#f5f8f5;color:#496050}
+button{border:0;border-radius:7px;padding:9px 12px;background:#174b35;color:white;cursor:pointer}
+.secondary{background:#e8f0e9;color:#174b35}
+.muted{font-size:13px;color:#718075;line-height:1.5}
+#message{font-size:14px;margin:12px 0;color:#a33}
+.customer-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:15px}
+.detail{background:#f5f8f5;padding:12px;border-radius:8px;font-size:13px}
+.detail strong{display:block;margin-top:5px;overflow-wrap:anywhere}
+#historyPanel[hidden]{display:none}
+@media(max-width:650px){.cards{grid-template-columns:1fr 1fr}.card strong{font-size:19px}}
+@media(max-width:420px){.cards{grid-template-columns:1fr}.customer-details{grid-template-columns:1fr}}
+@media print{nav,button,#searchInput{display:none!important}.container{margin:10px auto}}
+</style>
+</head>
+<body>
+<header>
+<h1>Customer Reports</h1>
+<p>Man Mohan Dairy · Customer Activity & Order History</p>
+</header>
+
+<div class="container">
+<nav>
+<a href="index.html">Admin Dashboard</a>
+<a href="orders.html">Orders</a>
+<a href="profit-loss.html">Profit & Loss</a>
+<a href="expenses.html">Expenses</a>
+</nav>
+
+<section class="panel">
+<h2>Search Customers</h2>
+<input id="searchInput" type="search" placeholder="Search by customer name, email or phone...">
+<p class="muted">Search customers using the available profile details.</p>
+<div id="message"></div>
+</section>
+
+<section class="cards">
+<div class="card"><small>Total Customers</small><strong id="customerCount">0</strong></div>
+<div class="card"><small>Total Delivered Sales</small><strong id="deliveredSales">₹0</strong></div>
+<div class="card"><small>Total Orders</small><strong id="orderCount">0</strong></div>
+</section>
+
+<section class="panel">
+<h2>Customer List</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Customer</th>
+<th>Phone</th>
+<th>Total Orders</th>
+<th>Delivered Sales</th>
+<th>Pending Orders</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="customerRows">
+<tr><td colspan="6">Loading customers...</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="panel" id="historyPanel" hidden>
+<h2 id="historyTitle">Customer Order History</h2>
+<div class="customer-details" id="customerDetails"></div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Order ID</th>
+<th>Date</th>
+<th>Amount</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody id="historyRows"></tbody>
+</table>
+</div>
+<br>
+<button class="secondary" id="closeHistory">Close History</button>
+</section>
+</div>
+
+<script>
+const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY="sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let customers=[];
+let orders=[];
+let profiles=[];
+
+const el=id=>document.getElementById(id);
+const money=value=>Number(value||0).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
+
+function safe(value){
+return String(value??"").replace(/[&<>"']/g,char=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+}[char]));
+}
+
+function dateText(value){
+if(!value)return "—";
+const date=new Date(value);
+return isNaN(date.getTime())?"—":date.toLocaleDateString("en-IN");
+}
+
+function showMessage(text,error=true){
+el("message").textContent=text;
+el("message").style.color=error?"#a33":"#16834b";
+}
+
+async function init(){
+const {data:{session},error:sessionError}=await db.auth.getSession();
+
+if(sessionError||!session){
+showMessage("Please log in through the Admin Dashboard first.");
+el("customerRows").innerHTML='<tr><td colspan="6">Admin login required.</td></tr>';
+return;
+}
+
+const {data:admin,error:adminError}=await db
+.from("admin_users").select("user_id")
+.eq("user_id",session.user.id).maybeSingle();
+
+if(adminError||!admin){
+showMessage("Admin access required.");
+el("customerRows").innerHTML='<tr><td colspan="6">Authorised admin account required.</td></tr>';
+return;
+}
+
+await loadData();
+}
+
+async function loadData(){
+showMessage("Loading customer information...",false);
+
+const [customerResult,orderResult,profileResult]=await Promise.all([
+db.from("customer_profiles").select("*"),
+db.from("orders").select("id,customer_id,total_amount,status,created_at").order("created_at",{ascending:false}),
+db.from("customer_profiles").select("*")
+]);
+
+if(customerResult.error||orderResult.error||profileResult.error){
+const errors=[
+customerResult.error&&"Customers: "+customerResult.error.message,
+orderResult.error&&"Orders: "+orderResult.error.message,
+profileResult.error&&"Profiles: "+profileResult.error.message
+].filter(Boolean);
+showMessage(errors.join(" | "));
+return;
+}
+
+customers=customerResult.data||[];
+orders=orderResult.data||[];
+profiles=profileResult.data||[];
+
+render();
+showMessage("Customer reports loaded.",false);
+}
+
+function profileFor(customerId){
+return profiles.find(profile=>profile.id===customerId)||
+profiles.find(profile=>profile.user_id===customerId)||null;
+}
+
+function customerName(customerId,profile){
+return profile?.full_name||profile?.name||profile?.customer_name||"Customer";
+}
+
+function customerPhone(profile){
+return profile?.phone||profile?.phone_number||"—";
+}
+
+function customerEmail(profile){
+return profile?.email||"—";
+}
+
+function customerAddress(profile){
+return profile?.address||"—";
+}
+
+function ordersFor(customerId){
+return orders.filter(order=>order.customer_id===customerId);
+}
+
+function delivered(order){
+return String(order.status||"").toLowerCase()==="delivered";
+}
+
+function pending(order){
+return !["delivered","cancelled","canceled"].includes(String(order.status||"").toLowerCase());
+}
+
+function render(){
+const query=el("searchInput").value.trim().toLowerCase();
+
+const rows=customers.filter(profile=>{
+const name=customerName(profile.user_id||profile.id,profile).toLowerCase();
+const phone=customerPhone(profile).toLowerCase();
+const email=customerEmail(profile).toLowerCase();
+return name.includes(query)||phone.includes(query)||email.includes(query);
+});
+
+const allDelivered=orders.filter(delivered);
+el("customerCount").textContent=customers.length;
+el("deliveredSales").textContent=money(allDelivered.reduce((sum,o)=>sum+Number(o.total_amount||0),0));
+el("orderCount").textContent=orders.length;
+
+if(!rows.length){
+el("customerRows").innerHTML='<tr><td colspan="6">No matching customers found.</td></tr>';
+return;
+}
+
+el("customerRows").innerHTML=rows.map(profile=>{
+const id=profile.user_id||profile.id;
+const customerOrders=ordersFor(id);
+const sales=customerOrders.filter(delivered).reduce((sum,o)=>sum+Number(o.total_amount||0),0);
+const pendingCount=customerOrders.filter(pending).length;
+
+return `<tr>
+<td><strong>${safe(customerName(id,profile))}</strong></td>
+<td>${safe(customerPhone(profile))}</td>
+<td>${customerOrders.length}</td>
+<td>${money(sales)}</td>
+<td>${pendingCount}</td>
+<td><button data-customer-id="${safe(id)}">View History</button></td>
+</tr>`;
+}).join("");
+
+el("customerRows").querySelectorAll("button[data-customer-id]").forEach(button=>{
+button.addEventListener("click",()=>showHistory(button.dataset.customerId));
+});
+}
+
+function showHistory(customerId){
+const profile=profileFor(customerId);
+const customerOrders=ordersFor(customerId);
+
+el("historyPanel").hidden=false;
+el("historyTitle").textContent=customerName(customerId,profile)+" — Order History";
+
+el("customerDetails").innerHTML=`
+<div class="detail">Customer Name<strong>${safe(customerName(customerId,profile))}</strong></div>
+<div class="detail">Phone<strong>${safe(customerPhone(profile))}</strong></div>
+<div class="detail">Email<strong>${safe(customerEmail(profile))}</strong></div>
+<div class="detail">Address<strong>${safe(customerAddress(profile))}</strong></div>
+<div class="detail">Total Orders<strong>${customerOrders.length}</strong></div>
+<div class="detail">Delivered Sales<strong>${money(customerOrders.filter(delivered).reduce((sum,o)=>sum+Number(o.total_amount||0),0))}</strong></div>`;
+
+if(!customerOrders.length){
+el("historyRows").innerHTML='<tr><td colspan="4">No orders found for this customer.</td></tr>';
+}else{
+el("historyRows").innerHTML=customerOrders.map(order=>`
+<tr>
+<td>#${safe(order.id)}</td>
+<td>${dateText(order.created_at)}</td>
+<td>${money(order.total_amount)}</td>
+<td>${safe(order.status||"Unknown")}</td>
+</tr>`).join("");
+}
+
+el("historyPanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+el("searchInput").addEventListener("input",render);
+el("closeHistory").addEventListener("click",()=>el("historyPanel").hidden=true);
+
+init();
+</script>
+</body>
+</html>
