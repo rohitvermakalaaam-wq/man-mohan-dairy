@@ -23,9 +23,10 @@ input,select,textarea,button{width:100%;padding:11px;border:1px solid #ccd8cf;bo
 textarea{min-height:75px;resize:vertical}
 button{background:#174b35;color:white;border:0;font-weight:bold;cursor:pointer}
 button.secondary{background:#e6eee8;color:#174b35}
+button.small{width:auto;padding:7px 10px;font-size:12px}
 button:disabled{opacity:.6;cursor:not-allowed}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:650px}
+table{width:100%;border-collapse:collapse;min-width:700px}
 th,td{padding:12px;border-bottom:1px solid #e5ece6;text-align:left;font-size:14px}
 th{background:#f0f5f1}
 .notice{padding:12px;border-radius:7px;margin-bottom:14px;display:none;overflow-wrap:anywhere}
@@ -36,7 +37,13 @@ th{background:#f0f5f1}
 .empty{text-align:center;padding:22px;color:#6b786f}
 #loginBox{max-width:420px;margin:60px auto}
 .status{font-size:12px;color:#6b786f}
-@media(max-width:500px){header{padding:16px}.panel{padding:13px}}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.toolbar button{width:auto}
+@media(max-width:500px){
+ header{padding:16px}
+ .panel{padding:13px}
+ .toolbar button{width:100%}
+}
 </style>
 </head>
 <body>
@@ -150,6 +157,7 @@ th{background:#f0f5f1}
 
     <div class="panel">
       <h3>Payment History</h3>
+
       <div class="grid">
         <div>
           <label for="historyFarmer">Filter by Farmer</label>
@@ -159,7 +167,12 @@ th{background:#f0f5f1}
         </div>
       </div>
 
-      <br>
+      <div class="toolbar">
+        <button type="button" class="secondary" id="exportButton">
+          Export Payment History CSV
+        </button>
+      </div>
+
       <div class="table-wrap">
         <table>
           <thead>
@@ -169,13 +182,15 @@ th{background:#f0f5f1}
               <th>Amount</th>
               <th>Method</th>
               <th>Reference</th>
+              <th>Receipt</th>
             </tr>
           </thead>
           <tbody id="historyRows">
-            <tr><td colspan="5" class="empty">Loading...</td></tr>
+            <tr><td colspan="6" class="empty">Loading...</td></tr>
           </tbody>
         </table>
       </div>
+
       <p class="status" id="historyCount"></p>
     </div>
 
@@ -253,7 +268,8 @@ async function fetchAll(table, columns, orderColumn = "id") {
 }
 
 async function checkAdmin() {
-  const { data: { session }, error: sessionError } = await db.auth.getSession();
+  const { data: { session }, error: sessionError } =
+    await db.auth.getSession();
 
   if (sessionError) throw sessionError;
 
@@ -351,8 +367,10 @@ async function loadData() {
     ]);
 
     milkRecords = milk;
+
     paymentRecords = payments.sort((a, b) => {
-      const dateCompare = String(b.payment_date || "").localeCompare(String(a.payment_date || ""));
+      const dateCompare = String(b.payment_date || "")
+        .localeCompare(String(a.payment_date || ""));
       return dateCompare || Number(b.id || 0) - Number(a.id || 0);
     });
 
@@ -396,7 +414,6 @@ function buildFarmerBalances() {
     return map.get(key);
   }
 
-  // Include every supplier, even if no transactions exist yet.
   supplierRecords.forEach(supplier => {
     const entry = getEntry({
       farmer_id: supplier.id,
@@ -443,7 +460,9 @@ function renderAll() {
         <tr>
           <td>
             ${escapeHTML(f.farmer_name)}
-            ${f.is_active === false ? '<br><span class="status">Inactive farmer</span>' : ""}
+            ${f.is_active === false
+              ? '<br><span class="status">Inactive farmer</span>'
+              : ""}
           </td>
           <td>${money(f.milkValue)}</td>
           <td>${money(f.paid)}</td>
@@ -481,14 +500,20 @@ function updateFarmerBalance() {
     : "Select a farmer to see pending balance.";
 }
 
-function renderHistory() {
+/* PAYMENT HISTORY */
+
+function getFilteredPayments() {
   const selected = $("historyFarmer").value;
 
-  let records = paymentRecords;
+  if (!selected) return paymentRecords;
 
-  if (selected) {
-    records = records.filter(r => farmerKey(r) === selected);
-  }
+  return paymentRecords.filter(record =>
+    farmerKey(record) === selected
+  );
+}
+
+function renderHistory() {
+  const records = getFilteredPayments();
 
   $("historyRows").innerHTML = records.length
     ? records.map(r => `
@@ -498,16 +523,253 @@ function renderHistory() {
           <td>${money(r.amount)}</td>
           <td>${escapeHTML(r.payment_method)}</td>
           <td>${escapeHTML(r.reference_number || "—")}</td>
+          <td>
+            <button
+              type="button"
+              class="small"
+              onclick="printReceipt(${Number(r.id)})">
+              Print Receipt
+            </button>
+          </td>
         </tr>
       `).join("")
-    : '<tr><td colspan="5" class="empty">No payment records found.</td></tr>';
+    : '<tr><td colspan="6" class="empty">No payment records found.</td></tr>';
 
   $("historyCount").textContent =
     records.length + " payment record(s)";
 }
 
-$("farmerSelect").addEventListener("change", updateFarmerBalance);
-$("historyFarmer").addEventListener("change", renderHistory);
+/* PRINTABLE PAYMENT RECEIPT */
+
+function printReceipt(paymentId) {
+  const payment = paymentRecords.find(
+    record => Number(record.id) === Number(paymentId)
+  );
+
+  if (!payment) {
+    notice("Payment record not found.", "error");
+    return;
+  }
+
+  const receiptNumber = "MMD-FP-" + payment.id;
+  const printWindow = window.open("", "_blank", "width=750,height=800");
+
+  if (!printWindow) {
+    notice("Receipt window was blocked. Please allow pop-ups for this website.", "warning");
+    return;
+  }
+
+  const receiptHTML = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Payment Receipt ${escapeHTML(receiptNumber)}</title>
+      <style>
+        body{
+          font-family:Arial,sans-serif;
+          color:#20352a;
+          padding:30px;
+          max-width:650px;
+          margin:20px auto;
+        }
+        .receipt{
+          border:2px solid #174b35;
+          border-radius:12px;
+          padding:25px;
+        }
+        .brand{
+          text-align:center;
+          border-bottom:2px solid #174b35;
+          padding-bottom:16px;
+        }
+        .brand h1{color:#174b35;margin:0 0 7px}
+        .brand p{margin:4px 0;color:#66776c}
+        .receipt-title{text-align:center;margin:22px 0}
+        .row{
+          display:flex;
+          justify-content:space-between;
+          gap:15px;
+          padding:12px 0;
+          border-bottom:1px solid #e2e9e3;
+        }
+        .row span:first-child{color:#66776c}
+        .amount{
+          background:#edf5ef;
+          padding:16px;
+          margin-top:18px;
+          text-align:center;
+          border-radius:8px;
+        }
+        .amount strong{
+          display:block;
+          font-size:27px;
+          color:#174b35;
+          margin-top:7px;
+        }
+        .footer{
+          text-align:center;
+          margin-top:25px;
+          color:#66776c;
+          font-size:13px;
+        }
+        .print-button{
+          display:block;
+          margin:20px auto;
+          padding:12px 25px;
+          background:#174b35;
+          color:white;
+          border:0;
+          border-radius:6px;
+          cursor:pointer;
+        }
+        @media print{
+          body{margin:0;padding:10px}
+          .print-button{display:none}
+        }
+      </style>
+    </head>
+    <body>
+      <div class="receipt">
+        <div class="brand">
+          <h1>Man Mohan Dairy</h1>
+          <p>Farmer Payment Receipt</p>
+        </div>
+
+        <div class="receipt-title">
+          <h2>PAYMENT RECEIPT</h2>
+          <p>${escapeHTML(receiptNumber)}</p>
+        </div>
+
+        <div class="row">
+          <span>Receipt Number</span>
+          <strong>${escapeHTML(receiptNumber)}</strong>
+        </div>
+
+        <div class="row">
+          <span>Payment Date</span>
+          <strong>${escapeHTML(payment.payment_date || "—")}</strong>
+        </div>
+
+        <div class="row">
+          <span>Farmer Name</span>
+          <strong>${escapeHTML(payment.farmer_name || "—")}</strong>
+        </div>
+
+        <div class="row">
+          <span>Payment Method</span>
+          <strong>${escapeHTML(payment.payment_method || "—")}</strong>
+        </div>
+
+        <div class="row">
+          <span>Reference Number</span>
+          <strong>${escapeHTML(payment.reference_number || "—")}</strong>
+        </div>
+
+        <div class="row">
+          <span>Notes</span>
+          <strong>${escapeHTML(payment.notes || "—")}</strong>
+        </div>
+
+        <div class="amount">
+          Payment Amount
+          <strong>${money(payment.amount)}</strong>
+        </div>
+
+        <div class="footer">
+          <p>This receipt confirms that the above payment has been recorded.</p>
+          <p>Thank you · Man Mohan Dairy</p>
+        </div>
+      </div>
+
+      <button class="print-button" onclick="window.print()">
+        Print Receipt
+      </button>
+    </body>
+    </html>
+  `;
+
+  printWindow.document.open();
+  printWindow.document.write(receiptHTML);
+  printWindow.document.close();
+  printWindow.focus();
+}
+
+/* CSV EXPORT */
+
+function csvCell(value) {
+  let text = String(value ?? "");
+
+  // Prevent spreadsheet formula injection.
+  if (/^[\s]*[=+\-@]/.test(text)) {
+    text = "'" + text;
+  }
+
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function exportPaymentCSV() {
+  const records = getFilteredPayments();
+
+  if (!records.length) {
+    notice("There are no payment records to export.", "warning");
+    return;
+  }
+
+  const rows = [
+    [
+      "Receipt Number",
+      "Payment Date",
+      "Farmer Name",
+      "Amount",
+      "Payment Method",
+      "Reference Number",
+      "Notes"
+    ],
+    ...records.map(record => [
+      "MMD-FP-" + record.id,
+      record.payment_date,
+      record.farmer_name,
+      Number(record.amount || 0).toFixed(2),
+      record.payment_method,
+      record.reference_number,
+      record.notes
+    ])
+  ];
+
+  const csv = "\uFEFF" + rows
+    .map(row => row.map(csvCell).join(","))
+    .join("\r\n");
+
+  const blob = new Blob([csv], {
+    type: "text/csv;charset=utf-8;"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  const selected = $("historyFarmer").value;
+  const selectedFarmer = balances.find(f => f.key === selected);
+
+  const filename = selectedFarmer
+    ? "farmer-payments-" +
+      selectedFarmer.farmer_name.trim().replace(/[^a-z0-9]+/gi, "-") +
+      ".csv"
+    : "man-mohan-dairy-all-farmer-payments.csv";
+
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+
+  notice("Payment history CSV export started.");
+}
+
+/* SAVE PAYMENT */
 
 $("paymentForm").addEventListener("submit", async event => {
   event.preventDefault();
@@ -543,7 +805,8 @@ $("paymentForm").addEventListener("submit", async event => {
     if (!confirm(message)) return;
   }
 
-  const { data: { user }, error: userError } = await db.auth.getUser();
+  const { data: { user }, error: userError } =
+    await db.auth.getUser();
 
   if (userError || !user) {
     notice("Your admin session has expired. Please login again.", "error");
@@ -566,9 +829,11 @@ $("paymentForm").addEventListener("submit", async event => {
   $("saveButton").textContent = "Saving Payment...";
 
   try {
-    const { error } = await db
+    const { data: savedPayment, error } = await db
       .from("farmer_payments")
-      .insert(payment);
+      .insert(payment)
+      .select("id")
+      .single();
 
     if (error) throw error;
 
@@ -584,7 +849,10 @@ $("paymentForm").addEventListener("submit", async event => {
 
     updateFarmerBalance();
 
-    notice("Farmer payment saved successfully.");
+    notice(
+      "Payment saved successfully. Receipt number: MMD-FP-" +
+      savedPayment.id
+    );
 
   } catch (error) {
     notice("Payment could not be saved: " + error.message, "error");
@@ -594,6 +862,10 @@ $("paymentForm").addEventListener("submit", async event => {
     $("saveButton").textContent = "Save Payment";
   }
 });
+
+$("farmerSelect").addEventListener("change", updateFarmerBalance);
+$("historyFarmer").addEventListener("change", renderHistory);
+$("exportButton").addEventListener("click", exportPaymentCSV);
 
 initialise().catch(error => {
   $("loginBox").style.display = "block";
