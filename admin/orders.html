@@ -1,0 +1,535 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174b35">
+<title>Order Management | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f4;color:#26352c;font-family:Arial,sans-serif}
+header{background:#174b35;color:white;padding:18px 22px}
+header h2{margin:0 0 12px}
+nav{display:flex;gap:16px;flex-wrap:wrap}
+nav a{color:white;text-decoration:none;font-size:14px}
+main{max-width:1200px;margin:25px auto;padding:0 15px}
+.card,.stat{background:white;border:1px solid #e4ebe5;border-radius:12px;padding:18px;margin-bottom:18px}
+h3{margin:0 0 15px;color:#174b35}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:20px}
+.stat{margin:0}
+.stat span{font-size:13px;color:#68786d}
+.stat strong{display:block;font-size:25px;color:#174b35;margin-top:9px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
+label{display:block;font-size:13px;font-weight:bold;margin-bottom:7px}
+input,select{width:100%;padding:11px;border:1px solid #d5ded7;border-radius:8px;background:white;font-size:14px}
+button{padding:10px 14px;border:0;border-radius:8px;background:#174b35;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#64746a}
+button.danger{background:#b42318}
+button:disabled{opacity:.5;cursor:not-allowed}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:750px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #e9eeea;font-size:14px;vertical-align:top}
+th{background:#f4f8f4;color:#415348}
+.empty{text-align:center;color:#78847c;padding:22px}
+.message{margin:12px 0;font-size:14px;overflow-wrap:anywhere}
+.error{color:#b42318}
+.success{color:#167447}
+.muted{font-size:12px;color:#748078}
+.pill{display:inline-block;border-radius:20px;padding:5px 9px;background:#edf2ee;color:#415348;font-size:12px;font-weight:bold}
+.pending{background:#fff3cd;color:#805b00}
+.confirmed{background:#dcecff;color:#174b80}
+.delivered{background:#dcf5e5;color:#17653b}
+.cancelled{background:#fee4e2;color:#a11c17}
+.order-id{font-weight:bold;color:#174b35}
+.customer-name{font-weight:bold}
+.order-actions{display:flex;gap:7px;flex-wrap:wrap;min-width:180px}
+.detail-list{margin:0;padding-left:18px}
+.detail-list li{margin:5px 0}
+.order-total{font-weight:bold;color:#174b35}
+#loading{padding:25px;text-align:center;color:#64746a}
+@media(max-width:600px){
+ header{padding:16px}
+ .card,.stat{padding:14px}
+ .stat strong{font-size:21px}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h2>Man Mohan Dairy — Order Management</h2>
+<nav>
+<a href="index.html">Dashboard</a>
+<a href="milk-stock.html">Milk Stock</a>
+<a href="farmer-management.html">Farmers</a>
+<a href="products.html">Products</a>
+</nav>
+</header>
+
+<main>
+
+<div class="stats">
+ <div class="stat"><span>Total Orders</span><strong id="totalOrders">—</strong></div>
+ <div class="stat"><span>Pending</span><strong id="pendingOrders">—</strong></div>
+ <div class="stat"><span>Confirmed</span><strong id="confirmedOrders">—</strong></div>
+ <div class="stat"><span>Delivered</span><strong id="deliveredOrders">—</strong></div>
+</div>
+
+<section class="card">
+<h3>Find Orders</h3>
+<div class="filters">
+ <div>
+  <label for="search">Search Order / Customer</label>
+  <input id="search" type="search" placeholder="Order ID or customer name">
+ </div>
+ <div>
+  <label for="statusFilter">Order Status</label>
+  <select id="statusFilter">
+   <option value="">All Statuses</option>
+   <option value="Pending">Pending</option>
+   <option value="Confirmed">Confirmed</option>
+   <option value="Delivered">Delivered</option>
+   <option value="Cancelled">Cancelled</option>
+  </select>
+ </div>
+ <div>
+  <label for="paymentFilter">Payment Status</label>
+  <select id="paymentFilter">
+   <option value="">All Payments</option>
+   <option value="Pending">Pending</option>
+   <option value="Paid">Paid</option>
+   <option value="Failed">Failed</option>
+   <option value="Refunded">Refunded</option>
+  </select>
+ </div>
+ <div>
+  <label for="dateFilter">Order Date</label>
+  <input id="dateFilter" type="date">
+ </div>
+ <div>
+  <button id="resetFilters" class="secondary" type="button">Reset Filters</button>
+  <button id="refreshOrders" type="button">Refresh</button>
+ </div>
+</div>
+<p id="message" class="message"></p>
+</section>
+
+<section class="card">
+<h3>Orders</h3>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+ <th>Order</th>
+ <th>Customer</th>
+ <th>Items</th>
+ <th>Amount</th>
+ <th>Payment</th>
+ <th>Status</th>
+ <th>Update</th>
+</tr>
+</thead>
+<tbody id="ordersBody">
+<tr><td colspan="7" id="loading">Loading orders...</td></tr>
+</tbody>
+</table>
+</div>
+<p class="muted">Orders are loaded in pages. Customer information is retrieved from customer_profiles.</p>
+</section>
+
+</main>
+
+<script>
+const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY="sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const $=id=>document.getElementById(id);
+let orders=[];
+let customerMap={};
+let itemMap={};
+let busyOrders=new Set();
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+ })[c]);
+}
+
+function money(value){
+ return "₹"+Number(value||0).toLocaleString("en-IN",{
+  minimumFractionDigits:2,
+  maximumFractionDigits:2
+ });
+}
+
+function dateKey(value){
+ const d=new Date(value);
+ if(Number.isNaN(d.getTime()))return "";
+ return [
+  d.getFullYear(),
+  String(d.getMonth()+1).padStart(2,"0"),
+  String(d.getDate()).padStart(2,"0")
+ ].join("-");
+}
+
+function showMessage(text,type="error"){
+ $("message").className="message "+type;
+ $("message").textContent=text;
+}
+
+async function checkAdmin(){
+ const {data:{session},error}=await db.auth.getSession();
+
+ if(error||!session){
+  location.href="index.html";
+  return false;
+ }
+
+ const {data,error:adminError}=await db
+  .from("admin_users")
+  .select("user_id")
+  .eq("user_id",session.user.id)
+  .maybeSingle();
+
+ if(adminError||!data){
+  alert("Admin access required.");
+  await db.auth.signOut();
+  location.href="index.html";
+  return false;
+ }
+
+ return true;
+}
+
+async function fetchAll(table,columns,orderColumn){
+ const pageSize=1000;
+ let result=[];
+ let start=0;
+
+ while(true){
+  const {data,error}=await db.from(table)
+   .select(columns)
+   .order(orderColumn,{ascending:false})
+   .range(start,start+pageSize-1);
+
+  if(error)throw error;
+
+  const batch=data||[];
+  result=result.concat(batch);
+
+  if(batch.length<pageSize)break;
+  start+=pageSize;
+ }
+
+ return result;
+}
+
+async function loadOrders(){
+ const loaded=await fetchAll(
+  "orders",
+  "id,customer_id,total_amount,status,created_at,delivery_instructions,payment_method,payment_status",
+  "created_at"
+ );
+
+ orders=loaded;
+
+ await Promise.all([
+  loadCustomers(),
+  loadOrderItems()
+ ]);
+}
+
+async function loadCustomers(){
+ customerMap={};
+
+ const ids=[...new Set(orders.map(o=>o.customer_id).filter(Boolean))];
+
+ for(let i=0;i<ids.length;i+=500){
+  const batch=ids.slice(i,i+500);
+
+  const {data,error}=await db.from("customer_profiles")
+   .select("user_id,full_name,phone,address_line,area,city,pincode")
+   .in("user_id",batch);
+
+  if(error){
+   console.warn("Customer profiles unavailable:",error.message);
+   continue;
+  }
+
+  (data||[]).forEach(c=>{
+   customerMap[c.user_id]=c;
+  });
+ }
+}
+
+async function loadOrderItems(){
+ itemMap={};
+
+ const ids=orders.map(o=>o.id);
+
+ for(let i=0;i<ids.length;i+=500){
+  const batch=ids.slice(i,i+500);
+
+  const {data,error}=await db.from("order_items")
+   .select("id,order_id,product_id,product_name,unit,quantity,unit_price,line_total")
+   .in("order_id",batch);
+
+  if(error)throw error;
+
+  (data||[]).forEach(item=>{
+   if(!itemMap[item.order_id])itemMap[item.order_id]=[];
+   itemMap[item.order_id].push(item);
+  });
+ }
+}
+
+function statusClass(status){
+ const value=String(status||"").toLowerCase();
+ if(value==="pending")return "pending";
+ if(value==="confirmed")return "confirmed";
+ if(value==="delivered")return "delivered";
+ if(value==="cancelled")return "cancelled";
+ return "";
+}
+
+function getFilteredOrders(){
+ const search=$("search").value.trim().toLowerCase();
+ const status=$("statusFilter").value;
+ const payment=$("paymentFilter").value;
+ const date=$("dateFilter").value;
+
+ return orders.filter(order=>{
+  const customer=customerMap[order.customer_id]||{};
+  const searchable=[
+   order.id,
+   customer.full_name,
+   customer.phone
+  ].join(" ").toLowerCase();
+
+  return (!search||searchable.includes(search))&&
+   (!status||order.status===status)&&
+   (!payment||order.payment_status===payment)&&
+   (!date||dateKey(order.created_at)===date);
+ });
+}
+
+function renderStats(){
+ $("totalOrders").textContent=orders.length.toLocaleString("en-IN");
+ $("pendingOrders").textContent=orders.filter(o=>o.status==="Pending").length.toLocaleString("en-IN");
+ $("confirmedOrders").textContent=orders.filter(o=>o.status==="Confirmed").length.toLocaleString("en-IN");
+ $("deliveredOrders").textContent=orders.filter(o=>o.status==="Delivered").length.toLocaleString("en-IN");
+}
+
+function renderOrders(){
+ const rows=getFilteredOrders();
+
+ if(!rows.length){
+  $("ordersBody").innerHTML=
+   '<tr><td colspan="7" class="empty">No orders found.</td></tr>';
+  return;
+ }
+
+ $("ordersBody").innerHTML=rows.map(order=>{
+  const customer=customerMap[order.customer_id]||{};
+  const items=itemMap[order.id]||[];
+
+  const address=[
+   customer.address_line,
+   customer.area,
+   customer.city,
+   customer.pincode
+  ].filter(Boolean).join(", ");
+
+  const itemHTML=items.length
+   ?`<ul class="detail-list">${items.map(item=>`
+      <li>
+       ${escapeHTML(item.product_name)}
+       × ${Number(item.quantity||0)}
+       <span class="muted">${escapeHTML(item.unit||"")}</span>
+       — ${money(item.line_total)}
+      </li>
+     `).join("")}</ul>`
+   :'<span class="muted">No items found</span>';
+
+  const pending=order.status==="Pending";
+  const confirmed=order.status==="Confirmed";
+  const isBusy=busyOrders.has(String(order.id));
+
+  let actions="";
+
+  if(pending){
+   actions=`
+    <button onclick="updateStatus(${Number(order.id)},'Confirmed')" ${isBusy?"disabled":""}>Confirm</button>
+    <button class="danger" onclick="cancelOrder(${Number(order.id)})" ${isBusy?"disabled":""}>Cancel</button>
+   `;
+  }else if(confirmed){
+   actions=`
+    <button onclick="updateStatus(${Number(order.id)},'Delivered')" ${isBusy?"disabled":""}>Mark Delivered</button>
+   `;
+  }else{
+   actions='<span class="muted">No action available</span>';
+  }
+
+  return `
+   <tr>
+    <td>
+     <div class="order-id">#${escapeHTML(order.id)}</div>
+     <div class="muted">${escapeHTML(new Date(order.created_at).toLocaleString("en-IN"))}</div>
+    </td>
+    <td>
+     <div class="customer-name">${escapeHTML(customer.full_name||"Customer details unavailable")}</div>
+     <div>${escapeHTML(customer.phone||"Phone unavailable")}</div>
+     <div class="muted">${escapeHTML(address||"Address unavailable")}</div>
+     ${order.delivery_instructions
+      ?`<div class="muted">Instructions: ${escapeHTML(order.delivery_instructions)}</div>`
+      :""}
+    </td>
+    <td>${itemHTML}</td>
+    <td class="order-total">${money(order.total_amount)}</td>
+    <td>
+     <div>${escapeHTML(order.payment_method||"—")}</div>
+     <span class="pill">${escapeHTML(order.payment_status||"Unknown")}</span>
+    </td>
+    <td><span class="pill ${statusClass(order.status)}">${escapeHTML(order.status)}</span></td>
+    <td><div class="order-actions">${actions}</div></td>
+   </tr>
+  `;
+ }).join("");
+}
+
+async function updateStatus(id,newStatus){
+ const order=orders.find(o=>String(o.id)===String(id));
+ if(!order||busyOrders.has(String(id)))return;
+
+ const allowed=
+  (order.status==="Pending"&&newStatus==="Confirmed")||
+  (order.status==="Confirmed"&&newStatus==="Delivered");
+
+ if(!allowed){
+  showMessage("This status change is not allowed.");
+  return;
+ }
+
+ if(!confirm(`Change order #${id} to ${newStatus}?`))return;
+
+ busyOrders.add(String(id));
+ renderOrders();
+
+ try{
+  const {data,error}=await db.from("orders")
+   .update({status:newStatus})
+   .eq("id",id)
+   .eq("status",order.status)
+   .select("id,status")
+   .maybeSingle();
+
+  if(error)throw error;
+  if(!data)throw new Error("Order was not updated. Refresh and try again.");
+
+  order.status=data.status;
+  showMessage(`Order #${id} updated to ${newStatus}.`,"success");
+
+ }catch(error){
+  showMessage(error.message||"Unable to update order.");
+ }finally{
+  busyOrders.delete(String(id));
+  renderStats();
+  renderOrders();
+ }
+}
+
+async function cancelOrder(id){
+ const order=orders.find(o=>String(o.id)===String(id));
+ if(!order||order.status!=="Pending"||busyOrders.has(String(id)))return;
+
+ if(!confirm(
+  `Cancel Pending order #${id}? Milk stock will be restored by the existing database trigger if milk was deducted.`
+ ))return;
+
+ busyOrders.add(String(id));
+ renderOrders();
+
+ try{
+  const {data,error}=await db.from("orders")
+   .update({status:"Cancelled"})
+   .eq("id",id)
+   .eq("status","Pending")
+   .select("id,status")
+   .maybeSingle();
+
+  if(error)throw error;
+  if(!data)throw new Error("Order was not cancelled. Refresh and try again.");
+
+  order.status=data.status;
+  showMessage(`Order #${id} cancelled successfully.`,"success");
+
+ }catch(error){
+  showMessage(error.message||"Unable to cancel order.");
+ }finally{
+  busyOrders.delete(String(id));
+  renderStats();
+  renderOrders();
+ }
+}
+
+async function refresh(){
+ $("ordersBody").innerHTML=
+  '<tr><td colspan="7" id="loading">Loading orders...</td></tr>';
+
+ $("refreshOrders").disabled=true;
+ showMessage("Refreshing orders...","");
+
+ try{
+  await loadOrders();
+  renderStats();
+  renderOrders();
+  showMessage("Orders refreshed successfully.","success");
+ }catch(error){
+  console.error(error);
+  showMessage(error.message||"Unable to load orders.");
+  $("ordersBody").innerHTML=
+   '<tr><td colspan="7" class="empty">Unable to load orders.</td></tr>';
+ }finally{
+  $("refreshOrders").disabled=false;
+ }
+}
+
+function resetFilters(){
+ $("search").value="";
+ $("statusFilter").value="";
+ $("paymentFilter").value="";
+ $("dateFilter").value="";
+ renderOrders();
+ showMessage("Filters cleared.","success");
+}
+
+["search","statusFilter","paymentFilter","dateFilter"].forEach(id=>{
+ $(id).addEventListener(id==="search"?"input":"change",renderOrders);
+});
+
+$("resetFilters").addEventListener("click",resetFilters);
+$("refreshOrders").addEventListener("click",refresh);
+
+async function init(){
+ if(!await checkAdmin())return;
+
+ try{
+  await loadOrders();
+  renderStats();
+  renderOrders();
+  showMessage("Order Management is ready.","success");
+ }catch(error){
+  console.error(error);
+  showMessage(error.message||"Unable to load orders.");
+  $("ordersBody").innerHTML=
+   '<tr><td colspan="7" class="empty">Unable to load orders.</td></tr>';
+ }
+}
+
+init();
+</script>
+</body>
+</html>
