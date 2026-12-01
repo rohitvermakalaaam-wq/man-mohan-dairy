@@ -366,9 +366,7 @@ function renderOrders(){
     <button class="danger" onclick="cancelOrder(${Number(order.id)})" ${isBusy?"disabled":""}>Cancel</button>
    `;
   }else if(confirmed){
-   actions=`
-    <button onclick="updateStatus(${Number(order.id)},'Delivered')" ${isBusy?"disabled":""}>Mark Delivered</button>
-   `;
+   actions='<span class="muted">Use Delivery Management to assign and update delivery progress.</span>';
   }else{
    actions='<span class="muted">No action available</span>';
   }
@@ -405,8 +403,7 @@ async function updateStatus(id,newStatus){
  if(!order||busyOrders.has(String(id)))return;
 
  const allowed=
-  (order.status==="Pending"&&newStatus==="Confirmed")||
-  (order.status==="Confirmed"&&newStatus==="Delivered");
+  order.status==="Pending"&&newStatus==="Confirmed";
 
  if(!allowed){
   showMessage("This status change is not allowed.");
