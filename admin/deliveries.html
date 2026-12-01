@@ -633,12 +633,12 @@ function renderDeliveries() {
           ${options}
         </select>
 
-        <label>Delivery Note</label>
+        <label>Delivery Note (required if delivery fails)</label>
         <textarea
           data-field="note"
           maxlength="1000"
           rows="3"
-          placeholder="Optional delivery note"
+          placeholder="Add delivery note or failure reason"
           ${cancelled ? "disabled" : ""}
         >${esc(delivery?.delivery_note || "")}</textarea>
 
@@ -703,6 +703,12 @@ async function saveDelivery(orderId) {
 
   if (status !== "Not Assigned" && (!person || !phone)) {
     showMessage("Enter delivery person's name and phone number.", "error");
+    return;
+  }
+
+  if (status === "Delivery Failed" && !note) {
+    showMessage("Enter the reason for delivery failure in Delivery Note.", "error");
+    card.querySelector('[data-field="note"]').focus();
     return;
   }
 
