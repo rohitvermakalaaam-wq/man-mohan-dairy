@@ -563,13 +563,20 @@ async function saveCollection(event){
   if(id){
    result=await db.from("milk_collections")
     .update(payload)
-    .eq("id",id);
+    .eq("id",id)
+    .select("id")
+    .maybeSingle();
   }else{
    result=await db.from("milk_collections")
-    .insert({...payload,created_by:currentAdmin.id});
+    .insert({...payload,created_by:currentAdmin.id})
+    .select("id")
+    .single();
   }
 
   if(result.error)throw result.error;
+  if(!result.data){
+   throw new Error("Collection was not saved. The record may no longer exist or admin permission may be missing.");
+  }
 
   resetForm();
   await loadCollections();
@@ -602,10 +609,16 @@ async function deleteCollection(id,button){
  button.disabled=true;
 
  try{
-  const {error}=await db.from("milk_collections")
-   .delete().eq("id",id);
+  const {data,error}=await db.from("milk_collections")
+   .delete()
+   .eq("id",id)
+   .select("id")
+   .maybeSingle();
 
   if(error)throw error;
+  if(!data){
+   throw new Error("Collection was not deleted. The record may already have been removed or admin permission may be missing.");
+  }
 
   if(String($("editId").value)===String(id))resetForm();
 
