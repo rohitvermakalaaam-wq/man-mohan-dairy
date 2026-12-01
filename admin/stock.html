@@ -186,7 +186,7 @@
 
     <div class="stock-grid">
       <article class="stock-stat">
-        <span>Recorded Purchase Entries</span>
+        <span>Recent Entries Shown</span>
         <strong id="purchaseEntryCount">—</strong>
       </article>
       <article class="stock-stat">
@@ -460,7 +460,7 @@ async function loadPurchaseOverview() {
     if (error) throw error;
 
     const rows = data || [];
-    $("purchaseEntryCount").textContent = rows.length ? "8+" : "0";
+    $("purchaseEntryCount").textContent = String(rows.length);
 
     // This is the total of the eight most recent entries shown, not lifetime spend.
     $("purchaseTotalCost").textContent = formatMoney(
