@@ -57,6 +57,7 @@ th{background:#f8faf8;color:var(--muted);font-size:11px;text-transform:uppercase
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <a class="back-link secondary" href="admin/index.html">← Admin Panel</a>
+    <a class="back-link secondary" href="admin/purchases.html">Purchase Management</a>
     <button class="danger" id="logoutBtn">Logout</button>
   </div>
 </header>
@@ -112,11 +113,11 @@ th{background:#f8faf8;color:var(--muted);font-size:11px;text-transform:uppercase
         <tr>
           <th>Date & Time</th><th>Product</th><th>Movement</th>
           <th>Quantity</th><th>Previous Stock</th><th>New Stock</th>
-          <th>Order ID</th><th>Reason / Note</th>
+          <th>Order ID</th><th>Purchase Ref.</th><th>Reason / Note</th>
         </tr>
       </thead>
       <tbody id="historyBody">
-        <tr><td colspan="8" class="empty">Loading records...</td></tr>
+        <tr><td colspan="9" class="empty">Loading records...</td></tr>
       </tbody>
     </table>
   </div>
@@ -235,6 +236,12 @@ function formatDate(value) {
   });
 }
 
+function getPurchaseReference(record) {
+  const note = String(record.note || "");
+  const match = note.match(/Purchase\s+#(\d+)/i);
+  return match ? match[1] : "";
+}
+
 function getProductName(record) {
   return record.product_name ||
     record.products?.name ||
@@ -288,7 +295,7 @@ async function checkAdmin() {
 async function loadHistory() {
   $("statusMessage").textContent = "Loading product and milk stock history...";
   $("historyBody").innerHTML =
-    '<tr><td colspan="8" class="empty">Loading records...</td></tr>';
+    '<tr><td colspan="9" class="empty">Loading records...</td></tr>';
 
   const [productResult,milkResult] = await Promise.all([
     db.from("stock_movements")
@@ -375,6 +382,7 @@ function applyFilters() {
         !name.toLowerCase().includes(search) &&
         !reason.includes(search) &&
         !orderId.includes(search) &&
+        !getPurchaseReference(record).toLowerCase().includes(search) &&
         !String(record.movement_type || "").toLowerCase().includes(search)) {
       return false;
     }
@@ -421,7 +429,7 @@ function renderTable() {
 
   if (!pageRecords.length) {
     $("historyBody").innerHTML =
-      '<tr><td colspan="8" class="empty">No stock records match these filters.</td></tr>';
+      '<tr><td colspan="9" class="empty">No stock records match these filters.</td></tr>';
   } else {
     $("historyBody").innerHTML = pageRecords.map(record => {
       const movement = getMovement(record);
@@ -447,6 +455,7 @@ function renderTable() {
           <td>${record.previous_stock ?? "—"}${record.source === "milk" && record.previous_stock != null ? " L" : ""}</td>
           <td>${record.new_stock ?? "—"}${record.source === "milk" && record.new_stock != null ? " L" : ""}</td>
           <td>${record.order_id ? escapeHTML(record.order_id) : "—"}</td>
+          <td>${getPurchaseReference(record) ? `<a href="admin/purchases.html" title="Open Purchase Management">#${escapeHTML(getPurchaseReference(record))}</a>` : "—"}</td>
           <td class="reason">${record.note ? escapeHTML(record.note) : "No reason recorded"}</td>
         </tr>`;
     }).join("");
@@ -469,7 +478,7 @@ function exportCSV() {
   const headers = [
     "Date & Time","Ledger","Product","Movement Type",
     "Original Movement","Quantity","Unit",
-    "Previous Stock","New Stock","Order ID","Reason / Note"
+    "Previous Stock","New Stock","Order ID","Purchase ID","Reason / Note"
   ];
 
   const rows = filteredRecords.map(record => {
@@ -485,6 +494,7 @@ function exportCSV() {
       record.previous_stock ?? "",
       record.new_stock ?? "",
       record.order_id ?? "",
+      getPurchaseReference(record),
       record.note ?? ""
     ];
   });
