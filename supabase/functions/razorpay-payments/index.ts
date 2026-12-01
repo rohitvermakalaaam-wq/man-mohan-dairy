@@ -1,7 +1,7 @@
 // Supabase Edge Function: razorpay-payments
 // Deploy with: supabase functions deploy razorpay-payments
-// Required secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
-// RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET
+// Required secrets: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET.
+// Supabase injects SUPABASE_URL and SUPABASE_SECRET_KEYS.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -52,7 +52,8 @@ Deno.serve(async (req) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const supabaseSecretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    const serviceKey = supabaseSecretKeys.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const razorpayKeyId = Deno.env.get("RAZORPAY_KEY_ID");
     const razorpaySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
     if (!supabaseUrl || !serviceKey || !razorpayKeyId || !razorpaySecret) {
@@ -105,6 +106,28 @@ Deno.serve(async (req) => {
     const basic = btoa(`${razorpayKeyId}:${razorpaySecret}`);
 
     if (action === "create_order") {
+      const { data: existingAttempt, error: attemptReadError } = await adminDb
+        .from("payment_attempts")
+        .select("razorpay_order_id, amount_paise, currency, status")
+        .eq("order_id", order.id)
+        .eq("customer_id", userData.user.id)
+        .maybeSingle();
+
+      if (attemptReadError) throw attemptReadError;
+      if (existingAttempt) {
+        if (Number(existingAttempt.amount_paise) !== amountPaise ||
+            existingAttempt.currency !== "INR" ||
+            existingAttempt.status !== "created") {
+          return json({ error: "A payment attempt already exists for this order." }, 409);
+        }
+        return json({
+          key_id: razorpayKeyId,
+          razorpay_order_id: existingAttempt.razorpay_order_id,
+          amount: amountPaise,
+          currency: "INR",
+        });
+      }
+
       const response = await fetch("https://api.razorpay.com/v1/orders", {
         method: "POST",
         headers: {
@@ -123,6 +146,40 @@ Deno.serve(async (req) => {
         console.error("Razorpay order creation failed", result?.error?.code);
         return json({ error: "Could not start online payment." }, 502);
       }
+
+      const { error: attemptInsertError } = await adminDb
+        .from("payment_attempts")
+        .insert({
+          order_id: order.id,
+          customer_id: userData.user.id,
+          razorpay_order_id: result.id,
+          amount_paise: amountPaise,
+          currency: "INR",
+          status: "created",
+        });
+
+      if (attemptInsertError) {
+        // Handle a concurrent request by reusing the single saved attempt.
+        const { data: savedAttempt, error: savedAttemptError } = await adminDb
+          .from("payment_attempts")
+          .select("razorpay_order_id, amount_paise, currency, status")
+          .eq("order_id", order.id)
+          .eq("customer_id", userData.user.id)
+          .maybeSingle();
+        if (savedAttemptError || !savedAttempt ||
+            Number(savedAttempt.amount_paise) !== amountPaise ||
+            savedAttempt.currency !== "INR" ||
+            savedAttempt.status !== "created") {
+          throw attemptInsertError;
+        }
+        return json({
+          key_id: razorpayKeyId,
+          razorpay_order_id: savedAttempt.razorpay_order_id,
+          amount: amountPaise,
+          currency: "INR",
+        });
+      }
+
       return json({
         key_id: razorpayKeyId,
         razorpay_order_id: result.id,
@@ -138,9 +195,25 @@ Deno.serve(async (req) => {
       return json({ error: "Missing payment verification details." }, 400);
     }
 
+    const { data: attempt, error: attemptError } = await adminDb
+      .from("payment_attempts")
+      .select("razorpay_order_id, amount_paise, currency, status")
+      .eq("order_id", order.id)
+      .eq("customer_id", userData.user.id)
+      .maybeSingle();
+
+    if (attemptError) throw attemptError;
+    if (!attempt || attempt.status !== "created" ||
+        attempt.razorpay_order_id !== razorpayOrderId ||
+        Number(attempt.amount_paise) !== amountPaise ||
+        attempt.currency !== "INR") {
+      return json({ error: "No matching pending payment attempt was found." }, 409);
+    }
+
+    // Use the Razorpay order ID stored by our server, never an untrusted client value.
     const expectedSignature = await hmacHex(
       razorpaySecret,
-      `${razorpayOrderId}|${paymentId}`,
+      `${attempt.razorpay_order_id}|${paymentId}`,
     );
     if (!safeEqual(expectedSignature, String(signature))) {
       return json({ error: "Payment signature verification failed." }, 400);
@@ -171,19 +244,23 @@ Deno.serve(async (req) => {
       return json({ error: "Payment is not captured or does not match this order." }, 409);
     }
 
-    const { data: updated, error: updateError } = await adminDb
-      .from("orders")
-      .update({ payment_status: "Paid", payment_method: "Online" })
-      .eq("id", order.id)
-      .eq("customer_id", userData.user.id)
-      .neq("payment_status", "Paid")
-      .select("id, payment_status, payment_method")
-      .maybeSingle();
+    const { data: updated, error: updateError } = await adminDb.rpc(
+      "mark_razorpay_order_paid",
+      {
+        p_order_id: order.id,
+        p_customer_id: userData.user.id,
+        p_razorpay_order_id: attempt.razorpay_order_id,
+        p_payment_id: paymentId,
+        p_amount_paise: amountPaise,
+      },
+    );
 
     if (updateError) throw updateError;
-    if (!updated) return json({ error: "Order payment could not be updated." }, 409);
+    if (!updated?.success) {
+      return json({ error: updated?.message ?? "Order payment could not be updated." }, 409);
+    }
 
-    return json({ verified: true, order_id: updated.id, payment_status: updated.payment_status });
+    return json({ verified: true, order_id: order.id, payment_status: "Paid" });
   } catch (error) {
     console.error("razorpay-payments error", error);
     return json({ error: "Payment service encountered an error." }, 500);
