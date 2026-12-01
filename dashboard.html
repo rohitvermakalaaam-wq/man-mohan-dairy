@@ -349,7 +349,7 @@ el("profileForm").addEventListener("submit", async event => {
  async function loadNotifications() {
   const { data, error } = await db
     .from("notifications")
-    .select("id,title,message,is_read,created_at")
+    .select("id,order_id,title,message,is_read,created_at")
     .eq("user_id", currentUser.id)
     .order("created_at", { ascending: false })
     .limit(20);
@@ -404,6 +404,12 @@ function renderNotifications() {
       <strong>${escapeHTML(item.title || "Order Update")}</strong>
       <p>${escapeHTML(item.message || "")}</p>
       <div class="muted">${formatDate(item.created_at)}</div>
+      ${item.order_id ? `
+        <div class="notice-actions">
+          <button type="button" class="secondary"
+            data-track-order="${escapeHTML(item.order_id)}">Track Order #${escapeHTML(item.order_id)}</button>
+        </div>
+      ` : ""}
       <div class="notice-actions">
         <span class="muted">${item.is_read ? "Read" : "New"}</span>
         <button type="button" class="secondary"
@@ -424,6 +430,21 @@ document.querySelectorAll("[data-filter]").forEach(button => {
 });
 
 el("notifications").addEventListener("click", async event => {
+  const trackButton = event.target.closest("[data-track-order]");
+  if (trackButton) {
+    const orderId = trackButton.dataset.trackOrder;
+    const trackingCard = document.getElementById("tracking-order-" + orderId);
+
+    if (trackingCard) {
+      trackingCard.scrollIntoView({ behavior: "smooth", block: "center" });
+      trackingCard.setAttribute("tabindex", "-1");
+      trackingCard.focus({ preventScroll: true });
+    } else {
+      alert("Tracking details for this order are not currently available.");
+    }
+    return;
+  }
+
   const button = event.target.closest("[data-notification-action]");
   if (!button) return;
 
@@ -673,7 +694,7 @@ function renderOrderTracking() {
     const phone = String(delivery?.delivery_phone || "").replace(/[^\d+]/g, "");
 
     return `
-      <div class="order">
+      <div class="order" id="tracking-order-${escapeHTML(order.id)}">
         <strong>Order #${escapeHTML(order.id)}</strong>
 
         <p>Order Status:
