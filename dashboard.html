@@ -592,7 +592,6 @@ function getDeliveryStage(deliveryStatus, orderStatus) {
 
   return 0;
 }
-}
 
 async function loadCustomerDeliveries() {
   if (!currentOrders.length) {
@@ -688,7 +687,10 @@ function renderOrderTracking() {
         ${isCancelled ? `
           <div class="error">This order has been cancelled.</div>
         ` : isFailed ? `
-          <div class="error">Delivery could not be completed. Please contact the store for an update.</div>
+          <div class="error">
+            <strong>Delivery could not be completed.</strong>
+            <p>${delivery?.delivery_note ? escapeHTML(delivery.delivery_note) : 'The store has not added a reason yet. Please contact the store for an update.'}</p>
+          </div>
         ` : `
           <div class="delivery-progress">${progress}</div>
         `}
