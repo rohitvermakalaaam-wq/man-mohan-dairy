@@ -108,6 +108,11 @@
       color: #176b36;
     }
 
+    .report-page .status.warning {
+      background: #fff2d9;
+      color: #986000;
+    }
+
     @media(max-width:600px) {
       .report-page { padding: 12px; }
       .report-page .stat strong { font-size: 22px; }
@@ -239,11 +244,15 @@ function escapeHTML(value) {
 }
 
 function localDateString(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
 
-  return `${year}-${month}-${day}`;
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 function showMessage(message, error = false) {
@@ -298,34 +307,42 @@ async function getAllMovements() {
   return records;
 }
 
-function renderEmpty() {
-  [
-    "opening",
-    "collected",
-    "adjustments",
-    "sold",
-    "returned",
-    "closing"
-  ].forEach(id => {
-    $(id).textContent = "— L";
-  });
+function renderEmpty(carryForwardStock = 0) {
+  $("opening").textContent = litres(carryForwardStock);
+  $("collected").textContent = litres(0);
+  $("adjustments").textContent = litres(0);
+  $("sold").textContent = litres(0);
+  $("returned").textContent = litres(0);
+  $("closing").textContent = litres(carryForwardStock);
 
-  $("stockStatus").textContent = "No stock movements for this date";
+  $("stockStatus").textContent =
+    "No transactions · Balance carried forward: " + litres(carryForwardStock);
+  $("stockStatus").className =
+    carryForwardStock <= 10 ? "status warning" : "status";
 
   $("reportBody").innerHTML =
-    '<tr><td colspan="6">No transactions found for this date.</td></tr>';
+    '<tr><td colspan="6">No transactions found for this date. Previous closing stock is carried forward.</td></tr>';
 }
 
 function createDailyReport(allMovements, selectedDate) {
-  const daily = allMovements.filter(item => {
-    if (!item.created_at) return false;
-
-    const date = localDateString(new Date(item.created_at));
-    return date === selectedDate;
-  });
+  const datedMovements = allMovements.filter(item => item.created_at);
+  const daily = datedMovements.filter(item =>
+    localDateString(new Date(item.created_at)) === selectedDate
+  );
 
   if (!daily.length) {
-    renderEmpty();
+    const previousMovements = datedMovements.filter(item =>
+      localDateString(new Date(item.created_at)) < selectedDate
+    );
+    const previous = previousMovements.length
+      ? previousMovements[previousMovements.length - 1]
+      : null;
+    renderEmpty(previous ? Number(previous.new_stock || 0) : 0);
+    showMessage(
+      previous
+        ? "No transactions on this date. Previous closing balance carried forward."
+        : "No transactions or previous stock records found for this date."
+    );
     return;
   }
 
@@ -380,7 +397,7 @@ function createDailyReport(allMovements, selectedDate) {
       : "Stock Available · " + litres(closing);
 
   $("stockStatus").className =
-    closing <= 10 ? "status" : "status";
+    closing <= 10 ? "status warning" : "status";
 
   $("reportBody").innerHTML = daily.map(item => {
     const time = new Date(item.created_at).toLocaleTimeString("en-IN");
