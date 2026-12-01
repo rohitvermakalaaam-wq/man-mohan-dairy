@@ -557,6 +557,8 @@ async function saveCollection(event){
  button.disabled=true;
  button.textContent=id?"Updating...":"Saving...";
 
+ let savedSuccessfully=false;
+
  try{
   let result;
 
@@ -578,13 +580,7 @@ async function saveCollection(event){
    throw new Error("Collection was not saved. The record may no longer exist or admin permission may be missing.");
   }
 
-  resetForm();
-  await loadCollections();
-
-  showMessage(
-   id?"Collection record updated successfully.":
-   "Milk collection saved successfully. Total: "+money(totalAmount)
-  );
+  savedSuccessfully=true;
 
  }catch(error){
   console.error(error);
@@ -592,7 +588,26 @@ async function saveCollection(event){
  }finally{
   saving=false;
   button.disabled=false;
-  button.textContent=$("editId").value?"Update Collection":"Save Collection";
+  button.textContent=id?"Update Collection":"Save Collection";
+ }
+
+ if(!savedSuccessfully)return;
+
+ resetForm();
+ showMessage(
+  id?"Collection record updated successfully.":
+  "Milk collection saved successfully. Total: "+money(totalAmount)
+ );
+
+ try{
+  await loadCollections();
+ }catch(refreshError){
+  console.error("Collection saved, but list refresh failed:",refreshError);
+  showMessage(
+   "Collection was saved successfully, but the records list could not refresh. Use the Refresh button to reload it. Details: "+
+   (refreshError.message||"Unknown refresh error."),
+   "success"
+  );
  }
 }
 
