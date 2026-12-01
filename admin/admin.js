@@ -1,8 +1,9 @@
+
 // MAN MOHAN DAIRY - ADMIN DASHBOARD
 // Supabase publishable key only. Never use service_role key in frontend.
 
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CVZ90rZA";
+const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let products = [];
@@ -46,7 +47,9 @@ function showLoginMessage(message, isError = true) {
 
 function formatDate(value) {
   if (!value) return "—";
+
   const date = new Date(value);
+
   return Number.isNaN(date.getTime())
     ? "—"
     : date.toLocaleString("en-IN");
@@ -54,6 +57,7 @@ function formatDate(value) {
 
 function getLocalDateString(date = new Date()) {
   const d = date instanceof Date ? date : new Date(date);
+
   if (Number.isNaN(d.getTime())) return "";
 
   return [
@@ -75,8 +79,13 @@ function getOrderItems(orderId) {
   );
 }
 
-// Load every page instead of stopping at Supabase's usual 1,000-row page.
-async function fetchAllRows(table, columns = "*", orderColumn = "id", ascending = true) {
+// Load all pages from Supabase.
+async function fetchAllRows(
+  table,
+  columns = "*",
+  orderColumn = "id",
+  ascending = true
+) {
   const pageSize = 1000;
   let start = 0;
   let allRows = [];
@@ -91,7 +100,10 @@ async function fetchAllRows(table, columns = "*", orderColumn = "id", ascending 
       query = query.order("id", { ascending: false });
     }
 
-    const { data, error } = await query.range(start, start + pageSize - 1);
+    const { data, error } = await query.range(
+      start,
+      start + pageSize - 1
+    );
 
     if (error) throw error;
 
@@ -115,6 +127,7 @@ async function verifyAdmin(user) {
     .maybeSingle();
 
   if (error) throw error;
+
   if (!data) {
     throw new Error("This account is not authorised as an admin.");
   }
@@ -131,6 +144,7 @@ async function openAdmin(user) {
     $("adminEmailLabel").textContent = user.email || "";
 
     addOperationalCards();
+
     showMessage("Admin login successful.");
 
     await loadDashboard();
@@ -138,6 +152,7 @@ async function openAdmin(user) {
     await db.auth.signOut();
 
     currentAdmin = null;
+
     $("loginScreen").hidden = false;
     $("adminApp").hidden = true;
 
@@ -149,6 +164,7 @@ $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
 
   const button = $("loginButton");
+
   button.disabled = true;
   showLoginMessage("Signing in...", false);
 
@@ -175,6 +191,7 @@ $("logoutButton").addEventListener("click", async () => {
   await db.auth.signOut();
 
   currentAdmin = null;
+
   $("adminApp").hidden = true;
   $("loginScreen").hidden = false;
   $("loginForm").reset();
@@ -185,6 +202,9 @@ $("logoutButton").addEventListener("click", async () => {
 db.auth.onAuthStateChange(event => {
   if (event === "SIGNED_OUT") {
     currentAdmin = null;
+
+    if ($("adminApp")) $("adminApp").hidden = true;
+    if ($("loginScreen")) $("loginScreen").hidden = false;
   }
 });
 
@@ -248,12 +268,12 @@ function addOperationalCards() {
 async function loadOperationalOverview() {
   const today = getLocalDateString();
 
-  const todaysOrders = orders.filter(order =>
+  const todayOrders = orders.filter(order =>
     order.created_at &&
     getLocalDateString(order.created_at) === today
   );
 
-  $("todayOrders").textContent = todaysOrders.length;
+  $("todayOrders").textContent = todayOrders.length;
 
   $("pendingOrders").textContent = orders.filter(order =>
     order.status === "Pending"
@@ -368,8 +388,12 @@ function renderStockAlerts() {
     container.innerHTML = `
       <div class="stock-alert-row">
         <div>
-          <div class="stock-alert-name">All tracked products are sufficiently stocked</div>
-          <div class="stock-alert-meta">${trackedProducts.length} product(s) checked</div>
+          <div class="stock-alert-name">
+            All tracked products are sufficiently stocked
+          </div>
+          <div class="stock-alert-meta">
+            ${trackedProducts.length} product(s) checked
+          </div>
         </div>
         <span class="stock-alert-status ok">All Clear</span>
       </div>
@@ -380,7 +404,9 @@ function renderStockAlerts() {
   container.innerHTML = attention.map(item => `
     <div class="stock-alert-row">
       <div>
-        <div class="stock-alert-name">${escapeHTML(item.product.name || "Unnamed product")}</div>
+        <div class="stock-alert-name">
+          ${escapeHTML(item.product.name || "Unnamed product")}
+        </div>
         <div class="stock-alert-meta">
           Available: ${item.quantity} ${escapeHTML(item.product.unit || "units")}
           · Alert threshold: ${item.threshold}
@@ -392,6 +418,7 @@ function renderStockAlerts() {
     </div>
   `).join("");
 }
+
 // ---------------- LOAD DATABASE ----------------
 
 async function loadDashboard() {
@@ -418,10 +445,12 @@ async function loadDashboard() {
     renderStockAlerts();
 
     addOperationalCards();
+
     await loadOperationalOverview();
 
     showMessage("Dashboard updated successfully.");
   } catch (error) {
+    console.error("Dashboard error:", error);
     showMessage("Dashboard error: " + error.message, true);
   }
 }
@@ -430,6 +459,7 @@ async function loadDashboard() {
 
 function renderProducts() {
   const list = $("productList");
+  if (!list) return;
 
   $("totalProducts").textContent = products.length;
 
@@ -441,12 +471,26 @@ function renderProducts() {
           <br>
           <small>${escapeHTML(product.description || "")}</small>
         </td>
+
         <td>${escapeHTML(product.unit || "—")}</td>
         <td>${money(product.price)}</td>
-        <td>${product.is_available ? "Available" : "Unavailable"}</td>
+
         <td>
-          <button type="button" onclick="editProduct(${Number(product.id)})">Edit</button>
-          <button type="button" onclick="deleteProduct(${Number(product.id)})">Delete</button>
+          ${product.is_available ? "Available" : "Hidden"}
+        </td>
+
+        <td>
+          <button
+            type="button"
+            onclick="editProduct(${Number(product.id)})">
+            Edit
+          </button>
+
+          <button
+            type="button"
+            onclick="deleteProduct(${Number(product.id)})">
+            ${product.is_available ? "Hide" : "Show"}
+          </button>
         </td>
       </tr>
     `).join("")
@@ -476,6 +520,7 @@ function editProduct(id) {
 
   $("productForm").hidden = false;
   $("productFormTitle").textContent = "Edit Product";
+
   $("productId").value = product.id;
   $("productName").value = product.name || "";
   $("productDescription").value = product.description || "";
@@ -507,7 +552,10 @@ $("productForm").addEventListener("submit", async event => {
     !Number.isFinite(product.price) ||
     product.price <= 0
   ) {
-    showMessage("Enter a valid product name, unit and price.", true);
+    showMessage(
+      "Enter a valid product name, unit and price.",
+      true
+    );
     return;
   }
 
@@ -526,6 +574,7 @@ $("productForm").addEventListener("submit", async event => {
     $("productId").value = "";
 
     await loadDashboard();
+
     showMessage(id ? "Product updated." : "Product added.");
   } catch (error) {
     showMessage("Product error: " + error.message, true);
@@ -534,29 +583,63 @@ $("productForm").addEventListener("submit", async event => {
   }
 });
 
+// Hide or show a product. Never permanently delete it.
 async function deleteProduct(id) {
-  if (!confirm("Delete this product?")) return;
+  const product = products.find(item =>
+    Number(item.id) === Number(id)
+  );
+
+  if (!product) return;
+
+  const nextAvailability = !Boolean(product.is_available);
+  const action = nextAvailability ? "show" : "hide";
+
+  const message = nextAvailability
+    ? `Show "${product.name}" on the customer website?`
+    : `Hide "${product.name}" from the customer website? Old orders will remain safe.`;
+
+  if (!confirm(message)) {
+    return;
+  }
 
   try {
-    const { error } = await db
+    const { data, error } = await db
       .from("products")
-      .delete()
-      .eq("id", id);
+      .update({ is_available: nextAvailability })
+      .eq("id", id)
+      .select("id, is_available")
+      .maybeSingle();
 
     if (error) throw error;
 
+    if (!data) {
+      throw new Error("Product could not be updated. Check admin permissions.");
+    }
+
+    product.is_available = data.is_available;
+
     await loadDashboard();
-    showMessage("Product deleted.");
+
+    showMessage(
+      nextAvailability
+        ? "Product is now visible on the customer website."
+        : "Product hidden successfully. Old orders remain safe."
+    );
   } catch (error) {
-    showMessage("Delete failed: " + error.message, true);
+    console.error("Product visibility error:", error);
+    showMessage("Product update failed: " + error.message, true);
   }
 }
 
 // ---------------- ORDERS ----------------
+
 function renderOrders() {
+  const list = $("orderList");
+  if (!list) return;
+
   $("totalOrders").textContent = orders.length;
 
-  $("orderList").innerHTML = orders.length
+  list.innerHTML = orders.length
     ? orders.map(order => {
         const customer = getCustomer(order.customer_id);
         const items = getOrderItems(order.id);
@@ -566,35 +649,62 @@ function renderOrders() {
         return `
           <tr>
             <td>#${escapeHTML(order.id)}</td>
-            <td>${escapeHTML(customer?.full_name || "Customer")}</td>
-            <td>${items.reduce((sum, item) =>
-              sum + Number(item.quantity || 0), 0
-            )}</td>
+
+            <td>
+              ${escapeHTML(customer?.full_name || "Customer")}
+            </td>
+
+            <td>
+              ${items.reduce((sum, item) =>
+                sum + Number(item.quantity || 0), 0
+              )}
+            </td>
+
             <td>${money(order.total_amount)}</td>
             <td>${formatDate(order.created_at)}</td>
+
             <td>
-              <select onchange="updateOrderStatus('${escapeHTML(order.id)}', this.value)">
-                ${["Pending", "Confirmed", "Processing", "Out for Delivery", "Delivered", "Cancelled"]
-                  .map(status => `
-                    <option value="${status}" ${order.status === status ? "selected" : ""}>
-                      ${status}
-                    </option>
-                  `).join("")}
-              </select>
-            </td>
-            <td>
-              <strong>${escapeHTML(paymentMethod)}</strong>
-              <br>
-              <select aria-label="Payment status"
-                onchange="updatePaymentStatus('${escapeHTML(order.id)}', this.value)">
-                ${["Pending", "Paid"].map(status => `
-                  <option value="${status}" ${paymentStatus === status ? "selected" : ""}>
+              <select
+                aria-label="Order status"
+                onchange="updateOrderStatus('${escapeHTML(order.id)}', this.value)">
+                ${[
+                  "Pending",
+                  "Confirmed",
+                  "Processing",
+                  "Out for Delivery",
+                  "Delivered",
+                  "Cancelled"
+                ].map(status => `
+                  <option
+                    value="${status}"
+                    ${order.status === status ? "selected" : ""}>
                     ${status}
                   </option>
                 `).join("")}
               </select>
+            </td>
+
+            <td>
+              <strong>${escapeHTML(paymentMethod)}</strong>
+
               <br>
-              <button type="button"
+
+              <select
+                aria-label="Payment status"
+                onchange="updatePaymentStatus('${escapeHTML(order.id)}', this.value)">
+                ${["Pending", "Paid"].map(status => `
+                  <option
+                    value="${status}"
+                    ${paymentStatus === status ? "selected" : ""}>
+                    ${status}
+                  </option>
+                `).join("")}
+              </select>
+
+              <br>
+
+              <button
+                type="button"
                 onclick="viewOrder('${escapeHTML(order.id)}')">
                 Details
               </button>
@@ -617,7 +727,10 @@ async function updateOrderStatus(id, status) {
 
   if (!allowed.includes(status)) return;
 
-  const order = orders.find(item => String(item.id) === String(id));
+  const order = orders.find(item =>
+    String(item.id) === String(id)
+  );
+
   if (!order) return;
 
   if (
@@ -628,6 +741,7 @@ async function updateOrderStatus(id, status) {
       "Only Pending orders can be cancelled from this dashboard.",
       true
     );
+
     renderOrders();
     return;
   }
@@ -650,11 +764,15 @@ async function updateOrderStatus(id, status) {
       .maybeSingle();
 
     if (error) throw error;
+
     if (!data) {
-      throw new Error("Order status changed elsewhere. Refresh and try again.");
+      throw new Error(
+        "Order status changed elsewhere. Refresh and try again."
+      );
     }
 
     await loadDashboard();
+
     showMessage("Order status updated.");
   } catch (error) {
     showMessage("Order update failed: " + error.message, true);
@@ -666,14 +784,21 @@ async function updatePaymentStatus(id, status) {
   if (!["Pending", "Paid"].includes(status)) return;
 
   try {
-    const { error } = await db
+    const { data, error } = await db
       .from("orders")
       .update({ payment_status: status })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id, payment_status")
+      .maybeSingle();
 
     if (error) throw error;
 
+    if (!data) {
+      throw new Error("Payment status was not updated.");
+    }
+
     await loadDashboard();
+
     showMessage("Payment status updated to " + status + ".");
   } catch (error) {
     showMessage("Payment update failed: " + error.message, true);
@@ -701,31 +826,53 @@ function viewOrder(id) {
     <div class="invoice-content">
       <h3>MAN MOHAN DAIRY</h3>
 
-      <p><strong>Order:</strong> #${escapeHTML(order.id)}</p>
-      <p><strong>Date:</strong> ${formatDate(order.created_at)}</p>
-      <p><strong>Customer:</strong> ${escapeHTML(customer?.full_name || "—")}</p>
-      <p><strong>Phone:</strong> ${escapeHTML(customer?.phone || "—")}</p>
+      <p>
+        <strong>Order:</strong>
+        #${escapeHTML(order.id)}
+      </p>
 
-      <p><strong>Address:</strong> ${escapeHTML([
-        customer?.address_line,
-        customer?.area,
-        customer?.city,
-        customer?.pincode
-      ].filter(Boolean).join(", ") || "—")}</p>
+      <p>
+        <strong>Date:</strong>
+        ${formatDate(order.created_at)}
+      </p>
 
-      <p><strong>Delivery Instructions:</strong>
+      <p>
+        <strong>Customer:</strong>
+        ${escapeHTML(customer?.full_name || "—")}
+      </p>
+
+      <p>
+        <strong>Phone:</strong>
+        ${escapeHTML(customer?.phone || "—")}
+      </p>
+
+      <p>
+        <strong>Address:</strong>
+        ${escapeHTML([
+          customer?.address_line,
+          customer?.area,
+          customer?.city,
+          customer?.pincode
+        ].filter(Boolean).join(", ") || "—")}
+      </p>
+
+      <p>
+        <strong>Delivery Instructions:</strong>
         ${escapeHTML(order.delivery_instructions || "None")}
       </p>
 
-      <p><strong>Order Status:</strong>
+      <p>
+        <strong>Order Status:</strong>
         ${escapeHTML(order.status || "Pending")}
       </p>
 
-      <p><strong>Payment Method:</strong>
+      <p>
+        <strong>Payment Method:</strong>
         ${escapeHTML(order.payment_method || "Cash on Delivery")}
       </p>
 
-      <p><strong>Payment Status:</strong>
+      <p>
+        <strong>Payment Status:</strong>
         ${escapeHTML(order.payment_status || "Pending")}
       </p>
 
@@ -798,26 +945,36 @@ $("printInvoiceButton").addEventListener("click", () => {
     <html>
       <head>
         <title>Man Mohan Dairy Invoice</title>
+
         <style>
           body {
             font-family: Arial, sans-serif;
             padding: 25px;
             color: #222;
           }
-          h3 { color: #174b35; }
+
+          h3 {
+            color: #174b35;
+          }
+
           table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 15px;
           }
+
           th, td {
             border: 1px solid #ddd;
             padding: 9px;
             text-align: left;
           }
-          .analytics-note { font-size: 12px; }
+
+          .analytics-note {
+            font-size: 12px;
+          }
         </style>
       </head>
+
       <body>${content}</body>
     </html>
   `);
@@ -827,10 +984,15 @@ $("printInvoiceButton").addEventListener("click", () => {
   printWindow.print();
 });
 
+// ---------------- CUSTOMERS ----------------
+
 function renderCustomers() {
+  const list = $("customerList");
+  if (!list) return;
+
   $("totalCustomers").textContent = customers.length;
 
-  $("customerList").innerHTML = customers.length
+  list.innerHTML = customers.length
     ? customers.map(customer => `
       <tr>
         <td>${escapeHTML(customer.full_name || "—")}</td>
@@ -849,7 +1011,9 @@ function renderCustomers() {
 // ---------------- SALES ANALYTICS ----------------
 
 function deliveredOrders() {
-  return orders.filter(order => order.status === "Delivered");
+  return orders.filter(order =>
+    order.status === "Delivered"
+  );
 }
 
 function updateSales() {
@@ -916,6 +1080,7 @@ function renderSalesChart(delivered) {
 
   for (let i = 6; i >= 0; i--) {
     const date = new Date();
+
     date.setHours(0, 0, 0, 0);
     date.setDate(date.getDate() - i);
 
@@ -953,12 +1118,14 @@ function renderSalesChart(delivered) {
     return `
       <div class="chart-column">
         <span class="chart-value">${money(day.total)}</span>
+
         <div class="chart-bar-wrap">
           <div
             class="chart-bar ${day.total ? "" : "zero"}"
             style="height:${height}%">
           </div>
         </div>
+
         <span class="chart-label">${day.label}</span>
       </div>
     `;
@@ -1004,8 +1171,7 @@ function renderBestSelling(delivered) {
     : '<tr><td colspan="4">No delivered product sales yet.</td></tr>';
 }
 
-// ---------------- START ----------------
-// DASHBOARD MANUAL REFRESH
+// ---------------- DASHBOARD MANUAL REFRESH ----------------
 
 $("refreshDashboardButton").addEventListener("click", async function () {
   this.disabled = true;
@@ -1022,5 +1188,6 @@ $("refreshDashboardButton").addEventListener("click", async function () {
   }
 });
 
-restoreSession();
+// ---------------- START ----------------
 
+restoreSession();
