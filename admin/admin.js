@@ -902,6 +902,20 @@ async function updateOrderStatus(id, status) {
 async function updatePaymentStatus(id, status) {
   if (!["Pending", "Paid"].includes(status)) return;
 
+  const order = orders.find(item => String(item.id) === String(id));
+  if (!order) return;
+
+  if (status === "Paid" && order.status !== "Delivered") {
+    showMessage("Mark payment as Paid only after the order is Delivered.", true);
+    renderOrders();
+    return;
+  }
+
+  if (status === "Paid" && !confirm("Confirm that payment for Order #" + id + " has actually been received?")) {
+    renderOrders();
+    return;
+  }
+
   try {
     const { data, error } = await db
       .from("orders")
@@ -911,12 +925,9 @@ async function updatePaymentStatus(id, status) {
       .maybeSingle();
 
     if (error) throw error;
-
-    if (!data) {      throw new Error("Payment status was not updated.");
-    }
+    if (!data) throw new Error("Payment status was not updated.");
 
     await loadDashboard();
-
     showMessage("Payment status updated to " + status + ".");
   } catch (error) {
     showMessage("Payment update failed: " + error.message, true);
