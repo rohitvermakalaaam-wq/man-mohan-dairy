@@ -577,15 +577,23 @@ async function startCheckout() {
     <div class="checkout-section">
       <h3>Payment Method</h3>
 
-      <div style="padding:14px;border:1px solid #174b35;border-radius:10px;background:#f2f8f4;">
-        <strong>💵 ${PAYMENT_METHOD}</strong>
+      <label style="display:flex;gap:10px;align-items:flex-start;padding:14px;border:1px solid #174b35;border-radius:10px;background:#f2f8f4;cursor:pointer;">
+        <input type="radio" name="checkoutPaymentMethod" value="cod" checked style="margin-top:4px;">
+        <span>
+          <strong>💵 Cash on Delivery</strong>
+          <span style="display:block;margin-top:5px;">Pay when your order is delivered.</span>
+          <small>Payment status: Pending</small>
+        </span>
+      </label>
 
-        <p style="margin:6px 0 0;">
-          Pay when your order is delivered.
-        </p>
-
-        <small>Payment status: Pending</small>
-      </div>
+      <label style="display:flex;gap:10px;align-items:flex-start;padding:14px;margin-top:10px;border:1px solid #dce5de;border-radius:10px;background:#f7f8f7;opacity:.75;">
+        <input type="radio" name="checkoutPaymentMethod" value="online" disabled style="margin-top:4px;">
+        <span>
+          <strong>📱 Online Payment</strong>
+          <span style="display:block;margin-top:5px;">Coming soon — online payments are not active yet.</span>
+          <small>Will be enabled after secure payment gateway setup.</small>
+        </span>
+      </label>
     </div>
 
     <div class="checkout-section">
