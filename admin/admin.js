@@ -774,6 +774,8 @@ function renderOrders() {
                   "Pending",
                   "Confirmed",
                   "Processing",
+                  "Out for Delivery",
+                  "Delivered",
                   "Cancelled"
                 ].filter(status => {
                   if (status === order.status) return true;
