@@ -150,6 +150,7 @@ const $ = id => document.getElementById(id);
 let farmers = [];
 let editingId = null;
 let loading = false;
+let saving = false;
 
 function money(value) {
   return "₹" + Number(value || 0).toLocaleString("en-IN", {
@@ -176,7 +177,12 @@ function message(text,type="muted") {
 async function checkAdmin() {
   const {data:sessionData,error} = await db.auth.getSession();
 
-  if (error || !sessionData.session) {
+  if (error) {
+    message("Could not verify your session: " + error.message,"error");
+    return false;
+  }
+
+  if (!sessionData.session) {
     location.href = "index.html";
     return false;
   }
@@ -188,7 +194,14 @@ async function checkAdmin() {
     .maybeSingle();
 
   if (adminError || !admin) {
-    message("Admin access required.","error");
+    message(
+      adminError
+        ? "Admin verification failed: " + adminError.message
+        : "Admin access required.",
+      "error"
+    );
+    await db.auth.signOut();
+    location.href = "index.html";
     return false;
   }
 
@@ -229,7 +242,7 @@ async function loadFarmers() {
         fetchAll("suppliers",
           "id,name,phone,address,notes,is_active,rate_per_litre,created_at"),
         fetchAll("milk_collections",
-          "farmer_id,quantity_litres,total_amount"),
+          "farmer_id,quantity_litres,rate_per_litre,total_amount"),
         fetchAll("farmer_payments",
           "farmer_id,amount")
       ]);
@@ -250,8 +263,14 @@ async function loadFarmers() {
       if (!map.has(key)) return;
 
       const f = map.get(key);
-      f.quantity += Number(c.quantity_litres || 0);
-      f.value += Number(c.total_amount || 0);
+      const quantity = Number(c.quantity_litres || 0);
+      const rate = Number(c.rate_per_litre || 0);
+      const amount = c.total_amount == null
+        ? quantity * rate
+        : Number(c.total_amount || 0);
+
+      f.quantity += quantity;
+      f.value += amount;
     });
 
     paymentRows.forEach(p => {
@@ -346,6 +365,9 @@ function editFarmer(id) {
 
   editingId = f.id;
 
+  $("farmerForm").classList.remove("form-hidden");
+  $("toggleFormBtn").textContent = "Hide Form";
+
   $("farmerName").value = f.name || "";
   $("farmerPhone").value = f.phone || "";
   $("farmerAddress").value = f.address || "";
@@ -367,7 +389,7 @@ $("farmerBody").addEventListener("click",event => {
 $("farmerForm").addEventListener("submit",async event => {
   event.preventDefault();
 
-  if (loading) return;
+  if (loading || saving) return;
 
   const name = $("farmerName").value.trim();
   const rate = Number($("farmerRate").value);
@@ -393,8 +415,9 @@ $("farmerForm").addEventListener("submit",async event => {
     is_active: $("farmerStatus").value === "true"
   };
 
+  saving = true;
   $("saveBtn").disabled = true;
-  $("saveBtn").textContent = "Saving...";
+  $("saveBtn").textContent = wasEditing ? "Updating..." : "Saving...";
 
   try {
     let result;
@@ -435,8 +458,10 @@ $("farmerForm").addEventListener("submit",async event => {
       "error"
     );
   } finally {
+    saving = false;
     $("saveBtn").disabled = false;
-    $("saveBtn").textContent = "Save Farmer";
+    $("saveBtn").textContent =
+      editingId !== null ? "Update Farmer" : "Save Farmer";
   }
 });
 
