@@ -774,10 +774,13 @@ function renderOrders() {
                   "Pending",
                   "Confirmed",
                   "Processing",
-                  "Out for Delivery",
-                  "Delivered",
                   "Cancelled"
-                ].map(status => `
+                ].filter(status => {
+                  if (status === order.status) return true;
+                  if (order.status === "Pending") return ["Confirmed", "Cancelled"].includes(status);
+                  if (order.status === "Confirmed") return status === "Processing";
+                  return false;
+                }).map(status => `
                   <option
                     value="${status}"
                     ${order.status === status ? "selected" : ""}>
@@ -828,13 +831,24 @@ async function updateOrderStatus(id, status) {
     "Cancelled"
   ];
 
-  if (!allowed.includes(status)) return;
-
   const order = orders.find(item =>
     String(item.id) === String(id)
   );
 
   if (!order) return;
+
+  const allowedTransition =
+    (order.status === "Pending" && ["Confirmed", "Cancelled"].includes(status)) ||
+    (order.status === "Confirmed" && status === "Processing");
+
+  if (!allowedTransition) {
+    showMessage(
+      "Delivery progress must be updated from Delivery Management. Only Pending → Confirmed, Confirmed → Processing, and Pending → Cancelled are allowed here.",
+      true
+    );
+    renderOrders();
+    return;
+  }
 
   if (
     status === "Cancelled" &&
