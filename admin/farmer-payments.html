@@ -805,10 +805,19 @@ $("paymentForm").addEventListener("submit", async event => {
     if (!confirm(message)) return;
   }
 
+  // Lock the form before the first asynchronous call to prevent
+  // duplicate payment inserts from rapid repeated submissions.
+  savingPayment = true;
+  $("saveButton").disabled = true;
+  $("saveButton").textContent = "Saving Payment...";
+
   const { data: { user }, error: userError } =
     await db.auth.getUser();
 
   if (userError || !user) {
+    savingPayment = false;
+    $("saveButton").disabled = false;
+    $("saveButton").textContent = "Save Payment";
     notice("Your admin session has expired. Please login again.", "error");
     return;
   }
@@ -823,10 +832,6 @@ $("paymentForm").addEventListener("submit", async event => {
     notes: $("paymentNotes").value.trim() || null,
     created_by: user.id
   };
-
-  savingPayment = true;
-  $("saveButton").disabled = true;
-  $("saveButton").textContent = "Saving Payment...";
 
   try {
     const { data: savedPayment, error } = await db
