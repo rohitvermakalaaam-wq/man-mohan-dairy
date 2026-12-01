@@ -752,30 +752,12 @@ async function saveDelivery(orderId) {
 
     } else {
       /*
-       * Timestamp values are supplied only on first insertion.
-       * Existing-row timestamps are managed by database triggers.
+       * Database trigger manages all delivery timestamps on INSERT
+       * and UPDATE, keeping timestamp behavior consistent.
        */
-      const now = new Date().toISOString();
-
-      const initialAssignedAt =
-        status === "Not Assigned" ? null : now;
-
-      const initialOutAt =
-        status === "Out for Delivery" || status === "Delivered"
-          ? now
-          : null;
-
-      const initialDeliveredAt =
-        status === "Delivered" ? now : null;
-
       result = await db
         .from("deliveries")
-        .insert({
-          ...payload,
-          assigned_at: initialAssignedAt,
-          out_for_delivery_at: initialOutAt,
-          delivered_at: initialDeliveredAt
-        })
+        .insert(payload)
         .select("id")
         .single();
     }
