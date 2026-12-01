@@ -378,9 +378,11 @@ async function loadData() {
 
     buildFarmerBalances();
     renderAll();
+    return true;
 
   } catch (error) {
     notice("Data could not be loaded: " + error.message, "error");
+    return false;
   }
 }
 
@@ -811,29 +813,26 @@ $("paymentForm").addEventListener("submit", async event => {
   $("saveButton").disabled = true;
   $("saveButton").textContent = "Saving Payment...";
 
-  const { data: { user }, error: userError } =
-    await db.auth.getUser();
-
-  if (userError || !user) {
-    savingPayment = false;
-    $("saveButton").disabled = false;
-    $("saveButton").textContent = "Save Payment";
-    notice("Your admin session has expired. Please login again.", "error");
-    return;
-  }
-
-  const payment = {
-    farmer_id: farmer.farmer_id,
-    farmer_name: farmer.farmer_name,
-    payment_date: date,
-    amount: Number(amount.toFixed(2)),
-    payment_method: $("paymentMethod").value,
-    reference_number: $("referenceNumber").value.trim() || null,
-    notes: $("paymentNotes").value.trim() || null,
-    created_by: user.id
-  };
-
   try {
+    const { data: { user }, error: userError } =
+      await db.auth.getUser();
+
+    if (userError) throw userError;
+    if (!user) {
+      throw new Error("Your admin session has expired. Please login again.");
+    }
+
+    const payment = {
+      farmer_id: farmer.farmer_id,
+      farmer_name: farmer.farmer_name,
+      payment_date: date,
+      amount: Number(amount.toFixed(2)),
+      payment_method: $("paymentMethod").value,
+      reference_number: $("referenceNumber").value.trim() || null,
+      notes: $("paymentNotes").value.trim() || null,
+      created_by: user.id
+    };
+
     const { data: savedPayment, error } = await db
       .from("farmer_payments")
       .insert(payment)
@@ -846,20 +845,29 @@ $("paymentForm").addEventListener("submit", async event => {
     $("referenceNumber").value = "";
     $("paymentNotes").value = "";
 
-    await loadData();
+    const refreshed = await loadData();
 
-    $("farmerSelect").value = farmerKey({
-      farmer_id: farmer.farmer_id
-    });
+    if (refreshed) {
+      $("farmerSelect").value = farmerKey({
+        farmer_id: farmer.farmer_id
+      });
+      updateFarmerBalance();
 
-    updateFarmerBalance();
-
-    notice(
-      "Payment saved successfully. Receipt number: MMD-FP-" +
-      savedPayment.id
-    );
+      notice(
+        "Payment saved successfully. Receipt number: MMD-FP-" +
+        savedPayment.id
+      );
+    } else {
+      notice(
+        "Payment was saved successfully (Receipt: MMD-FP-" +
+        savedPayment.id +
+        "), but the payment summary could not refresh. Use the page refresh/reload to update it.",
+        "warning"
+      );
+    }
 
   } catch (error) {
+    console.error("Farmer payment save error:", error);
     notice("Payment could not be saved: " + error.message, "error");
   } finally {
     savingPayment = false;
