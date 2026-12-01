@@ -482,7 +482,10 @@ function updateOverview() {
 
   const cancelled = orders.filter(isCancelled).length;
 
-  const active = orders.length - delivered - unassigned - cancelled;
+  const active = orders.filter(order =>
+    !isCancelled(order) &&
+    ["Assigned", "Picked Up", "Out for Delivery"].includes(getStatus(order.id))
+  ).length;
 
   $("totalCount").textContent = orders.length;
   $("activeCount").textContent = active;
@@ -766,6 +769,8 @@ async function saveDelivery(orderId) {
 
     showMessage(`Delivery saved successfully for Order #${orderId}.`);
 
+    // Clear the saving state before rendering the refreshed cards.
+    savingOrders.delete(key);
     await loadDeliveries();
 
   } catch (error) {
