@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#174b35">
 <title>Supplier Management | Man Mohan Dairy</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f3f7f4;font-family:Arial,sans-serif;color:#20352a}
@@ -14,13 +15,13 @@ header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-conte
 header h2{margin:0;font-size:20px}
 .header-links{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
 a{color:inherit;text-decoration:none}
-main{max-width:1200px;margin:25px auto;padding:0 15px}
+main{max-width:1250px;margin:25px auto;padding:0 15px}
 .panel{background:white;border:1px solid #dce6df;border-radius:12px;padding:20px;margin-bottom:20px}
 h3{color:#174b35;margin:0 0 16px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:20px}
 .stat{background:white;border:1px solid #dce6df;padding:17px;border-radius:10px}
 .stat small{display:block;color:#68776d;margin-bottom:8px}
-.stat strong{font-size:23px;color:#174b35;overflow-wrap:anywhere}
+.stat strong{font-size:22px;color:#174b35;overflow-wrap:anywhere}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .field{display:flex;flex-direction:column;gap:7px}
 .full{grid-column:1/-1}
@@ -38,7 +39,7 @@ button:disabled{opacity:.6;cursor:not-allowed}
 .toolbar input{flex:1;min-width:180px}
 .toolbar select{max-width:170px}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:850px}
+table{width:100%;border-collapse:collapse;min-width:1050px}
 th,td{padding:12px;text-align:left;border-bottom:1px solid #dce6df;font-size:13px;vertical-align:middle}
 th{background:#f0f5f1;color:#174b35}
 .status{font-weight:bold}
@@ -53,8 +54,8 @@ th{background:#f0f5f1;color:#174b35}
 }
 </style>
 </head>
-<body>
 
+<body>
 <header>
 <h2>Man Mohan Dairy — Suppliers</h2>
 <div class="header-links">
@@ -68,10 +69,30 @@ th{background:#f0f5f1;color:#174b35}
 <main>
 
 <section class="stats">
-<div class="stat"><small>Total Suppliers</small><strong id="totalSuppliers">—</strong></div>
-<div class="stat"><small>Active Suppliers</small><strong id="activeSuppliers">—</strong></div>
-<div class="stat"><small>Inactive Suppliers</small><strong id="inactiveSuppliers">—</strong></div>
-<div class="stat"><small>Total Linked Purchases</small><strong id="totalPurchaseValue">₹0.00</strong></div>
+<div class="stat">
+<small>Total Suppliers</small>
+<strong id="totalSuppliers">—</strong>
+</div>
+<div class="stat">
+<small>Active Suppliers</small>
+<strong id="activeSuppliers">—</strong>
+</div>
+<div class="stat">
+<small>Inactive Suppliers</small>
+<strong id="inactiveSuppliers">—</strong>
+</div>
+<div class="stat">
+<small>Linked Purchase Records</small>
+<strong id="totalPurchaseRecords">—</strong>
+</div>
+<div class="stat">
+<small>Total Purchase Quantity</small>
+<strong id="totalPurchaseQuantity">0</strong>
+</div>
+<div class="stat">
+<small>Total Purchase Cost</small>
+<strong id="totalPurchaseValue">₹0.00</strong>
+</div>
 </section>
 
 <section class="panel">
@@ -84,18 +105,21 @@ th{background:#f0f5f1;color:#174b35}
 
 <div class="field">
 <label for="supplierName">Supplier / Farmer Name *</label>
-<input id="supplierName" type="text" maxlength="120" required placeholder="Enter name">
+<input id="supplierName" type="text" maxlength="120"
+required placeholder="Enter name">
 </div>
 
 <div class="field">
 <label for="supplierPhone">Mobile Number</label>
-<input id="supplierPhone" type="tel" maxlength="20" placeholder="Enter mobile number">
+<input id="supplierPhone" type="tel" maxlength="20"
+placeholder="Enter mobile number">
 </div>
 
 <div class="field">
 <label for="supplierRate">Milk Rate per Litre (₹)</label>
-<input id="supplierRate" type="number" min="0" step="0.01" value="0" required>
-<div class="hint">This rate is used as the default in Milk Collection.</div>
+<input id="supplierRate" type="number" min="0"
+step="0.01" value="0" required>
+<div class="hint">Default rate for Milk Collection.</div>
 </div>
 
 <div class="field">
@@ -108,12 +132,14 @@ th{background:#f0f5f1;color:#174b35}
 
 <div class="field full">
 <label for="supplierAddress">Address</label>
-<textarea id="supplierAddress" maxlength="500" placeholder="Supplier address"></textarea>
+<textarea id="supplierAddress" maxlength="500"
+placeholder="Supplier address"></textarea>
 </div>
 
 <div class="field full">
 <label for="supplierNotes">Notes</label>
-<textarea id="supplierNotes" maxlength="500" placeholder="Additional information"></textarea>
+<textarea id="supplierNotes" maxlength="500"
+placeholder="Additional information"></textarea>
 </div>
 
 </div>
@@ -128,36 +154,44 @@ th{background:#f0f5f1;color:#174b35}
 </section>
 
 <section class="panel">
-<h3>Supplier Directory</h3>
+<h3>Supplier Directory & Purchase Summary</h3>
 
 <div class="toolbar">
-<input id="searchInput" type="search" placeholder="Search supplier name or phone...">
+<input id="searchInput" type="search"
+placeholder="Search supplier name or phone...">
+
 <select id="statusFilter">
 <option value="all">All Suppliers</option>
 <option value="true">Active</option>
 <option value="false">Inactive</option>
 </select>
-<button type="button" class="secondary" id="refreshButton">Refresh</button>
+
+<button type="button" class="secondary" id="refreshButton">
+Refresh
+</button>
 </div>
 
 <div class="table-wrap">
 <table>
 <thead>
 <tr>
-<th>Name</th>
+<th>Supplier Name</th>
 <th>Mobile</th>
 <th>Rate / Litre</th>
 <th>Address</th>
-<th>Purchase Total</th>
+<th>Purchase Records</th>
+<th>Total Quantity</th>
+<th>Purchase Amount</th>
 <th>Status</th>
 <th>Actions</th>
 </tr>
 </thead>
 <tbody id="supplierRows">
-<tr><td colspan="7" class="empty">Loading suppliers...</td></tr>
+<tr><td colspan="9" class="empty">Loading suppliers...</td></tr>
 </tbody>
 </table>
 </div>
+
 <p id="listMessage" class="message" role="status"></p>
 </section>
 
@@ -173,13 +207,19 @@ let purchaseTotals={};
 let busy=false;
 
 const $=id=>document.getElementById(id);
+
 const money=value=>"₹"+Number(value||0).toLocaleString("en-IN",{
- minimumFractionDigits:2,maximumFractionDigits:2
+ minimumFractionDigits:2,
+ maximumFractionDigits:2
 });
 
 function escapeHTML(value){
  return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
  })[c]);
 }
 
@@ -219,10 +259,13 @@ async function fetchAll(query){
 
  while(true){
   const {data,error}=await query.range(start,start+size-1);
+
   if(error)throw error;
 
   rows=rows.concat(data||[]);
+
   if(!data||data.length<size)break;
+
   start+=size;
  }
 
@@ -230,39 +273,75 @@ async function fetchAll(query){
 }
 
 async function loadSuppliers(){
- message("listMessage","Loading suppliers...");
-
  const {data,error}=await db
   .from("suppliers")
   .select("id,name,phone,address,notes,is_active,rate_per_litre,created_at")
   .order("created_at",{ascending:false});
 
  if(error)throw error;
+
  suppliers=data||[];
 }
 
 async function loadPurchaseTotals(){
  purchaseTotals={};
 
- const query=db.from("purchases").select("supplier_id,total_cost");
+ const query=db
+  .from("purchases")
+  .select("id,supplier_id,quantity,total_cost");
+
  const rows=await fetchAll(query);
 
  rows.forEach(row=>{
   if(row.supplier_id==null)return;
+
   const id=String(row.supplier_id);
-  purchaseTotals[id]=(purchaseTotals[id]||0)+Number(row.total_cost||0);
+
+  if(!purchaseTotals[id]){
+   purchaseTotals[id]={
+    count:0,
+    quantity:0,
+    amount:0
+   };
+  }
+
+  purchaseTotals[id].count+=1;
+  purchaseTotals[id].quantity+=Number(row.quantity||0);
+  purchaseTotals[id].amount+=Number(row.total_cost||0);
  });
+}
+
+function getPurchaseSummary(id){
+ return purchaseTotals[String(id)]||{
+  count:0,
+  quantity:0,
+  amount:0
+ };
 }
 
 function updateStats(){
  $("totalSuppliers").textContent=suppliers.length;
- $("activeSuppliers").textContent=suppliers.filter(s=>s.is_active).length;
- $("inactiveSuppliers").textContent=suppliers.filter(s=>!s.is_active).length;
 
- const total=Object.values(purchaseTotals)
-  .reduce((sum,value)=>sum+value,0);
+ $("activeSuppliers").textContent=
+  suppliers.filter(s=>s.is_active).length;
 
- $("totalPurchaseValue").textContent=money(total);
+ $("inactiveSuppliers").textContent=
+  suppliers.filter(s=>!s.is_active).length;
+
+ let records=0;
+ let quantity=0;
+ let amount=0;
+
+ Object.values(purchaseTotals).forEach(item=>{
+  records+=item.count;
+  quantity+=item.quantity;
+  amount+=item.amount;
+ });
+
+ $("totalPurchaseRecords").textContent=records;
+ $("totalPurchaseQuantity").textContent=
+  quantity.toLocaleString("en-IN");
+ $("totalPurchaseValue").textContent=money(amount);
 }
 
 function renderSuppliers(){
@@ -270,9 +349,11 @@ function renderSuppliers(){
  const filter=$("statusFilter").value;
 
  const filtered=suppliers.filter(s=>{
+  const name=String(s.name||"").toLowerCase();
+  const phone=String(s.phone||"").toLowerCase();
+
   const matchesSearch=
-   (s.name||"").toLowerCase().includes(search)||
-   (s.phone||"").toLowerCase().includes(search);
+   name.includes(search)||phone.includes(search);
 
   const matchesStatus=
    filter==="all"||String(s.is_active)===filter;
@@ -282,13 +363,14 @@ function renderSuppliers(){
 
  if(!filtered.length){
   $("supplierRows").innerHTML=
-   '<tr><td colspan="7" class="empty">No suppliers found.</td></tr>';
+   '<tr><td colspan="9" class="empty">No suppliers found.</td></tr>';
   return;
  }
 
  $("supplierRows").innerHTML=filtered.map(s=>{
   const id=Number(s.id);
   const active=Boolean(s.is_active);
+  const summary=getPurchaseSummary(id);
 
   return `
   <tr>
@@ -296,15 +378,21 @@ function renderSuppliers(){
    <td>${escapeHTML(s.phone||"—")}</td>
    <td>${money(s.rate_per_litre)} / L</td>
    <td>${escapeHTML(s.address||"—")}</td>
-   <td>${money(purchaseTotals[String(id)]||0)}</td>
-   <td><span class="status ${active?"active":"inactive"}">
-    ${active?"Active":"Inactive"}
-   </span></td>
+   <td>${summary.count}</td>
+   <td>${summary.quantity.toLocaleString("en-IN")}</td>
+   <td>${money(summary.amount)}</td>
+   <td>
+    <span class="status ${active?"active":"inactive"}">
+     ${active?"Active":"Inactive"}
+    </span>
+   </td>
    <td>
     <div class="actions">
      <button type="button" class="secondary"
       data-action="edit" data-id="${id}">Edit</button>
-     <button type="button" class="${active?"warning":"secondary"}"
+
+     <button type="button"
+      class="${active?"warning":"secondary"}"
       data-action="toggle" data-id="${id}">
       ${active?"Deactivate":"Activate"}
      </button>
@@ -326,6 +414,7 @@ function resetForm(){
 
 function editSupplier(id){
  const s=suppliers.find(item=>Number(item.id)===Number(id));
+
  if(!s)return;
 
  $("supplierId").value=s.id;
@@ -338,12 +427,15 @@ function editSupplier(id){
 
  $("formTitle").textContent="Edit Supplier";
  $("saveButton").textContent="Update Supplier";
+
  message("formMessage","Editing: "+s.name,"success");
+
  window.scrollTo({top:0,behavior:"smooth"});
 }
 
 async function saveSupplier(event){
  event.preventDefault();
+
  if(busy)return;
 
  const id=$("supplierId").value;
@@ -365,7 +457,10 @@ async function saveSupplier(event){
  }
 
  const payload={
-  name,phone,address,notes,
+  name,
+  phone,
+  address,
+  notes,
   rate_per_litre:rate,
   is_active
  };
@@ -379,17 +474,22 @@ async function saveSupplier(event){
 
   if(id){
    result=await db.from("suppliers")
-    .update(payload).eq("id",Number(id));
+    .update(payload)
+    .eq("id",Number(id));
   }else{
-   result=await db.from("suppliers").insert(payload);
+   result=await db.from("suppliers")
+    .insert(payload);
   }
 
   if(result.error)throw result.error;
 
   resetForm();
-  message("formMessage",id?
-   "Supplier updated successfully.":
-   "Supplier added successfully.","success");
+
+  message(
+   "formMessage",
+   id?"Supplier updated successfully.":"Supplier added successfully.",
+   "success"
+  );
 
   await loadSuppliers();
   renderSuppliers();
@@ -397,12 +497,16 @@ async function saveSupplier(event){
 
  }catch(error){
   console.error(error);
-  message("formMessage",error.message||"Unable to save supplier.","error");
+  message(
+   "formMessage",
+   error.message||"Unable to save supplier.",
+   "error"
+  );
  }finally{
   busy=false;
   $("saveButton").disabled=false;
-  $("saveButton").textContent=$("supplierId").value?
-   "Update Supplier":"Save Supplier";
+  $("saveButton").textContent=
+   $("supplierId").value?"Update Supplier":"Save Supplier";
  }
 }
 
@@ -410,6 +514,7 @@ async function toggleSupplier(id){
  if(busy)return;
 
  const s=suppliers.find(item=>Number(item.id)===Number(id));
+
  if(!s)return;
 
  const nextStatus=!s.is_active;
@@ -426,47 +531,74 @@ async function toggleSupplier(id){
 
   if(error)throw error;
 
-  if($("supplierId").value===String(id))resetForm();
+  if($("supplierId").value===String(id)){
+   resetForm();
+  }
 
   await loadSuppliers();
+
   renderSuppliers();
   updateStats();
 
-  message("listMessage",
+  message(
+   "listMessage",
    `Supplier ${nextStatus?"activated":"deactivated"} successfully.`,
-   "success");
+   "success"
+  );
 
  }catch(error){
   console.error(error);
-  message("listMessage",error.message||"Unable to update supplier.","error");
+  message(
+   "listMessage",
+   error.message||"Unable to update supplier.",
+   "error"
+  );
  }finally{
   busy=false;
  }
 }
 
 async function refresh(){
+ message("listMessage","Loading supplier and purchase data...");
+
  try{
   await loadSuppliers();
+
+  let purchaseError=null;
 
   try{
    await loadPurchaseTotals();
   }catch(error){
-   console.error("Purchase totals unavailable:",error);
+   console.error("Purchase summary unavailable:",error);
    purchaseTotals={};
-   message("listMessage",
-    "Supplier list loaded, but purchase totals could not be retrieved: "+error.message,
-    "error");
+   purchaseError=error;
   }
 
   renderSuppliers();
   updateStats();
 
-  if(!$("listMessage").classList.contains("error")){
-   message("listMessage","Supplier list refreshed.","success");
+  if(purchaseError){
+   message(
+    "listMessage",
+    "Suppliers loaded, but purchase summaries could not be retrieved: "+
+    purchaseError.message,
+    "error"
+   );
+  }else{
+   message(
+    "listMessage",
+    "Supplier directory and purchase summaries refreshed.",
+    "success"
+   );
   }
+
  }catch(error){
   console.error(error);
-  message("listMessage",error.message||"Unable to load suppliers.","error");
+  message(
+   "listMessage",
+   error.message||"Unable to load suppliers.",
+   "error"
+  );
  }
 }
 
@@ -478,12 +610,18 @@ $("refreshButton").addEventListener("click",refresh);
 
 $("supplierRows").addEventListener("click",event=>{
  const button=event.target.closest("button[data-action]");
+
  if(!button)return;
 
  const id=Number(button.dataset.id);
 
- if(button.dataset.action==="edit")editSupplier(id);
- if(button.dataset.action==="toggle")toggleSupplier(id);
+ if(button.dataset.action==="edit"){
+  editSupplier(id);
+ }
+
+ if(button.dataset.action==="toggle"){
+  toggleSupplier(id);
+ }
 });
 
 $("logoutButton").addEventListener("click",async()=>{
@@ -493,7 +631,9 @@ $("logoutButton").addEventListener("click",async()=>{
 
 async function init(){
  const allowed=await checkAdmin();
+
  if(!allowed)return;
+
  await refresh();
 }
 
