@@ -3,7 +3,7 @@
 // Supabase publishable key only. Never use service_role key here.
 
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+const SUPABASE_KEY = "sb_publishable_sEY2QAom4NSLIFuZo6Z78g_2WOgNhXP";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
