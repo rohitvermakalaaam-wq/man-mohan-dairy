@@ -146,6 +146,18 @@ Deno.serve(async (req) => {
       return json({ error: "Payment signature verification failed." }, 400);
     }
 
+    const razorpayOrderResponse = await fetch(
+      `https://api.razorpay.com/v1/orders/${encodeURIComponent(razorpayOrderId)}`,
+      { headers: { Authorization: `Basic ${basic}` } },
+    );
+    const razorpayOrder = await razorpayOrderResponse.json();
+    if (!razorpayOrderResponse.ok ||
+        Number(razorpayOrder.amount) !== amountPaise ||
+        razorpayOrder.currency !== "INR" ||
+        String(razorpayOrder.notes?.supabase_order_id) !== String(order.id)) {
+      return json({ error: "Gateway order does not match this store order." }, 409);
+    }
+
     const paymentResponse = await fetch(
       `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`,
       { headers: { Authorization: `Basic ${basic}` } },
