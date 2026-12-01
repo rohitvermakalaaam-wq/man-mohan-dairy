@@ -1,4 +1,3 @@
-
 // MAN MOHAN DAIRY - ADMIN DASHBOARD
 // Supabase publishable key only. Never use service_role key in frontend.
 
@@ -256,6 +255,48 @@ function addOperationalCards() {
       <strong id="availableMilkStock">—</strong>
       <small>Current milk balance</small>
     </article>
+
+    <article class="analytics-card">
+      <span>Total Deliveries</span>
+      <strong id="deliveryTotal">—</strong>
+      <small>Delivery records</small>
+    </article>
+
+    <article class="analytics-card">
+      <span>Not Assigned</span>
+      <strong id="deliveryNotAssigned">—</strong>
+      <small>Awaiting delivery assignment</small>
+    </article>
+
+    <article class="analytics-card">
+      <span>Assigned</span>
+      <strong id="deliveryAssigned">—</strong>
+      <small>Assigned to delivery</small>
+    </article>
+
+    <article class="analytics-card">
+      <span>Picked Up</span>
+      <strong id="deliveryPickedUp">—</strong>
+      <small>Picked up for delivery</small>
+    </article>
+
+    <article class="analytics-card">
+      <span>Out for Delivery</span>
+      <strong id="deliveryOutForDelivery">—</strong>
+      <small>Currently on the way</small>
+    </article>
+
+    <article class="analytics-card">
+      <span>Delivered</span>
+      <strong id="deliveryDelivered">—</strong>
+      <small>Successfully delivered</small>
+    </article>
+
+    <article class="analytics-card">
+      <span>Delivery Failed</span>
+      <strong id="deliveryFailed">—</strong>
+      <small>Needs follow-up</small>
+    </article>
   `;
 
   const stats = dashboard.querySelector(".stats-grid");
@@ -327,6 +368,68 @@ async function loadOperationalOverview() {
     $("availableMilkStock").textContent = "Unavailable";
     console.error("Milk stock error:", error);
   }
+
+  // Live delivery overview
+  const deliveryCardIds = [
+    "deliveryTotal",
+    "deliveryNotAssigned",
+    "deliveryAssigned",
+    "deliveryPickedUp",
+    "deliveryOutForDelivery",
+    "deliveryDelivered",
+    "deliveryFailed"
+  ];
+
+  try {
+    let deliveries = [];
+    let start = 0;
+    const pageSize = 1000;
+
+    while (true) {
+      const { data, error } = await db
+        .from("deliveries")
+        .select("delivery_status")
+        .order("id", { ascending: true })
+        .range(start, start + pageSize - 1);
+
+      if (error) throw error;
+
+      const page = data || [];
+      deliveries = deliveries.concat(page);
+
+      if (page.length < pageSize) break;
+      start += pageSize;
+    }
+
+    const counts = {
+      "Not Assigned": 0,
+      "Assigned": 0,
+      "Picked Up": 0,
+      "Out for Delivery": 0,
+      "Delivered": 0,
+      "Delivery Failed": 0
+    };
+
+    deliveries.forEach(row => {
+      if (Object.prototype.hasOwnProperty.call(counts, row.delivery_status)) {
+        counts[row.delivery_status] += 1;
+      }
+    });
+
+    $("deliveryTotal").textContent = deliveries.length;
+    $("deliveryNotAssigned").textContent = counts["Not Assigned"];
+    $("deliveryAssigned").textContent = counts["Assigned"];
+    $("deliveryPickedUp").textContent = counts["Picked Up"];
+    $("deliveryOutForDelivery").textContent = counts["Out for Delivery"];
+    $("deliveryDelivered").textContent = counts["Delivered"];
+    $("deliveryFailed").textContent = counts["Delivery Failed"];
+  } catch (error) {
+    deliveryCardIds.forEach(id => {
+      const element = $(id);
+      if (element) element.textContent = "Unavailable";
+    });
+    console.error("Delivery overview error:", error);
+  }
 }
 
 // ---------------- STOCK ALERTS ----------------
@@ -344,7 +447,7 @@ function renderStockAlerts() {
   if (!trackedProducts.length) {
     container.innerHTML = `
       <div class="analytics-empty">
-        No products currently have stock tracking enabled.
+              No products currently have stock tracking enabled.
         Open Stock Management to enable tracking for products.
       </div>
     `;
@@ -793,8 +896,7 @@ async function updatePaymentStatus(id, status) {
 
     if (error) throw error;
 
-    if (!data) {
-      throw new Error("Payment status was not updated.");
+    if (!data) {      throw new Error("Payment status was not updated.");
     }
 
     await loadDashboard();
