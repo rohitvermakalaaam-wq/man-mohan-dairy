@@ -607,8 +607,7 @@ function getDeliveryStage(deliveryStatus, orderStatus) {
   ) return 2;
 
   if (
-    ["assigned", "picked up", "accepted", "ready"].includes(delivery) ||
-    ["confirmed", "processing"].includes(order)
+    ["assigned", "picked up", "accepted", "ready"].includes(delivery)
   ) return 1;
 
   return 0;
@@ -671,7 +670,8 @@ function renderOrderTracking() {
     "Delivered"
   ];
 
-  container.innerHTML = currentOrders.slice(0, 10).map(order => {
+  // Render every order so notification tracking links can always find their card.
+  container.innerHTML = currentOrders.map(order => {
     const delivery = customerDeliveries[String(order.id)];
     const deliveryStatus = delivery?.delivery_status || "Not Assigned";
     const orderStatus = String(order.status || "Pending");
