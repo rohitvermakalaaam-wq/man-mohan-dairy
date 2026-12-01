@@ -294,12 +294,9 @@ async function getAllMovements() {
 }
 
 /*
-  Collection movements use the stock difference.
-  This correctly accounts for:
-  - Opening Balance
-  - Milk Collection
-  - Collection Adjustment
-  - Collection Reversal
+  Net milk collected is calculated from collection activity only.
+  Opening Balance is starting inventory, not newly collected milk.
+  Adjustments and reversals are included using their stock difference.
 */
 function calculateReports(movements) {
   let collected = 0;
@@ -312,7 +309,6 @@ function calculateReports(movements) {
     const quantity = Number(item.quantity_litres || 0);
 
     if ([
-      "Opening Balance",
       "Milk Collection",
       "Collection Adjustment",
       "Collection Reversal"
