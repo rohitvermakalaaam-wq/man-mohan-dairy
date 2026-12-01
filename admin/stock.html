@@ -175,6 +175,50 @@
     </form>
   </section>
 
+  <section class="stock-panel" id="purchaseOverview">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div>
+        <h2>Purchase Overview</h2>
+        <p class="muted">Recent supplier purchases recorded in Purchase Management.</p>
+      </div>
+      <a class="secondary-link" href="purchases.html">Open Purchase Management →</a>
+    </div>
+
+    <div class="stock-grid">
+      <article class="stock-stat">
+        <span>Recorded Purchase Entries</span>
+        <strong id="purchaseEntryCount">—</strong>
+      </article>
+      <article class="stock-stat">
+        <span>Total Recorded Purchase Cost</span>
+        <strong id="purchaseTotalCost">—</strong>
+      </article>
+      <article class="stock-stat">
+        <span>Latest Purchase</span>
+        <strong id="latestPurchaseDate" style="font-size:17px">—</strong>
+      </article>
+    </div>
+
+    <div id="purchaseMessage" class="muted" role="status">Loading purchase records...</div>
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;min-width:680px">
+        <thead>
+          <tr style="background:#f3f7f3;color:#34513d">
+            <th style="padding:11px;text-align:left">Purchase</th>
+            <th style="padding:11px;text-align:left">Date</th>
+            <th style="padding:11px;text-align:left">Product</th>
+            <th style="padding:11px;text-align:left">Supplier</th>
+            <th style="padding:11px;text-align:right">Qty</th>
+            <th style="padding:11px;text-align:right">Total Cost</th>
+          </tr>
+        </thead>
+        <tbody id="recentPurchases">
+          <tr><td colspan="6" style="padding:14px">Loading purchases...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
   <section class="stock-panel">
     <h2>Product Stock</h2>
 
@@ -394,6 +438,64 @@ function renderProducts() {
   updateStats();
 }
 
+function formatMoney(value) {
+  return new Intl.NumberFormat("en-IN", {
+    style:"currency",
+    currency:"INR",
+    maximumFractionDigits:2
+  }).format(Number(value || 0));
+}
+
+async function loadPurchaseOverview() {
+  const message = $("purchaseMessage");
+  const body = $("recentPurchases");
+
+  try {
+    const {data,error} = await db
+      .from("purchases")
+      .select("id,product_name,supplier_name,quantity,total_cost,created_at")
+      .order("created_at",{ascending:false})
+      .limit(8);
+
+    if (error) throw error;
+
+    const rows = data || [];
+    $("purchaseEntryCount").textContent = rows.length ? "8+" : "0";
+
+    // This is the total of the eight most recent entries shown, not lifetime spend.
+    $("purchaseTotalCost").textContent = formatMoney(
+      rows.reduce((sum,row) => sum + Number(row.total_cost || 0),0)
+    );
+
+    $("latestPurchaseDate").textContent = rows.length
+      ? new Date(rows[0].created_at).toLocaleDateString("en-IN")
+      : "No purchases";
+
+    body.innerHTML = rows.length ? rows.map(row => `
+      <tr>
+        <td style="padding:11px;border-bottom:1px solid #edf0ed">
+          <a href="purchases.html" style="color:#174b35;font-weight:700">#${escapeHTML(row.id)}</a>
+        </td>
+        <td style="padding:11px;border-bottom:1px solid #edf0ed">${escapeHTML(new Date(row.created_at).toLocaleString("en-IN"))}</td>
+        <td style="padding:11px;border-bottom:1px solid #edf0ed">${escapeHTML(row.product_name || "—")}</td>
+        <td style="padding:11px;border-bottom:1px solid #edf0ed">${escapeHTML(row.supplier_name || "—")}</td>
+        <td style="padding:11px;text-align:right;border-bottom:1px solid #edf0ed">${Number(row.quantity || 0)}</td>
+        <td style="padding:11px;text-align:right;border-bottom:1px solid #edf0ed">${formatMoney(row.total_cost)}</td>
+      </tr>
+    `).join("") : '<tr><td colspan="6" style="padding:14px;text-align:center">No purchase records yet.</td></tr>';
+
+    message.textContent = rows.length
+      ? "Showing the 8 most recent purchase entries. The cost total above covers only these displayed entries."
+      : "No purchase records found.";
+  } catch (error) {
+    $("purchaseEntryCount").textContent = "—";
+    $("purchaseTotalCost").textContent = "—";
+    $("latestPurchaseDate").textContent = "—";
+    body.innerHTML = '<tr><td colspan="6" style="padding:14px">Purchase records could not be loaded.</td></tr>';
+    message.textContent = "Purchase overview error: " + (error.message || "Unable to load records.");
+  }
+}
+
 async function loadProducts() {
   if (loadingProducts) return;
   loadingProducts = true;
@@ -607,7 +709,7 @@ async function start() {
 
   if (!authorised) return;
 
-  await loadProducts();
+  await Promise.all([loadProducts(),loadPurchaseOverview()]);
 
   channel = db.channel("admin-stock-live")
     .on(
