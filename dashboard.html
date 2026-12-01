@@ -595,15 +595,13 @@ async function cancelCustomerOrder(orderId, button) {
 
 /* DELIVERY TRACKING */
 
-function getDeliveryStage(deliveryStatus, orderStatus) {
+function getDeliveryStage(deliveryStatus) {
   const delivery = String(deliveryStatus || "").trim().toLowerCase();
-  const order = String(orderStatus || "").trim().toLowerCase();
 
-  if (delivery === "delivered" || order === "delivered") return 3;
+  if (delivery === "delivered") return 3;
 
   if (
-    ["out for delivery", "in transit", "on the way"].includes(delivery) ||
-    order === "out for delivery"
+    ["out for delivery", "in transit", "on the way"].includes(delivery)
   ) return 2;
 
   if (
@@ -678,7 +676,7 @@ function renderOrderTracking() {
 
     const isCancelled = orderStatus.toLowerCase() === "cancelled";
     const isFailed = deliveryStatus.toLowerCase() === "delivery failed";
-    const stage = getDeliveryStage(deliveryStatus, orderStatus);
+    const stage = getDeliveryStage(deliveryStatus);
 
     const progress = steps.map((step, index) => `
       <div class="progress-step ${
