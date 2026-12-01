@@ -357,26 +357,31 @@ async function savePayment(orderId,button) {
     `[data-status="${CSS.escape(String(orderId))}"]`
   );
 
-  const methodSelect = $("paymentRows").querySelector(
-    `[data-method="${CSS.escape(String(orderId))}"]`
-  );
-
-  if(!statusSelect || !methodSelect) return;
+  if(!statusSelect) return;
 
   const newStatus = statusSelect.value;
-  const newMethod = methodSelect.value;
-
   if(!["paid","pending"].includes(newStatus)) return;
 
-  if(!["cod","cash","upi","online","other"].includes(newMethod)) return;
-
-  const confirmed = confirm(
-    "Save payment details for Order #" + orderId +
-    "?\n\nStatus: " + newStatus.toUpperCase() +
-    "\nMethod: " + methodLabel(newMethod)
+  const selectedOrder = allOrders.find(
+    order => String(order.id) === String(orderId)
   );
+  if(!selectedOrder) return;
 
-  if(!confirmed) return;
+  if(newStatus === "paid" && String(selectedOrder.status || "").toLowerCase() !== "delivered") {
+    showMessage("Mark payment as Paid only after the order is Delivered.","error");
+    renderPayments();
+    return;
+  }
+
+  if(newStatus === "paid" && !confirm("Confirm that payment for Order #" + orderId + " has actually been received?")) {
+    renderPayments();
+    return;
+  }
+
+  if(!confirm("Save payment status for Order #" + orderId + "?\\n\\nStatus: " + newStatus.toUpperCase())) {
+    renderPayments();
+    return;
+  }
 
   button.disabled = true;
   button.textContent = "Saving...";
@@ -384,10 +389,7 @@ async function savePayment(orderId,button) {
   try {
     const {data,error} = await db
       .from("orders")
-      .update({
-        payment_status:newStatus,
-        payment_method:newMethod
-      })
+      .update({ payment_status:newStatus })
       .eq("id",orderId)
       .select("id,payment_status")
       .single();
@@ -395,24 +397,12 @@ async function savePayment(orderId,button) {
     if(error) throw error;
     if(!data) throw new Error("Payment record was not updated.");
 
-    const order = allOrders.find(
-      item => String(item.id) === String(orderId)
-    );
-
-    if(order) {
-      order.payment_status = data.payment_status;
-      order.payment_method = data.payment_method;
-    }
-
+    selectedOrder.payment_status = data.payment_status;
     renderPayments();
     showMessage("Payment status saved for Order #" + orderId + ".");
 
   } catch(error) {
-    showMessage(
-      error.message || "Unable to update payment details.",
-      "error"
-    );
-
+    showMessage(error.message || "Unable to update payment status.","error");
     button.disabled = false;
     button.textContent = "Save";
   }
