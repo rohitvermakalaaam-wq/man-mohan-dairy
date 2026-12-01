@@ -7,7 +7,6 @@
 <meta name="theme-color" content="#174b35">
 <title>Purchase Management | Man Mohan Dairy</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f4f7f4;color:#26352b}
@@ -15,7 +14,7 @@ header{background:#174b35;color:white;padding:18px 22px}
 header h2{margin:0 0 12px}
 nav{display:flex;gap:16px;flex-wrap:wrap}
 nav a{color:white;text-decoration:none;font-size:14px}
-main{max-width:1150px;margin:25px auto;padding:0 15px}
+main{max-width:1250px;margin:25px auto;padding:0 15px}
 .card,.stat{background:white;border:1px solid #e4ebe5;border-radius:12px;padding:20px;margin-bottom:20px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}
 .stat{margin:0}
@@ -33,24 +32,28 @@ button:disabled{opacity:.6;cursor:not-allowed}
 .total{font-size:20px;font-weight:bold;color:#176b50;margin:18px 0}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:720px}
-th,td{padding:12px;text-align:left;border-bottom:1px solid #edf0ed;font-size:13px}
+table{width:100%;border-collapse:collapse;min-width:950px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #edf0ed;font-size:13px;vertical-align:top}
 th{background:#f3f7f3;color:#34513d}
 .message{margin-top:12px;font-size:14px}
 .success{color:#13804a}.error{color:#c0392b}
 .hidden{display:none}
 .empty{text-align:center;padding:22px;color:#77847b}
+.note-cell{max-width:220px;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:600px){.card,.stat{padding:15px}header{padding:16px}}
 @media print{
  header,nav,.no-print,#purchaseFormCard{display:none!important}
  body{background:white}
  main{max-width:none;margin:0;padding:0}
  .card,.stat{box-shadow:none;border:1px solid #ddd}
+ .table-wrap{overflow:visible}
+ table{min-width:0}
+ th,td{font-size:10px;padding:7px}
 }
 </style>
 </head>
-
 <body>
+
 <header>
 <h2>Man Mohan Dairy — Purchase Management</h2>
 <nav>
@@ -106,32 +109,27 @@ th{background:#f3f7f3;color:#34513d}
 
 <div id="manualSupplierBox">
 <label for="manualSupplier">Supplier Name</label>
-<input id="manualSupplier" type="text" maxlength="150"
-placeholder="Enter supplier name">
+<input id="manualSupplier" type="text" maxlength="150" placeholder="Enter supplier name">
 </div>
 
 <div>
 <label for="quantity">Quantity (whole units)</label>
-<input id="quantity" type="number" min="1" step="1" required
-placeholder="Enter quantity">
+<input id="quantity" type="number" min="1" step="1" required placeholder="Enter quantity">
 </div>
 
 <div>
 <label for="unitCost">Cost Per Unit (₹)</label>
-<input id="unitCost" type="number" min="0" step="0.01" required
-placeholder="Enter unit cost">
+<input id="unitCost" type="number" min="0" step="0.01" required placeholder="Enter unit cost">
 </div>
 
 <div>
 <label for="note">Purchase Note</label>
-<textarea id="note" maxlength="500"
-placeholder="Additional details (optional)"></textarea>
+<textarea id="note" maxlength="500" placeholder="Additional details (optional)"></textarea>
 </div>
 
 </div>
 
 <div class="total">Total Cost: <span id="totalCost">₹0.00</span></div>
-
 <button type="submit" id="saveButton">Save Purchase</button>
 <div id="formMessage" class="message" role="status"></div>
 </form>
@@ -183,20 +181,23 @@ placeholder="Additional details (optional)"></textarea>
 <th>Quantity</th>
 <th>Unit Cost</th>
 <th>Total Cost</th>
+<th>Purchase Note</th>
 </tr>
 </thead>
 <tbody id="purchaseHistory">
-<tr><td colspan="7">Loading purchases...</td></tr>
+<tr><td colspan="8">Loading purchases...</td></tr>
 </tbody>
 </table>
 </div>
 </section>
-
 </main>
 
 <script>
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
+
+/* Use the same publishable key as your working app.js */
 const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
+
 const db = supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let products = [];
@@ -205,17 +206,23 @@ let allPurchases = [];
 let filteredPurchases = [];
 
 const $ = id => document.getElementById(id);
+
 const money = value => "₹" + Number(value || 0).toLocaleString("en-IN",{
-minimumFractionDigits:2,maximumFractionDigits:2
+minimumFractionDigits:2,
+maximumFractionDigits:2
 });
 
 function escapeHTML(value){
 return String(value ?? "").replace(/[&<>"']/g,char=>({
-"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+"&":"&amp;",
+"<":"&lt;",
+">":"&gt;",
+'"':"&quot;",
+"'":"&#039;"
 })[char]);
 }
 
-function showMessage(message,type){
+function showMessage(message,type=""){
 $("formMessage").textContent = message;
 $("formMessage").className = "message " + type;
 }
@@ -309,12 +316,6 @@ suppliers.map(s=>`
 ${escapeHTML(s.name)}${s.phone ? " — "+escapeHTML(s.phone) : ""}
 </option>`).join("");
 
-$("supplierFilter").innerHTML =
-'<option value="">All Suppliers</option>' +
-suppliers.map(s=>`
-<option value="${s.id}">${escapeHTML(s.name)}</option>
-`).join("");
-
 toggleManualSupplier();
 }
 
@@ -370,6 +371,7 @@ p_note:note || null
 });
 
 if(error) throw error;
+
 if(data?.success !== true){
 throw new Error(data?.message || "Purchase could not be saved.");
 }
@@ -397,15 +399,32 @@ async function loadHistory(){
 showHistoryMessage("Loading purchase records...");
 
 const query = db.from("purchases")
-.select("id,product_id,product_name,supplier_id,supplier_name,quantity,unit_cost,total_cost,created_at")
+.select("id,product_id,product_name,supplier_id,supplier_name,quantity,unit_cost,total_cost,note,created_at")
 .order("created_at",{ascending:false});
 
 allPurchases = await fetchAll(query);
 
 $("purchaseCount").textContent = allPurchases.length;
+
 $("purchaseTotal").textContent = money(
 allPurchases.reduce((sum,row)=>sum+Number(row.total_cost || 0),0)
 );
+
+const selectedSupplier = $("supplierFilter").value;
+
+const supplierNames = [...new Set(
+allPurchases.map(row=>row.supplier_name).filter(Boolean)
+)].sort((a,b)=>a.localeCompare(b));
+
+$("supplierFilter").innerHTML =
+'<option value="">All Suppliers</option>' +
+supplierNames.map(name=>
+`<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`
+).join("");
+
+if(supplierNames.includes(selectedSupplier)){
+$("supplierFilter").value = selectedSupplier;
+}
 
 applyFilters();
 }
@@ -413,7 +432,7 @@ applyFilters();
 function applyFilters(){
 const from = $("fromDate").value;
 const to = $("toDate").value;
-const supplierId = $("supplierFilter").value;
+const supplierName = $("supplierFilter").value;
 const productId = $("productFilter").value;
 
 if(from && to && from>to){
@@ -423,6 +442,7 @@ return;
 
 filteredPurchases = allPurchases.filter(row=>{
 const date = new Date(row.created_at);
+
 const day = [
 date.getFullYear(),
 String(date.getMonth()+1).padStart(2,"0"),
@@ -431,13 +451,15 @@ String(date.getDate()).padStart(2,"0")
 
 if(from && day<from) return false;
 if(to && day>to) return false;
-if(supplierId && String(row.supplier_id || "")!==supplierId) return false;
+
+if(supplierName && String(row.supplier_name || "")!==supplierName) return false;
 if(productId && String(row.product_id)!==productId) return false;
 
 return true;
 });
 
 $("filteredCount").textContent = filteredPurchases.length;
+
 $("filteredTotal").textContent = money(
 filteredPurchases.reduce((sum,row)=>sum+Number(row.total_cost || 0),0)
 );
@@ -448,12 +470,13 @@ $("purchaseHistory").innerHTML = filteredPurchases.length
 <td>#${row.id}</td>
 <td>${new Date(row.created_at).toLocaleString("en-IN")}</td>
 <td>${escapeHTML(row.product_name)}</td>
-<td>${escapeHTML(row.supplier_name)}</td>
+<td>${escapeHTML(row.supplier_name || "—")}</td>
 <td>${Number(row.quantity)}</td>
 <td>${money(row.unit_cost)}</td>
 <td>${money(row.total_cost)}</td>
+<td class="note-cell">${escapeHTML(row.note || "—")}</td>
 </tr>`).join("")
-: '<tr><td colspan="7" class="empty">No purchase records found for these filters.</td></tr>';
+: '<tr><td colspan="8" class="empty">No purchase records found for these filters.</td></tr>';
 
 showHistoryMessage(
 `Showing ${filteredPurchases.length} of ${allPurchases.length} purchase records.`
