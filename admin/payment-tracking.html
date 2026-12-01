@@ -336,13 +336,7 @@ function renderPayments() {
               <option value="paid" ${status === "paid" ? "selected" : ""}>Paid</option>
             </select>
 
-            <select data-method="${escapeHTML(order.id)}" aria-label="Payment method">
-              <option value="cod" ${method === "cod" ? "selected" : ""}>COD</option>
-              <option value="cash" ${method === "cash" ? "selected" : ""}>Cash</option>
-              <option value="upi" ${method === "upi" ? "selected" : ""}>UPI</option>
-              <option value="online" ${method === "online" ? "selected" : ""}>Online</option>
-              <option value="other" ${method === "other" ? "selected" : ""}>Other</option>
-            </select>
+            <span class="muted">${escapeHTML(methodLabel(method))}</span>
 
             <button type="button" data-save="${escapeHTML(order.id)}">Save</button>
           </div>
@@ -395,7 +389,7 @@ async function savePayment(orderId,button) {
         payment_method:newMethod
       })
       .eq("id",orderId)
-      .select("id,payment_status,payment_method")
+      .select("id,payment_status")
       .single();
 
     if(error) throw error;
@@ -411,7 +405,7 @@ async function savePayment(orderId,button) {
     }
 
     renderPayments();
-    showMessage("Payment details saved for Order #" + orderId + ".");
+    showMessage("Payment status saved for Order #" + orderId + ".");
 
   } catch(error) {
     showMessage(
