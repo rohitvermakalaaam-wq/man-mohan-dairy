@@ -6,49 +6,160 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#174b35">
 <title>Delivery Management | Man Mohan Dairy</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
+:root {
+  --green:#174b35;
+  --green-light:#edf5ef;
+  --bg:#f4f7f4;
+  --text:#203328;
+  --muted:#718078;
+  --border:#e1e9e3;
+  --red:#a52219;
+}
 *{box-sizing:border-box}
-body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}
-header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+header{
+  background:var(--green);
+  color:white;
+  padding:17px 5%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+}
 header h2{margin:0;font-size:20px}
 header a{color:white;text-decoration:none}
 main{max-width:1150px;margin:25px auto;padding:0 15px}
-.card{background:white;border-radius:12px;padding:18px;margin-bottom:18px;box-shadow:0 3px 14px #0000000c}
-h3{color:#174b35;margin-top:0}
-input,select,textarea{width:100%;padding:11px;border:1px solid #ccd7cf;border-radius:7px;margin:6px 0 12px;font-size:15px;background:white;color:#203328}
+.card{
+  background:white;
+  border-radius:12px;
+  padding:19px;
+  margin-bottom:18px;
+  box-shadow:0 3px 14px #0000000c;
+}
+h3{color:var(--green);margin-top:0}
+input,select,textarea{
+  width:100%;
+  padding:11px;
+  border:1px solid #ccd7cf;
+  border-radius:7px;
+  margin:6px 0 12px;
+  font-size:15px;
+  background:white;
+  color:var(--text);
+}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{
+  outline:3px solid #8bbba0;
+  outline-offset:2px;
+}
 label{font-weight:bold;font-size:13px;display:block}
-button{background:#174b35;color:white;border:0;padding:11px 15px;border-radius:7px;cursor:pointer;font-weight:bold}
+button{
+  background:var(--green);
+  color:white;
+  border:0;
+  padding:11px 15px;
+  border-radius:7px;
+  cursor:pointer;
+  font-weight:bold;
+}
 button:disabled{opacity:.5;cursor:not-allowed}
-.order-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}
-.order-card{border:1px solid #e1e9e3;border-radius:10px;padding:16px;margin-bottom:15px}
+.order-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+  gap:14px;
+}
+.order-card{
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:16px;
+  margin-bottom:15px;
+  min-width:0;
+}
 .order-card h3{margin-bottom:8px}
-.stats-number{font-size:27px;font-weight:bold;margin:8px 0;color:#174b35}
-.muted{color:#718078;font-size:13px}
-.status{display:inline-block;background:#edf5ef;color:#174b35;padding:5px 9px;border-radius:20px;font-size:12px}
-.message{padding:12px;border-radius:7px;margin-bottom:15px}
-.error{background:#fff0ee;color:#a52219;padding:12px;border-radius:7px}
+.stats-number{
+  font-size:27px;
+  font-weight:bold;
+  margin:8px 0;
+  color:var(--green);
+}
+.muted{color:var(--muted);font-size:13px}
+.status{
+  display:inline-block;
+  background:var(--green-light);
+  color:var(--green);
+  padding:5px 9px;
+  border-radius:20px;
+  font-size:12px;
+  font-weight:bold;
+}
+.status.cancelled,.status.failed{
+  background:#fff0ee;
+  color:var(--red);
+}
+.status.delivered{background:#e8f6eb;color:#176b38}
+.message{
+  padding:12px;
+  border-radius:7px;
+  margin-bottom:15px;
+}
+.error{background:#fff0ee;color:var(--red);padding:12px;border-radius:7px}
 .success{background:#edf8ef;color:#176b38;padding:12px;border-radius:7px}
-.info-box{background:#f3f7f3;border-left:4px solid #174b35;padding:12px;border-radius:6px;margin:12px 0}
+.info-box{
+  background:#f3f7f3;
+  border-left:4px solid var(--green);
+  padding:12px;
+  border-radius:6px;
+  margin:12px 0;
+}
 .instructions{white-space:pre-wrap;overflow-wrap:anywhere}
-.order-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.order-meta{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:10px;
+}
 .order-meta p{margin:5px 0}
 .order-actions{display:flex;gap:10px;flex-wrap:wrap}
 .search-row{display:flex;gap:10px;flex-wrap:wrap}
 .search-row input{flex:1;min-width:180px}
+.readonly-note{
+  background:#fff8e8;
+  color:#77551c;
+  padding:11px;
+  border-radius:7px;
+  margin:12px 0;
+  font-size:13px;
+}
+.empty{
+  text-align:center;
+  padding:30px 12px;
+  color:var(--muted);
+}
+hr{border:0;border-top:1px solid var(--border);margin:14px 0}
 footer{text-align:center;padding:25px;color:#78847c;font-size:13px}
 [hidden]{display:none!important}
 @media(max-width:600px){
- header{padding:15px}
- header h2{font-size:17px}
- main{margin:15px auto}
- .card{padding:14px}
+  header{padding:15px}
+  header h2{font-size:17px}
+  main{margin:15px auto}
+  .card{padding:14px}
+  .search-row{display:block}
+  .search-row button{width:100%}
+  .order-meta{grid-template-columns:1fr 1fr}
 }
 </style>
 </head>
 
 <body>
+
 <header>
   <h2>Man Mohan Dairy | Delivery Management</h2>
   <div>
@@ -59,7 +170,7 @@ footer{text-align:center;padding:25px;color:#78847c;font-size:13px}
 </header>
 
 <main>
-  <div id="message" role="status" aria-live="polite" hidden></div>
+  <div id="message" class="message" role="status" aria-live="polite" hidden></div>
 
   <section class="card">
     <h3>Delivery Overview</h3>
@@ -88,7 +199,9 @@ footer{text-align:center;padding:25px;color:#78847c;font-size:13px}
     <p class="muted">Assign delivery persons and update order delivery progress.</p>
 
     <div class="search-row">
-      <input type="search" id="searchOrders"
+      <input
+        type="search"
+        id="searchOrders"
         placeholder="Search order ID, customer, phone or address..."
         aria-label="Search deliveries">
       <button type="button" id="refreshButton">Refresh Orders</button>
@@ -110,20 +223,29 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = id => document.getElementById(id);
 
+const PAGE_SIZE = 500;
+const PROFILE_BATCH_SIZE = 150;
+
 const STATUSES = [
   "Not Assigned",
   "Assigned",
+  "Picked Up",
   "Out for Delivery",
-  "Delivered"
+  "Delivered",
+  "Delivery Failed"
 ];
 
 let orders = [];
 let deliveries = [];
 let profiles = {};
+
 let isAdmin = false;
-let savingOrders = new Set();
 let loading = false;
+let reloadRequested = false;
 let realtimeChannel = null;
+let refreshTimer = null;
+
+const savingOrders = new Set();
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -141,18 +263,22 @@ function money(value) {
 
 function formatDate(value) {
   if (!value) return "—";
+
   const date = new Date(value);
+
   if (Number.isNaN(date.getTime())) return "—";
+
   return date.toLocaleString("en-IN", {
     dateStyle:"medium",
     timeStyle:"short"
   });
 }
 
-function showMessage(text, type = "success") {
+function showMessage(message, type = "success") {
   const box = $("message");
-  box.className = type;
-  box.textContent = text;
+
+  box.className = "message " + type;
+  box.textContent = message;
   box.hidden = false;
 }
 
@@ -175,7 +301,22 @@ function getStatus(orderId) {
   return getDelivery(orderId)?.delivery_status || "Not Assigned";
 }
 
-/* ADMIN LOGIN CHECK */
+function isCancelled(order) {
+  return order.status === "Cancelled";
+}
+
+function statusClass(status) {
+  if (status === "Delivered") return "delivered";
+
+  if (
+    status === "Delivery Failed" ||
+    status === "Cancelled"
+  ) return "failed";
+
+  return "";
+}
+
+/* ADMIN AUTHORIZATION */
 
 async function checkAdmin() {
   const { data, error } = await db.auth.getSession();
@@ -202,31 +343,94 @@ async function checkAdmin() {
   return true;
 }
 
-/* LOAD ORDERS, DELIVERIES AND CUSTOMER PROFILES */
+/* PAGINATED DATA FETCH */
+
+async function fetchAllRows(buildQuery) {
+  let rows = [];
+  let offset = 0;
+
+  while (true) {
+    const { data, error } = await buildQuery()
+      .range(offset, offset + PAGE_SIZE - 1);
+
+    if (error) throw error;
+
+    const batch = data || [];
+    rows = rows.concat(batch);
+
+    if (batch.length < PAGE_SIZE) break;
+
+    offset += PAGE_SIZE;
+  }
+
+  return rows;
+}
+
+/* LOAD CUSTOMER PROFILES IN SMALL BATCHES */
+
+async function loadCustomerProfiles(customerIds) {
+  const result = {};
+
+  for (let i = 0; i < customerIds.length; i += PROFILE_BATCH_SIZE) {
+    const batch = customerIds.slice(i, i + PROFILE_BATCH_SIZE);
+
+    const rows = await fetchAllRows(() =>
+      db
+        .from("customer_profiles")
+        .select("user_id,full_name,phone,address_line,area,city,pincode")
+        .in("user_id", batch)
+    );
+
+    rows.forEach(profile => {
+      result[String(profile.user_id)] = profile;
+    });
+  }
+
+  return result;
+}
+
+/* LOAD ORDERS AND DELIVERIES */
 
 async function loadDeliveries() {
-  if (!isAdmin || loading) return;
+  if (!isAdmin) return;
+
+  if (loading) {
+    reloadRequested = true;
+    return;
+  }
 
   loading = true;
+
   $("deliveryList").textContent = "Loading orders...";
 
   try {
-    const { data: orderData, error: orderError } = await db
-      .from("orders")
-      .select("id,customer_id,total_amount,status,created_at,delivery_instructions")
-      .order("created_at", { ascending:false });
+    const orderData = await fetchAllRows(() =>
+      db
+        .from("orders")
+        .select("id,customer_id,total_amount,status,created_at,delivery_instructions")
+        .order("created_at", { ascending:false })
+        .order("id", { ascending:false })
+    );
 
-    if (orderError) throw orderError;
+    orders = orderData;
 
-    const { data: deliveryData, error: deliveryError } = await db
-      .from("deliveries")
-      .select("id,order_id,delivery_person,delivery_phone,delivery_status,delivery_note,assigned_at,out_for_delivery_at,delivered_at,updated_at");
+    const orderIds = orders.map(order => order.id);
+    let deliveryData = [];
 
-    if (deliveryError) throw deliveryError;
+    for (let i = 0; i < orderIds.length; i += PROFILE_BATCH_SIZE) {
+      const batch = orderIds.slice(i, i + PROFILE_BATCH_SIZE);
 
-    orders = orderData || [];
-    deliveries = deliveryData || [];
-    profiles = {};
+      const rows = await fetchAllRows(() =>
+        db
+          .from("deliveries")
+          .select("id,order_id,delivery_person,delivery_phone,delivery_status,delivery_note,assigned_at,out_for_delivery_at,delivered_at,updated_at")
+          .in("order_id", batch)
+      );
+
+      deliveryData = deliveryData.concat(rows);
+    }
+
+    deliveries = deliveryData;
 
     const customerIds = [
       ...new Set(
@@ -234,23 +438,16 @@ async function loadDeliveries() {
       )
     ];
 
-    if (customerIds.length) {
-      const { data: profileData, error: profileError } = await db
-        .from("customer_profiles")
-        .select("user_id,full_name,phone,address_line,area,city,pincode")
-        .in("user_id", customerIds);
+    try {
+      profiles = await loadCustomerProfiles(customerIds);
+    } catch (profileError) {
+      profiles = {};
+      console.error("Customer profile error:", profileError);
 
-      if (profileError) {
-        console.error("Customer profile error:", profileError);
-        showMessage(
-          "Customer addresses could not be loaded: " + profileError.message,
-          "error"
-        );
-      } else {
-        (profileData || []).forEach(profile => {
-          profiles[String(profile.user_id)] = profile;
-        });
-      }
+      showMessage(
+        "Some customer details could not be loaded: " + profileError.message,
+        "error"
+      );
     }
 
     updateOverview();
@@ -258,10 +455,17 @@ async function loadDeliveries() {
 
   } catch (error) {
     console.error("Delivery loading error:", error);
+
     $("deliveryList").innerHTML =
       `<p class="error">Could not load delivery data: ${esc(error.message)}</p>`;
+
   } finally {
     loading = false;
+
+    if (reloadRequested) {
+      reloadRequested = false;
+      scheduleRefresh();
+    }
   }
 }
 
@@ -269,20 +473,24 @@ async function loadDeliveries() {
 
 function updateOverview() {
   const delivered = orders.filter(
-    order => getStatus(order.id) === "Delivered"
+    order => !isCancelled(order) && getStatus(order.id) === "Delivered"
   ).length;
 
   const unassigned = orders.filter(
-    order => getStatus(order.id) === "Not Assigned"
+    order => !isCancelled(order) && getStatus(order.id) === "Not Assigned"
   ).length;
 
+  const cancelled = orders.filter(isCancelled).length;
+
+  const active = orders.length - delivered - unassigned - cancelled;
+
   $("totalCount").textContent = orders.length;
-  $("activeCount").textContent = orders.length - delivered - unassigned;
+  $("activeCount").textContent = active;
   $("deliveredCount").textContent = delivered;
   $("unassignedCount").textContent = unassigned;
 }
 
-/* RENDER ORDER CARDS */
+/* RENDER DELIVERY CARDS */
 
 function renderDeliveries() {
   updateOverview();
@@ -307,7 +515,8 @@ function renderDeliveries() {
       customer.phone,
       address,
       delivery?.delivery_person,
-      delivery?.delivery_phone
+      delivery?.delivery_phone,
+      delivery?.delivery_status
     ].join(" ").toLowerCase();
 
     return searchable.includes(search);
@@ -315,15 +524,19 @@ function renderDeliveries() {
 
   if (!filtered.length) {
     $("deliveryList").innerHTML = orders.length
-      ? '<p class="muted">No matching orders found.</p>'
-      : '<p class="muted">No orders found yet.</p>';
+      ? '<div class="empty">No matching orders found.</div>'
+      : '<div class="empty">No orders found yet.</div>';
+
     return;
   }
 
   $("deliveryList").innerHTML = filtered.map(order => {
     const customer = getCustomer(order.customer_id);
     const delivery = getDelivery(order.id);
+
     const status = delivery?.delivery_status || "Not Assigned";
+    const cancelled = isCancelled(order);
+    const saving = savingOrders.has(String(order.id));
 
     const address = [
       customer.address_line,
@@ -332,11 +545,12 @@ function renderDeliveries() {
       customer.pincode
     ].filter(Boolean).join(", ");
 
-    const options = STATUSES.map(option =>
-      `<option value="${esc(option)}" ${status === option ? "selected" : ""}>${esc(option)}</option>`
-    ).join("");
-
-    const isSaving = savingOrders.has(String(order.id));
+    const options = STATUSES.map(option => `
+      <option value="${esc(option)}"
+        ${status === option ? "selected" : ""}>
+        ${esc(option)}
+      </option>
+    `).join("");
 
     return `
       <article class="order-card" data-order-card="${esc(order.id)}">
@@ -346,72 +560,129 @@ function renderDeliveries() {
             <h3>Order #${esc(order.id)}</h3>
             <p class="muted">${esc(formatDate(order.created_at))}</p>
           </div>
+
           <div>
             <strong>Order Amount</strong>
             <p>${money(order.total_amount)}</p>
           </div>
         </div>
 
-        <hr style="border:0;border-top:1px solid #e5ece6;margin:14px 0">
+        <hr>
 
         <h3>Customer Details</h3>
-        <p><strong>Name:</strong> ${esc(customer.full_name || "Customer")}</p>
-        <p><strong>Phone:</strong> ${esc(customer.phone || "Not provided")}</p>
-        <p><strong>Address:</strong> ${esc(address || "Not provided")}</p>
-        <p><strong>Order Status:</strong> <span class="status">${esc(order.status || "—")}</span></p>
-        <p><strong>Delivery Status:</strong> <span class="status">${esc(status)}</span></p>
+
+        <p><strong>Name:</strong>
+          ${esc(customer.full_name || "Customer")}
+        </p>
+
+        <p><strong>Phone:</strong>
+          ${esc(customer.phone || "Not provided")}
+        </p>
+
+        <p><strong>Address:</strong>
+          ${esc(address || "Not provided")}
+        </p>
+
+        <p><strong>Order Status:</strong>
+          <span class="status ${statusClass(order.status)}">
+            ${esc(order.status || "—")}
+          </span>
+        </p>
+
+        <p><strong>Delivery Status:</strong>
+          <span class="status ${statusClass(status)}">
+            ${esc(status)}
+          </span>
+        </p>
 
         <div class="info-box">
           <strong>Customer Instructions</strong>
-          <p class="instructions">${esc(order.delivery_instructions || "No special instructions.")}</p>
+          <p class="instructions">
+            ${esc(order.delivery_instructions || "No special instructions.")}
+          </p>
         </div>
 
+        ${cancelled ? `
+          <div class="readonly-note">
+            This order is cancelled. Delivery assignment and updates are disabled.
+          </div>
+        ` : ""}
+
         <label>Delivery Person Name</label>
-        <input data-field="person" type="text" maxlength="100"
+        <input
+          data-field="person"
+          type="text"
+          maxlength="100"
           autocomplete="name"
           value="${esc(delivery?.delivery_person || "")}"
-          placeholder="Enter delivery person's name">
+          placeholder="Enter delivery person's name"
+          ${cancelled ? "disabled" : ""}>
 
         <label>Delivery Phone</label>
-        <input data-field="phone" type="tel" maxlength="20"
+        <input
+          data-field="phone"
+          type="tel"
+          maxlength="20"
           autocomplete="tel"
           value="${esc(delivery?.delivery_phone || "")}"
-          placeholder="Enter delivery phone number">
+          placeholder="Enter delivery phone number"
+          ${cancelled ? "disabled" : ""}>
 
         <label>Delivery Status</label>
-        <select data-field="status">${options}</select>
+        <select data-field="status" ${cancelled ? "disabled" : ""}>
+          ${options}
+        </select>
 
         <label>Delivery Note</label>
-        <textarea data-field="note" maxlength="1000" rows="3"
-          placeholder="Optional delivery note">${esc(delivery?.delivery_note || "")}</textarea>
+        <textarea
+          data-field="note"
+          maxlength="1000"
+          rows="3"
+          placeholder="Optional delivery note"
+          ${cancelled ? "disabled" : ""}
+        >${esc(delivery?.delivery_note || "")}</textarea>
 
         <div class="muted">
           <p>Assigned: ${esc(formatDate(delivery?.assigned_at))}</p>
           <p>Out for delivery: ${esc(formatDate(delivery?.out_for_delivery_at))}</p>
           <p>Delivered: ${esc(formatDate(delivery?.delivered_at))}</p>
+          <p>Last updated: ${esc(formatDate(delivery?.updated_at))}</p>
         </div>
 
         <div class="order-actions">
-          <button type="button" data-save-order="${esc(order.id)}" ${isSaving ? "disabled" : ""}>
-            ${isSaving ? "Saving..." : "Save Delivery"}
+          <button
+            type="button"
+            data-save-order="${esc(order.id)}"
+            ${cancelled || saving ? "disabled" : ""}>
+            ${saving ? "Saving..." : "Save Delivery"}
           </button>
         </div>
+
       </article>
     `;
   }).join("");
 }
 
-/* SAVE OR UPDATE DELIVERY */
+/* SAVE DELIVERY */
 
 async function saveDelivery(orderId) {
   if (!isAdmin) return;
 
   const key = String(orderId);
+
   if (savingOrders.has(key)) return;
 
-  const order = orders.find(item => String(item.id) === key);
+  const order = orders.find(
+    item => String(item.id) === key
+  );
+
   if (!order) {
     showMessage("Order not found.", "error");
+    return;
+  }
+
+  if (isCancelled(order)) {
+    showMessage("Cancelled orders cannot be assigned for delivery.", "error");
     return;
   }
 
@@ -441,39 +712,26 @@ async function saveDelivery(orderId) {
   }
 
   savingOrders.add(key);
+
   const saveButton = card.querySelector("[data-save-order]");
   saveButton.disabled = true;
   saveButton.textContent = "Saving...";
 
   try {
-    const { data: existingRows, error: lookupError } = await db
+    const { data: existing, error: lookupError } = await db
       .from("deliveries")
-      .select("id,assigned_at,out_for_delivery_at,delivered_at")
+      .select("id,order_id,delivery_status")
       .eq("order_id", order.id)
-      .limit(1);
+      .maybeSingle();
 
     if (lookupError) throw lookupError;
-
-    const existing = existingRows?.[0] || null;
-    const now = new Date().toISOString();
 
     const payload = {
       order_id: order.id,
       delivery_person: person || null,
       delivery_phone: phone || null,
       delivery_status: status,
-      delivery_note: note || null,
-      updated_at: now,
-      assigned_at: status === "Not Assigned"
-        ? null
-        : (existing?.assigned_at || now),
-      out_for_delivery_at:
-        (status === "Out for Delivery" || status === "Delivered")
-          ? (existing?.out_for_delivery_at || now)
-          : null,
-      delivered_at: status === "Delivered"
-        ? (existing?.delivered_at || now)
-        : null
+      delivery_note: note || null
     };
 
     let result;
@@ -482,36 +740,88 @@ async function saveDelivery(orderId) {
       result = await db
         .from("deliveries")
         .update(payload)
-        .eq("id", existing.id);
+        .eq("id", existing.id)
+        .select("id")
+        .single();
+
     } else {
+      /*
+       * Timestamp values are supplied only on first insertion.
+       * Existing-row timestamps are managed by database triggers.
+       */
+      const now = new Date().toISOString();
+
+      const initialAssignedAt =
+        status === "Not Assigned" ? null : now;
+
+      const initialOutAt =
+        status === "Out for Delivery" || status === "Delivered"
+          ? now
+          : null;
+
+      const initialDeliveredAt =
+        status === "Delivered" ? now : null;
+
       result = await db
         .from("deliveries")
-        .insert(payload);
+        .insert({
+          ...payload,
+          assigned_at: initialAssignedAt,
+          out_for_delivery_at: initialOutAt,
+          delivered_at: initialDeliveredAt
+        })
+        .select("id")
+        .single();
     }
 
     if (result.error) throw result.error;
 
     showMessage(`Delivery saved successfully for Order #${orderId}.`);
+
     await loadDeliveries();
 
   } catch (error) {
     console.error("Save delivery error:", error);
-    showMessage("Could not save delivery: " + error.message, "error");
+
+    showMessage(
+      "Could not save delivery: " + error.message,
+      "error"
+    );
+
     saveButton.disabled = false;
     saveButton.textContent = "Save Delivery";
+
   } finally {
     savingOrders.delete(key);
   }
 }
 
+/* REFRESH MANAGEMENT */
+
+function scheduleRefresh() {
+  if (refreshTimer) clearTimeout(refreshTimer);
+
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    loadDeliveries();
+  }, 350);
+}
+
 /* EVENTS */
 
 $("searchOrders").addEventListener("input", renderDeliveries);
-$("refreshButton").addEventListener("click", loadDeliveries);
+
+$("refreshButton").addEventListener("click", () => {
+  clearMessage();
+  loadDeliveries();
+});
 
 $("deliveryList").addEventListener("click", event => {
   const button = event.target.closest("[data-save-order]");
-  if (button) saveDelivery(button.dataset.saveOrder);
+
+  if (button) {
+    saveDelivery(button.dataset.saveOrder);
+  }
 });
 
 $("logoutButton").addEventListener("click", async () => {
@@ -522,30 +832,39 @@ $("logoutButton").addEventListener("click", async () => {
     return;
   }
 
+  if (realtimeChannel) {
+    await db.removeChannel(realtimeChannel);
+  }
+
   window.location.href = "index.html";
 });
 
 /* REALTIME UPDATES */
 
 function startRealtime() {
-  realtimeChannel = db.channel("admin-delivery-updates")
+  realtimeChannel = db
+    .channel("admin-delivery-updates")
+
     .on("postgres_changes", {
       event:"*",
       schema:"public",
       table:"orders"
-    }, () => loadDeliveries())
+    }, scheduleRefresh)
+
     .on("postgres_changes", {
       event:"*",
       schema:"public",
       table:"deliveries"
-    }, () => loadDeliveries())
+    }, scheduleRefresh)
+
     .subscribe();
 }
 
-/* START */
+/* START APPLICATION */
 
 async function init() {
   const allowed = await checkAdmin();
+
   if (!allowed) return;
 
   await loadDeliveries();
@@ -554,5 +873,6 @@ async function init() {
 
 init();
 </script>
+
 </body>
 </html>
