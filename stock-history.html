@@ -1,231 +1,558 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stock History | Man Mohan Dairy</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f4f7f5;color:#193b2b;font-family:Arial,sans-serif}
-header{background:#174b35;color:white;padding:18px}
-main{max-width:1100px;margin:22px auto;padding:0 14px}
-.panel{background:white;border-radius:12px;padding:18px;margin-bottom:16px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
-.stat{background:#f1f6f2;padding:15px;border-radius:9px}
-.stat strong{display:block;font-size:23px;margin-top:8px;overflow-wrap:anywhere}
-.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:15px 0}
-input,select{padding:11px;border:1px solid #ccd8cf;border-radius:7px;width:100%;font-size:15px;background:white;color:#193b2b}
-.table-wrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:750px}
-th,td{padding:12px;text-align:left;border-bottom:1px solid #e6ece7;font-size:14px}
-th{background:#f1f6f2}
-.add{color:#168044;font-weight:bold}
-.remove{color:#b47700;font-weight:bold}
-.order{color:#245db0;font-weight:bold}
-small{color:#68786e}
-button{padding:11px 16px;background:#174b35;color:white;border:0;border-radius:7px;font-weight:bold;cursor:pointer}
-button.secondary{background:#e8f0ea;color:#174b35}
-button:disabled{opacity:.5;cursor:not-allowed}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-#message{padding:12px;margin-top:12px;display:none;border-radius:8px;overflow-wrap:anywhere}
-.note{margin-top:10px;color:#68786e;font-size:13px}
-@media(max-width:520px){header{padding:14px}header h2{font-size:20px}.panel{padding:14px}.stat strong{font-size:20px}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock History | Man Mohan Dairy</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --green: #174b35;
+      --green-light: #e9f3ed;
+      --bg: #f5f7f5;
+      --text: #24352c;
+      --muted: #718078;
+      --border: #e2e9e4;
+      --red: #c0392b;
+      --orange: #b66a12;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 22px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+    .container { max-width: 1250px; margin: auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    .subtitle { color: var(--muted); font-size: 14px; }
+    button, .back-link {
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 15px;
+      cursor: pointer;
+      font-weight: 600;
+      text-decoration: none;
+      font-size: 13px;
+    }
+    .primary { background: var(--green); color: white; }
+    .secondary { background: white; color: var(--green); border: 1px solid var(--border); }
+    .danger { background: #fff0ee; color: var(--red); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .stat, .panel {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 17px;
+    }
+    .stat-label { color: var(--muted); font-size: 13px; }
+    .stat-value { font-size: 25px; font-weight: 700; margin-top: 9px; }
+    .filters {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    input, select {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: white;
+      color: var(--text);
+      min-width: 0;
+    }
+    .filter-actions { display: flex; gap: 8px; }
+    .table-wrap { overflow-x: auto; margin-top: 16px; }
+    table { width: 100%; border-collapse: collapse; min-width: 900px; }
+    th, td {
+      padding: 13px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      vertical-align: top;
+    }
+    th {
+      background: #f8faf8;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+    }
+    .type {
+      display: inline-block;
+      border-radius: 20px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .added { background: #e8f6ed; color: #18733c; }
+    .removed { background: #fff0e1; color: #a75b08; }
+    .order { background: #e9efff; color: #3459a8; }
+    .other { background: #edf0ee; color: #58645d; }
+    .positive { color: #168044; font-weight: 700; }
+    .negative { color: var(--red); font-weight: 700; }
+    .reason { max-width: 220px; white-space: normal; color: #526158; }
+    .empty, .message { padding: 25px; text-align: center; color: var(--muted); }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+    .pagination { display: flex; align-items: center; gap: 8px; }
+    .pagination button:disabled { opacity: .4; cursor: not-allowed; }
+    #statusMessage { margin: 12px 0; font-size: 13px; color: var(--muted); }
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .filters { grid-template-columns: repeat(3, 1fr); }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      body { padding: 13px; }
+      h1 { font-size: 22px; }
+      .filters { grid-template-columns: 1fr 1fr; }
+      .filters .search-field { grid-column: 1 / -1; }
+      .filter-actions { grid-column: 1 / -1; }
+      .filter-actions button { flex: 1; }
+      .stat { padding: 13px; }
+      .stat-value { font-size: 21px; }
+    }
+  </style>
 </head>
 <body>
-<header><h2>Man Mohan Dairy — Stock History</h2></header>
-<main>
-<section class="panel">
-<h3>Stock Movement Overview</h3>
-<div class="stats">
-  <div class="stat">Total Records<strong id="total">0</strong></div>
-  <div class="stat">Units Added<strong id="added">0</strong></div>
-  <div class="stat">Units Removed<strong id="removed">0</strong></div>
-  <div class="stat">Order Deducted<strong id="deducted">0</strong></div>
-</div>
-<div id="message"></div>
-</section>
+<div class="container">
+  <header>
+    <div>
+      <h1>Stock History</h1>
+      <div class="subtitle">Man Mohan Dairy · Complete stock movement records</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="back-link secondary" href="admin/index.html">← Admin Panel</a>
+      <button class="danger" id="logoutBtn">Logout</button>
+    </div>
+  </header>
 
-<section class="panel">
-<h3>Movement Records</h3>
-<div class="filters">
-  <input id="search" type="search" placeholder="Search product..." oninput="render()">
-  <select id="type" onchange="render()">
-    <option value="">All Movement Types</option>
-    <option value="Stock Added">Stock Added</option>
-    <option value="Stock Removed">Stock Removed</option>
-    <option value="Order Deduction">Order Deduction</option>
-  </select>
-  <label>From date<input id="fromDate" type="date" onchange="render()"></label>
-  <label>To date<input id="toDate" type="date" onchange="render()"></label>
+  <section class="stats">
+    <div class="stat">
+      <div class="stat-label">Filtered Records</div>
+      <div class="stat-value" id="totalRecords">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Stock Added</div>
+      <div class="stat-value positive" id="addedCount">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Stock Removed</div>
+      <div class="stat-value negative" id="removedCount">0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Order Deductions</div>
+      <div class="stat-value" id="orderCount">0</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h3 style="margin:0 0 16px">Search and filters</h3>
+    <div class="filters">
+      <div class="search-field">
+        <label for="searchInput">Search product / reason / order ID</label>
+        <input id="searchInput" type="search" placeholder="Search stock records...">
+      </div>
+      <div>
+        <label for="typeFilter">Movement type</label>
+        <select id="typeFilter">
+          <option value="all">All movements</option>
+          <option value="added">Stock Added</option>
+          <option value="removed">Stock Removed</option>
+          <option value="order">Order Deduction</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div>
+        <label for="fromDate">From date</label>
+        <input id="fromDate" type="date">
+      </div>
+      <div>
+        <label for="toDate">To date</label>
+        <input id="toDate" type="date">
+      </div>
+      <div>
+        <label for="productFilter">Product</label>
+        <select id="productFilter">
+          <option value="all">All products</option>
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="secondary" id="resetBtn">Reset</button>
+        <button class="primary" id="exportBtn">Export CSV</button>
+      </div>
+    </div>
+    <div id="statusMessage">Loading stock history...</div>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h3 style="margin:0">Movement records</h3>
+      <button class="secondary" id="refreshBtn">↻ Refresh</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date & Time</th>
+            <th>Product</th>
+            <th>Movement</th>
+            <th>Quantity</th>
+            <th>Previous Stock</th>
+            <th>New Stock</th>
+            <th>Order ID</th>
+            <th>Reason / Note</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="8" class="empty">Loading records...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="toolbar">
+      <div id="recordInfo" class="subtitle">0 records</div>
+      <div class="pagination">
+        <button class="secondary" id="prevBtn">Previous</button>
+        <span id="pageInfo" class="subtitle">Page 1</span>
+        <button class="secondary" id="nextBtn">Next</button>
+      </div>
+    </div>
+  </section>
 </div>
-<div class="table-wrap">
-<table>
-<thead><tr>
-<th>Date &amp; Time</th><th>Product</th><th>Movement</th><th>Quantity</th>
-<th>Previous Stock</th><th>New Stock</th><th>Order ID</th>
-</tr></thead>
-<tbody id="records"><tr><td colspan="7">Loading...</td></tr></tbody>
-</table>
-</div>
-<p class="note">Showing the latest 500 records. Filters apply to the records currently loaded.</p>
-<div class="actions">
-  <button id="refreshButton" onclick="loadHistory()">Refresh History</button>
-  <button class="secondary" id="exportButton" onclick="exportCSV()">Export CSV</button>
-</div>
-</section>
-</main>
 
 <script>
+"use strict";
+
 const SUPABASE_URL = "https://cscjphfjksvskdvcwrmk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cCbsMG7emUFsfTeL4PKKIA_CV90rZA";
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let historyRows = [];
-let adminVerified = false;
+const PAGE_SIZE = 25;
+let allRecords = [];
+let filteredRecords = [];
+let currentPage = 1;
+
+const $ = id => document.getElementById(id);
 
 function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
-  })[c]);
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#039;"
+  })[char]);
 }
-function quantity(value) {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
-}
-function message(text, error=false) {
-  const el = document.getElementById("message");
-  el.style.display = "block";
-  el.style.background = error ? "#fde8e7" : "#e4f5e9";
-  el.style.color = error ? "#a12620" : "#176b37";
-  el.textContent = text;
-}
-async function init() {
-  const {data:{session}, error} = await db.auth.getSession();
-  if (error || !session) {
-    message("Please login through the Admin Panel first.", true);
-    document.getElementById("records").innerHTML =
-      '<tr><td colspan="7">Admin login required.</td></tr>';
-    return;
-  }
-  const {data:admin, error:adminError} = await db
-    .from("admin_users").select("user_id")
-    .eq("user_id", session.user.id).maybeSingle();
 
-  if (adminError || !admin) {
-    message("Access denied. Admin account required.", true);
-    document.getElementById("records").innerHTML =
-      '<tr><td colspan="7">Admin access required.</td></tr>';
-    return;
-  }
-  adminVerified = true;
-  await loadHistory();
+function getMovement(record) {
+  const type = String(record.movement_type || "").toLowerCase().replace(/[_\s-]/g, "");
+  const orderId = record.order_id;
+
+  if (orderId || type.includes("order") || type.includes("deduction")) return "order";
+  if (["add", "added", "stockin", "purchase", "in"].includes(type) ||
+      type.includes("stockadded")) return "added";
+  if (["remove", "removed", "stockout", "out", "deduct"].includes(type) ||
+      type.includes("stockremoved")) return "removed";
+
+  const quantity = Number(record.quantity);
+  if (Number.isFinite(quantity) && quantity > 0) return "added";
+  if (Number.isFinite(quantity) && quantity < 0) return "removed";
+  return "other";
 }
-async function loadHistory() {
-  if (!adminVerified) return;
-  const button = document.getElementById("refreshButton");
-  button.disabled = true;
-  button.textContent = "Refreshing...";
-  document.getElementById("records").innerHTML =
-    '<tr><td colspan="7">Loading records...</td></tr>';
-  try {
-    const {data, error} = await db.from("stock_movements")
-      .select("*").order("created_at", {ascending:false}).limit(500);
-    if (error) throw error;
-    historyRows = data || [];
-    updateStats();
-    render();
-    message("Stock history loaded successfully.");
-  } catch (err) {
-    message("Could not load history: " + (err.message || "Unknown error"), true);
-    document.getElementById("records").innerHTML =
-      '<tr><td colspan="7">Unable to load records.</td></tr>';
-  } finally {
-    button.disabled = false;
-    button.textContent = "Refresh History";
-  }
+
+function movementLabel(type) {
+  return ({
+    added: "Stock Added",
+    removed: "Stock Removed",
+    order: "Order Deduction",
+    other: "Other"
+  })[type] || "Other";
 }
-function updateStats() {
-  const addedRows = historyRows.filter(x => x.movement_type === "Stock Added");
-  const removedRows = historyRows.filter(x => x.movement_type === "Stock Removed");
-  const orderRows = historyRows.filter(x => x.movement_type === "Order Deduction");
-  document.getElementById("total").textContent = historyRows.length;
-  document.getElementById("added").textContent =
-    addedRows.reduce((sum, x) => sum + quantity(x.quantity), 0);
-  document.getElementById("removed").textContent =
-    removedRows.reduce((sum, x) => sum + quantity(x.quantity), 0);
-  document.getElementById("deducted").textContent =
-    orderRows.reduce((sum, x) => sum + quantity(x.quantity), 0);
-}
-function filteredRows() {
-  const search = document.getElementById("search").value.trim().toLowerCase();
-  const type = document.getElementById("type").value;
-  const from = document.getElementById("fromDate").value;
-  const to = document.getElementById("toDate").value;
-  return historyRows.filter(x => {
-    const name = String(x.product_name || "").toLowerCase();
-    const date = x.created_at ? new Date(x.created_at) : null;
-    const day = date && !Number.isNaN(date.getTime())
-      ? date.toISOString().slice(0,10) : "";
-    return name.includes(search) &&
-      (!type || x.movement_type === type) &&
-      (!from || (day && day >= from)) &&
-      (!to || (day && day <= to));
+
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("en-IN", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit"
   });
 }
-function render() {
-  const rows = filteredRows();
-  const body = document.getElementById("records");
-  if (!rows.length) {
-    body.innerHTML = '<tr><td colspan="7">No stock records found for these filters.</td></tr>';
+
+function getProductName(record) {
+  return record.product_name || record.products?.name ||
+    (record.product_id ? `Product #${record.product_id}` : "Unknown product");
+}
+
+async function checkAdmin() {
+  const { data: { session }, error: sessionError } = await db.auth.getSession();
+
+  if (sessionError || !session) {
+    window.location.href = "admin/index.html";
+    return false;
+  }
+
+  const { data, error } = await db
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+
+  if (error || !data) {
+    await db.auth.signOut();
+    alert("Admin access required.");
+    window.location.href = "admin/index.html";
+    return false;
+  }
+  return true;
+}
+
+async function loadHistory() {
+  $("statusMessage").textContent = "Loading stock history...";
+  $("historyBody").innerHTML =
+    '<tr><td colspan="8" class="empty">Loading...</td></tr>';
+
+  const { data, error } = await db
+    .from("stock_movements")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(5000);
+
+  if (error) {
+    console.error("Stock history error:", error);
+    $("statusMessage").textContent =
+      "Could not load records: " + error.message;
+    $("historyBody").innerHTML =
+      '<tr><td colspan="8" class="empty">Unable to load stock history. Check stock_movements table permissions.</td></tr>';
     return;
   }
-  body.innerHTML = rows.map(x => {
-    let cls = "remove";
-    if (x.movement_type === "Stock Added") cls = "add";
-    else if (x.movement_type === "Order Deduction") cls = "order";
-    const date = x.created_at && !Number.isNaN(new Date(x.created_at).getTime())
-      ? new Date(x.created_at).toLocaleString() : "—";
-    return `<tr>
-      <td>${escapeHTML(date)}</td>
-      <td>${escapeHTML(x.product_name || "—")}</td>
-      <td class="${cls}">${escapeHTML(x.movement_type || "—")}</td>
-      <td>${escapeHTML(quantity(x.quantity))}</td>
-      <td>${escapeHTML(quantity(x.previous_stock))}</td>
-      <td>${escapeHTML(quantity(x.new_stock))}</td>
-      <td>${x.order_id == null ? "—" : escapeHTML(x.order_id)}</td>
-    </tr>`;
-  }).join("");
+
+  allRecords = data || [];
+  populateProductFilter();
+  applyFilters();
+  $("statusMessage").textContent =
+    `Loaded ${allRecords.length} records. Showing up to the latest 5,000 records.`;
 }
-function csvCell(value) {
-  let text = String(value ?? "");
-  if (/^[=+\-@]/.test(text)) text = "'" + text;
-  return '"' + text.replace(/"/g, '""') + '"';
+
+function populateProductFilter() {
+  const select = $("productFilter");
+  const previous = select.value;
+  const products = [...new Set(allRecords.map(getProductName))].sort((a, b) =>
+    a.localeCompare(b)
+  );
+
+  select.innerHTML = '<option value="all">All products</option>' +
+    products.map(name =>
+      `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`
+    ).join("");
+
+  if (products.includes(previous)) select.value = previous;
 }
+
+function applyFilters() {
+  const search = $("searchInput").value.trim().toLowerCase();
+  const type = $("typeFilter").value;
+  const from = $("fromDate").value;
+  const to = $("toDate").value;
+  const product = $("productFilter").value;
+
+  filteredRecords = allRecords.filter(record => {
+    const name = getProductName(record);
+    const reason = String(record.note || "").toLowerCase();
+    const orderId = String(record.order_id || "").toLowerCase();
+    const movement = getMovement(record);
+    const date = record.created_at ? new Date(record.created_at) : null;
+
+    if (search &&
+        !name.toLowerCase().includes(search) &&
+        !reason.includes(search) &&
+        !orderId.includes(search)) return false;
+
+    if (type !== "all" && movement !== type) return false;
+    if (product !== "all" && name !== product) return false;
+
+    if (from) {
+      const start = new Date(from + "T00:00:00");
+      if (!date || date < start) return false;
+    }
+    if (to) {
+      const end = new Date(to + "T23:59:59.999");
+      if (!date || date > end) return false;
+    }
+    return true;
+  });
+
+  currentPage = 1;
+  updateStats();
+  renderTable();
+}
+
+function updateStats() {
+  $("totalRecords").textContent = filteredRecords.length;
+  $("addedCount").textContent =
+    filteredRecords.filter(r => getMovement(r) === "added").length;
+  $("removedCount").textContent =
+    filteredRecords.filter(r => getMovement(r) === "removed").length;
+  $("orderCount").textContent =
+    filteredRecords.filter(r => getMovement(r) === "order").length;
+}
+
+function renderTable() {
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+  currentPage = Math.min(currentPage, totalPages);
+
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageRecords = filteredRecords.slice(start, start + PAGE_SIZE);
+
+  if (!pageRecords.length) {
+    $("historyBody").innerHTML =
+      '<tr><td colspan="8" class="empty">No stock records match these filters.</td></tr>';
+  } else {
+    $("historyBody").innerHTML = pageRecords.map(record => {
+      const movement = getMovement(record);
+      const quantity = Number(record.quantity);
+      const quantityText = Number.isFinite(quantity)
+        ? (quantity > 0 ? "+" : "") + quantity
+        : "—";
+      const quantityClass = quantity > 0 ? "positive" :
+        quantity < 0 ? "negative" : "";
+
+      return `
+        <tr>
+          <td>${escapeHTML(formatDate(record.created_at))}</td>
+          <td><strong>${escapeHTML(getProductName(record))}</strong></td>
+          <td><span class="type ${movement}">${movementLabel(movement)}</span></td>
+          <td class="${quantityClass}">${escapeHTML(quantityText)}</td>
+          <td>${record.previous_stock ?? "—"}</td>
+          <td>${record.new_stock ?? "—"}</td>
+          <td>${record.order_id ? escapeHTML(record.order_id) : "—"}</td>
+          <td class="reason">${record.note ? escapeHTML(record.note) : "No reason recorded"}</td>
+        </tr>`;
+    }).join("");
+  }
+
+  $("recordInfo").textContent =
+    `${filteredRecords.length} matching records · Showing ${filteredRecords.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, filteredRecords.length)}`;
+  $("pageInfo").textContent = `Page ${currentPage} of ${totalPages}`;
+  $("prevBtn").disabled = currentPage <= 1;
+  $("nextBtn").disabled = currentPage >= totalPages;
+}
+
 function exportCSV() {
-  const rows = filteredRows();
-  if (!rows.length) {
-    message("There are no records to export for the selected filters.", true);
+  if (!filteredRecords.length) {
+    alert("No records available to export.");
     return;
   }
-  const headers = ["Date & Time","Product","Movement","Quantity","Previous Stock","New Stock","Order ID"];
-  const lines = [headers, ...rows.map(x => [
-    x.created_at ? new Date(x.created_at).toLocaleString() : "",
-    x.product_name, x.movement_type, x.quantity, x.previous_stock,
-    x.new_stock, x.order_id
-  ])].map(row => row.map(csvCell).join(","));
-  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type:"text/csv;charset=utf-8;"});
+
+  const headers = [
+    "Date & Time", "Product", "Movement Type", "Quantity",
+    "Previous Stock", "New Stock", "Order ID", "Reason / Note"
+  ];
+
+  const rows = filteredRecords.map(record => [
+    record.created_at || "",
+    getProductName(record),
+    movementLabel(getMovement(record)),
+    record.quantity ?? "",
+    record.previous_stock ?? "",
+    record.new_stock ?? "",
+    record.order_id ?? "",
+    record.note ?? ""
+  ]);
+
+  const csvCell = value =>
+    '"' + String(value ?? "").replace(/"/g, '""') + '"';
+
+  const csv = [headers, ...rows]
+    .map(row => row.map(csvCell).join(","))
+    .join("\r\n");
+
+  const blob = new Blob(["\uFEFF" + csv], {
+    type: "text/csv;charset=utf-8;"
+  });
+
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "man-mohan-dairy-stock-history.csv";
+  link.download = `man-mohan-dairy-stock-history-${new Date().toISOString().slice(0,10)}.csv`;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
 }
-init();
+
+$("searchInput").addEventListener("input", applyFilters);
+$("typeFilter").addEventListener("change", applyFilters);
+$("fromDate").addEventListener("change", applyFilters);
+$("toDate").addEventListener("change", applyFilters);
+$("productFilter").addEventListener("change", applyFilters);
+
+$("resetBtn").addEventListener("click", () => {
+  $("searchInput").value = "";
+  $("typeFilter").value = "all";
+  $("fromDate").value = "";
+  $("toDate").value = "";
+  $("productFilter").value = "all";
+  applyFilters();
+});
+
+$("refreshBtn").addEventListener("click", loadHistory);
+$("exportBtn").addEventListener("click", exportCSV);
+
+$("prevBtn").addEventListener("click", () => {
+  if (currentPage > 1) {
+    currentPage--;
+    renderTable();
+  }
+});
+
+$("nextBtn").addEventListener("click", () => {
+  const totalPages = Math.ceil(filteredRecords.length / PAGE_SIZE);
+  if (currentPage < totalPages) {
+    currentPage++;
+    renderTable();
+  }
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  await db.auth.signOut();
+  window.location.href = "admin/index.html";
+});
+
+(async function init() {
+  const allowed = await checkAdmin();
+  if (allowed) await loadHistory();
+})();
 </script>
 </body>
 </html>
