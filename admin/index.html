@@ -186,6 +186,22 @@
             </article>
           </div>
 
+          <div class="analytics-panel" id="dailyCodCollection">
+            <h3>Daily COD Collection — Last 7 Days</h3>
+            <div class="table-wrap">
+              <table class="analytics-table">
+                <thead><tr><th>Collection Date</th><th>Collected Orders</th><th>Amount Collected</th></tr></thead>
+                <tbody id="dailyCodCollectionRows"><tr><td colspan="3">Loading collection report...</td></tr></tbody>
+              </table>
+            </div>
+            <article class="analytics-card" style="margin-top:14px">
+              <span>Previously Collected — Date Not Recorded</span>
+              <strong id="undatedCodAmount">—</strong>
+              <small id="undatedCodCount">Older collected orders without a recorded collection date</small>
+            </article>
+            <p class="analytics-note">A collection date is recorded from the moment an admin marks a delivered COD order as Collected. Older paid orders without that timestamp are shown separately, not assigned an invented date.</p>
+          </div>
+
           <div class="analytics-panel" id="codPaymentSummary">
             <h3>Cash on Delivery — Collection Summary</h3>
             <div class="analytics-grid">
