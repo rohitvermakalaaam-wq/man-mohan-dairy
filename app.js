@@ -21,6 +21,8 @@ const modal = document.getElementById("noticeModal");
 
 const money = n => "₹" + Number(n || 0).toLocaleString("en-IN");
 const PAYMENT_METHOD = "Cash on Delivery";
+// Keep disabled until the online-order SQL migration and Edge Function are deployed and Test Mode is verified.
+const ONLINE_PAYMENT_ENABLED = false;
 
 // ---------------- COMMON HELPERS ----------------
 
@@ -587,11 +589,11 @@ async function startCheckout() {
       </label>
 
       <label style="display:flex;gap:10px;align-items:flex-start;padding:14px;margin-top:10px;border:1px solid #dce5de;border-radius:10px;background:#f7f8f7;opacity:.75;">
-        <input type="radio" name="checkoutPaymentMethod" value="online" disabled style="margin-top:4px;">
+        <input type="radio" name="checkoutPaymentMethod" value="online" ${ONLINE_PAYMENT_ENABLED ? "" : "disabled"} style="margin-top:4px;">
         <span>
           <strong>📱 Online Payment</strong>
-          <span style="display:block;margin-top:5px;">Coming soon — online payments are not active yet.</span>
-          <small>Will be enabled after secure payment gateway setup.</small>
+          <span style="display:block;margin-top:5px;">${ONLINE_PAYMENT_ENABLED ? "Pay securely using the payment gateway." : "Coming soon — secure gateway deployment is pending."}</span>
+          <small>${ONLINE_PAYMENT_ENABLED ? "Payment will be verified securely on the server." : "Online payment is not active yet."}</small>
         </span>
       </label>
     </div>
@@ -627,6 +629,96 @@ async function startCheckout() {
   openModal();
 }
 
+// ---------------- SECURE ONLINE PAYMENT ----------------
+
+function loadRazorpayCheckout() {
+  return new Promise((resolve, reject) => {
+    if (window.Razorpay) return resolve(true);
+    const existing = document.querySelector('script[data-razorpay-checkout]');
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Payment checkout could not load.")), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.dataset.razorpayCheckout = "true";
+    script.onload = () => resolve(true);
+    script.onerror = () => reject(new Error("Payment checkout could not load."));
+    document.head.appendChild(script);
+  });
+}
+
+async function startOnlinePayment(items, instructions, profile) {
+  if (!ONLINE_PAYMENT_ENABLED) {
+    throw new Error("Online payment is not active yet. Please choose Cash on Delivery.");
+  }
+
+  await loadRazorpayCheckout();
+  const { data: created, error: createError } = await db.functions.invoke(
+    "razorpay-payments",
+    { body: { action: "create_online_order", items, delivery_instructions: instructions } }
+  );
+  if (createError) throw new Error(createError.message || "Could not start online payment.");
+  if (!created?.order_id || !created?.razorpay_order_id || !created?.key_id) {
+    throw new Error("Payment gateway returned an incomplete order.");
+  }
+
+  return new Promise((resolve, reject) => {
+    let finished = false;
+    const checkout = new window.Razorpay({
+      key: created.key_id,
+      amount: created.amount,
+      currency: created.currency,
+      name: "Man Mohan Dairy",
+      description: "Order #" + created.order_id,
+      order_id: created.razorpay_order_id,
+      prefill: { name: profile.full_name || "", contact: profile.phone || "" },
+      notes: { store_order_id: String(created.order_id) },
+      theme: { color: "#174b35" },
+      handler: async response => {
+        try {
+          const { data: verified, error: verifyError } = await db.functions.invoke(
+            "razorpay-payments",
+            {
+              body: {
+                action: "verify_payment",
+                order_id: created.order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature
+              }
+            }
+          );
+          if (verifyError) throw new Error(verifyError.message || "Payment verification failed.");
+          if (!verified?.verified || String(verified.payment_status).toLowerCase() !== "paid") {
+            throw new Error("Payment could not be confirmed. Please contact store support before retrying.");
+          }
+          finished = true;
+          resolve({ orderId: created.order_id, paymentStatus: "Paid" });
+        } catch (error) {
+          finished = true;
+          reject(error);
+        }
+      },
+      modal: {
+        ondismiss: async () => {
+          if (finished) return;
+          try {
+            await db.rpc("cancel_customer_order", { p_order_id: created.order_id });
+          } catch (error) {
+            console.error("Unpaid online order cancellation failed:", error);
+          }
+          finished = true;
+          reject(new Error("Payment was cancelled. The unpaid order has been cancelled where possible."));
+        }
+      }
+    });
+    checkout.open();
+  });
+}
+
 // ---------------- PLACE ORDER ----------------
 
 async function placeOrder(button) {
@@ -655,8 +747,31 @@ async function placeOrder(button) {
     product_id: Number(id),
     quantity: Number(quantity)
   }));
+  const selectedMethod = document.querySelector('input[name="checkoutPaymentMethod"]:checked')?.value || "cod";
 
   try {
+    if (selectedMethod === "online") {
+      const { data: sessionData, error: sessionError } = await db.auth.getUser();
+      if (sessionError || !sessionData.user) throw new Error("Please sign in again before paying.");
+      const { data: profile, error: profileError } = await db
+        .from("customer_profiles").select("*").eq("user_id", sessionData.user.id).maybeSingle();
+      if (profileError || !profile) throw new Error("Could not load your delivery details.");
+      const result = await startOnlinePayment(items, instructions, profile);
+      cart = {};
+      renderCart();
+      closeCart();
+      modal.innerHTML = `
+        <span class="modal-icon">✓</span>
+        <h2>Payment Successful!</h2>
+        <p>Your order <strong>#${escapeHTML(result.orderId)}</strong> has been paid and verified.</p>
+        <div class="checkout-section"><strong>Payment Status: Paid</strong></div>
+        <button class="primary-btn" data-modal-close>Continue Shopping</button>
+        <p><a href="dashboard.html">View My Orders</a></p>
+      `;
+      openModal();
+      await loadProducts();
+      return;
+    }
     // Server-side RPC validates current price, availability and stock.
     const { data, error } = await db.rpc(
       "create_customer_order",
