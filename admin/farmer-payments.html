@@ -168,6 +168,9 @@ th{background:#f0f5f1}
       </div>
 
       <div class="toolbar">
+        <button type="button" class="secondary" id="refreshButton">
+          Refresh Payment Data
+        </button>
         <button type="button" class="secondary" id="exportButton">
           Export Payment History CSV
         </button>
@@ -879,6 +882,19 @@ $("paymentForm").addEventListener("submit", async event => {
 $("farmerSelect").addEventListener("change", updateFarmerBalance);
 $("historyFarmer").addEventListener("change", renderHistory);
 $("exportButton").addEventListener("click", exportPaymentCSV);
+$("refreshButton").addEventListener("click", async () => {
+  const button = $("refreshButton");
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = "Refreshing...";
+  try {
+    const refreshed = await loadData();
+    if (refreshed) notice("Farmer payments and balances refreshed successfully.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Refresh Payment Data";
+  }
+});
 
 initialise().catch(error => {
   $("loginBox").style.display = "block";
