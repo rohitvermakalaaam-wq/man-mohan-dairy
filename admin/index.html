@@ -186,6 +186,29 @@
             </article>
           </div>
 
+          <div class="analytics-panel" id="codPaymentSummary">
+            <h3>Cash on Delivery — Collection Summary</h3>
+            <div class="analytics-grid">
+              <article class="analytics-card">
+                <span>Pending COD Amount</span>
+                <strong id="pendingCodAmount">—</strong>
+                <small>Awaiting cash collection</small>
+              </article>
+              <article class="analytics-card">
+                <span>Collected COD Amount</span>
+                <strong id="collectedCodAmount">—</strong>
+                <small>Marked collected in Payment Tracking</small>
+              </article>
+              <article class="analytics-card">
+                <span>COD Orders</span>
+                <strong id="codOrderCount">—</strong>
+                <small>Non-cancelled Cash on Delivery orders</small>
+              </article>
+            </div>
+            <a class="stock-alert-link" href="payment-tracking.html">Open COD Payment Tracking →</a>
+            <p class="analytics-note">Summary includes Cash on Delivery orders only. Cancelled orders and online payments are excluded. Collection totals follow the payment status saved in the database.</p>
+          </div>
+
           <div class="analytics-panel">
             <h3>Last 7 Days — Delivered Sales</h3>
             <div id="salesChart" class="analytics-chart">
