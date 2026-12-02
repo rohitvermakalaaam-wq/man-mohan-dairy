@@ -76,6 +76,8 @@
       </div>
       <button id="applyBtn">Apply Filter</button>
       <button class="secondary" id="thisMonthBtn">This Month</button>
+      <button class="secondary" id="financialYearBtn">Current Financial Year</button>
+      <button class="secondary" id="exportCsvBtn">Export CSV</button>
       <button class="secondary" id="printBtn">Print / Save PDF</button>
     </div>
     <div id="message"></div>
@@ -155,6 +157,16 @@ function setThisMonth() {
   const now = new Date();
   $("fromDate").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-01`;
   $("toDate").value = localDate(now);
+}
+
+function setCurrentFinancialYear() {
+  const now = new Date();
+  const startYear = now.getMonth() >= 3
+    ? now.getFullYear()
+    : now.getFullYear() - 1;
+
+  $("fromDate").value = `${startYear}-04-01`;
+  $("toDate").value = `${startYear + 1}-03-31`;
 }
 
 function showMessage(message, isError = true) {
@@ -274,6 +286,65 @@ function renderReport() {
   $("expenseTable").textContent = money(expensesSum);
 }
 
+function exportReportCsv() {
+  const from = $("fromDate").value;
+  const to = $("toDate").value;
+
+  if (!from || !to || from > to) {
+    showMessage("Please select a valid date range before exporting.");
+    return;
+  }
+
+  const sales = salesData.filter(order =>
+    String(order.status || "").toLowerCase() === "delivered" &&
+    isInRange(order.created_at, from, to)
+  );
+  const purchases = purchasesData.filter(item =>
+    isInRange(item.created_at, from, to)
+  );
+  const expenses = expensesData.filter(item =>
+    isInRange(item.expense_date, from, to)
+  );
+
+  const salesSum = sales.reduce((sum, item) => sum + Number(item.total_amount || 0), 0);
+  const purchasesSum = purchases.reduce((sum, item) => sum + Number(item.total_cost || 0), 0);
+  const expensesSum = expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const cashMovement = salesSum - purchasesSum - expensesSum;
+
+  const rows = [
+    ["Man Mohan Dairy - Profit and Loss Summary"],
+    ["From Date", from],
+    ["To Date", to],
+    [],
+    ["Particulars", "Records", "Amount (INR)"],
+    ["Delivered Sales", sales.length, salesSum.toFixed(2)],
+    ["Purchase Entries", purchases.length, purchasesSum.toFixed(2)],
+    ["Business Expenses", expenses.length, expensesSum.toFixed(2)],
+    ["Estimated Cash Movement", "", cashMovement.toFixed(2)],
+    [],
+    ["Note", "Estimated cash movement is not formal net profit."]
+  ];
+
+  const csvCell = value => {
+    let text = String(value ?? "");
+    if (/^[\\s]*[=+\\-@]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  const csv = "\\uFEFF" + rows
+    .map(row => row.map(csvCell).join(","))
+    .join("\\r\\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `man-mohan-dairy-profit-loss-${from}-to-${to}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showMessage("Profit & Loss CSV export started.", false);
+}
+
 async function init() {
   setThisMonth();
 
@@ -289,6 +360,13 @@ $("thisMonthBtn").addEventListener("click", () => {
   setThisMonth();
   renderReport();
 });
+
+$("financialYearBtn").addEventListener("click", () => {
+  setCurrentFinancialYear();
+  renderReport();
+});
+
+$("exportCsvBtn").addEventListener("click", exportReportCsv);
 
 $("printBtn").addEventListener("click", () => window.print());
 
