@@ -117,6 +117,7 @@ th{background:#f4f8f4;color:#415348}
  <div>
   <button id="resetFilters" class="secondary" type="button">Reset Filters</button>
   <button id="refreshOrders" type="button">Refresh</button>
+  <button id="exportOrders" type="button">Export CSV</button>
  </div>
 </div>
 <p id="message" class="message"></p>
@@ -539,6 +540,67 @@ function resetFilters(){
  showMessage("Filters cleared.","success");
 }
 
+function csvCell(value){
+ let text=String(value??"");
+ if(/^[\\s]*[=+\\-@]/.test(text))text="'"+text;
+ return '"'+text.replace(/"/g,'""')+'"';
+}
+
+function exportOrdersCSV(){
+ const rows=getFilteredOrders();
+
+ if(!rows.length){
+  showMessage("There are no orders matching the current filters.");
+  return;
+ }
+
+ const headers=[
+  "Order ID","Order Date","Customer Name","Phone","Address",
+  "Items","Order Amount","Order Status","Payment Method",
+  "Payment Status","Delivery Instructions"
+ ];
+
+ const lines=[headers.map(csvCell).join(",")];
+
+ rows.forEach(order=>{
+  const customer=customerMap[order.customer_id]||{};
+  const address=[
+   customer.address_line,customer.area,customer.city,customer.pincode
+  ].filter(Boolean).join(", ");
+  const items=(itemMap[order.id]||[]).map(item=>
+   `${item.product_name} x ${Number(item.quantity||0)} ${item.unit||""}`.trim()
+  ).join("; ");
+
+  lines.push([
+   order.id,
+   order.created_at?new Date(order.created_at).toLocaleString("en-IN"):"",
+   customer.full_name||"",
+   customer.phone||"",
+   address,
+   items,
+   order.total_amount,
+   order.status||"",
+   paymentMethodLabel(order.payment_method),
+   paymentStatusLabel(order),
+   order.delivery_instructions||""
+  ].map(csvCell).join(","));
+ });
+
+ const blob=new Blob(["\\uFEFF"+lines.join("\\r\\n")],{
+  type:"text/csv;charset=utf-8;"
+ });
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download="man-mohan-dairy-orders-"+new Date().toISOString().slice(0,10)+".csv";
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ URL.revokeObjectURL(url);
+
+ showMessage(`Exported ${rows.length} filtered orders.`,"success");
+}
+
 // Keep the admin order list synchronized with customer checkouts and status changes.
 function scheduleRealtimeRefresh(){
  if(realtimeRefreshTimer)clearTimeout(realtimeRefreshTimer);
@@ -584,6 +646,7 @@ function startOrdersRealtime(){
 
 $("resetFilters").addEventListener("click",resetFilters);
 $("refreshOrders").addEventListener("click",refresh);
+$("exportOrders").addEventListener("click",exportOrdersCSV);
 
 async function init(){
  if(!await checkAdmin())return;
