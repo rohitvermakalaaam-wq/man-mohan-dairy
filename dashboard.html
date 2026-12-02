@@ -10,9 +10,7 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}
-header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-header h1{font-size:21px;margin:0}
-header a{color:white;text-decoration:none}
+header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}\nheader h1{font-size:21px;margin:0}\nheader a{color:white;text-decoration:none}\n.header-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}\n.notification-bell{position:relative;display:inline-flex;align-items:center;gap:7px;border:1px solid #ffffff55;background:#ffffff18;color:white;padding:9px 12px;border-radius:9px;font-weight:700;cursor:pointer}\n.notification-bell .bell-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:#f4c95d;color:#26352c;font-size:11px}\n.notification-bell.has-unread{box-shadow:0 0 0 2px #f4c95d55}\n.notification-toolbar h2{display:flex;align-items:center;gap:8px}\n@media(max-width:600px){.header-actions{width:100%;justify-content:space-between}}
 .wrap{max-width:1050px;margin:25px auto;padding:0 15px}
 .welcome{margin-bottom:20px}
 .welcome h2{margin:0 0 5px}
@@ -498,7 +496,7 @@ el("markAllReadButton").addEventListener("click", async () => {
 
   } finally {
     button.textContent = "Mark All as Read";
-    button.disabled = allNotifications.filter(item => !item.is_read).length === 0;
+    button.disabled = unreadNotificationTotal === 0;
   }
 });
 
