@@ -51,6 +51,22 @@ th{background:#f4f8f4;color:#415348}.muted{font-size:12px;color:#748078}.pill{di
     <p id="pushStatus" class="message muted" role="status">Loading device registrations...</p>
   </section>
   <section class="card">
+    <h2>Push Delivery Logs</h2>
+    <p class="muted">Aggregate send results recorded by the push service. “Sent” means the browser push service accepted the request; it does not prove the notification was displayed or read.</p>
+    <div class="stats">
+      <article class="stat"><span>Attempts Logged</span><strong id="deliveryLogCount">—</strong></article>
+      <article class="stat"><span>Requests Accepted</span><strong id="deliverySentCount">—</strong></article>
+      <article class="stat"><span>Failed / Expired</span><strong id="deliveryFailedCount">—</strong></article>
+    </div>
+    <p id="deliveryLogMessage" class="message muted" role="status">Loading delivery logs...</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Customer ID</th><th>Notification ID</th><th>Attempted</th><th>Sent</th><th>Failed</th><th>Expired</th><th>Result</th><th>Details</th></tr></thead>
+        <tbody id="deliveryLogRows"><tr><td colspan="9" class="empty">Loading delivery logs...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card">
     <h2>Notification History</h2>
     <p class="muted">Read-only customer notification log. Customer read/unread settings are not changed from this page.</p>
     <div class="filters">
@@ -107,6 +123,7 @@ async function load(){
   }
   page=0;render();say("Notification history updated.");
   await loadPushRegistrations();
+  await loadDeliveryLogs();
  }catch(e){say("Could not load notifications: "+(e.message||e),true);$("rows").innerHTML='<tr><td colspan="6" class="empty">Unable to load notification history.</td></tr>';}
  finally{$("refresh").disabled=false;}
 }
@@ -134,6 +151,33 @@ async function loadPushRegistrations(){
   $("pushLatestUpdate").textContent="—";
   status.textContent="Device registration data is unavailable. Apply the admin read-access SQL migration, then refresh. ("+(e.message||e)+")";
   status.className="message error";
+ }
+}
+
+
+async function loadDeliveryLogs(){
+ const message=$("deliveryLogMessage");
+ try{
+  const {data,error}=await db.from("push_delivery_logs")
+   .select("id,notification_id,user_id,attempted,sent,failed,expired,status,error_summary,created_at")
+   .order("created_at",{ascending:false}).limit(100);
+  if(error)throw error;
+  const list=data||[];
+  $("deliveryLogCount").textContent=list.length.toLocaleString("en-IN");
+  $("deliverySentCount").textContent=list.reduce((n,r)=>n+Number(r.sent||0),0).toLocaleString("en-IN");
+  $("deliveryFailedCount").textContent=list.reduce((n,r)=>n+Number(r.failed||0)+Number(r.expired||0),0).toLocaleString("en-IN");
+  $("deliveryLogRows").innerHTML=list.length?list.map(r=>{
+   const status=String(r.status||"unknown");
+   const cls=status==="sent"?"read":(status==="partial"?"unread":"");
+   return '<tr><td>'+esc(date(r.created_at))+'</td><td>'+esc(r.user_id||"—")+'</td><td>'+esc(r.notification_id||"—")+'</td><td>'+Number(r.attempted||0)+'</td><td>'+Number(r.sent||0)+'</td><td>'+Number(r.failed||0)+'</td><td>'+Number(r.expired||0)+'</td><td><span class="pill '+cls+'">'+esc(status.replace("_"," "))+'</span></td><td>'+esc(r.error_summary||"—")+'</td></tr>';
+  }).join(""):'<tr><td colspan="9" class="empty">No push delivery attempts have been logged yet. New notification events will appear here.</td></tr>';
+  message.textContent="Showing the latest "+list.length+" delivery log entries.";
+  message.className="message muted";
+ }catch(e){
+  $("deliveryLogCount").textContent="—";$("deliverySentCount").textContent="—";$("deliveryFailedCount").textContent="—";
+  $("deliveryLogRows").innerHTML='<tr><td colspan="9" class="empty">Delivery logs are not available.</td></tr>';
+  message.textContent="Delivery log table is not ready. Apply the push delivery logs SQL migration. ("+(e.message||e)+")";
+  message.className="message error";
  }
 }
 
@@ -187,6 +231,7 @@ function startRealtime(){
  channel=db.channel("admin-customer-notification-history")
   .on("postgres_changes",{event:"*",schema:"public",table:"notifications"},()=>load())
   .on("postgres_changes",{event:"*",schema:"public",table:"push_subscriptions"},()=>loadPushRegistrations())
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"push_delivery_logs"},()=>loadDeliveryLogs())
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")say("Live updates unavailable. Use Refresh to reload.",true);});
 }
 async function init(){if(!await checkAdmin())return;await load();startRealtime();}
