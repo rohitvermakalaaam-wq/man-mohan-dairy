@@ -172,6 +172,15 @@
 
   <div class="panel">
     <h2>Milk Stock History</h2>
+    <div class="history-filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:14px 0">
+      <div><label for="historyFrom">From date</label><input id="historyFrom" type="date"></div>
+      <div><label for="historyTo">To date</label><input id="historyTo" type="date"></div>
+      <div><label for="historyType">Movement</label><select id="historyType"><option value="all">All movements</option><option value="Milk Collection">Milk Collection</option><option value="Milk Sale">Milk Sale</option><option value="Milk Return">Milk Return</option><option value="Collection Adjustment">Collection Adjustment</option><option value="Collection Reversal">Collection Reversal</option></select></div>
+      <button type="button" id="historyThisMonth">This Month</button>
+      <button type="button" id="historyFinancialYear">Current Financial Year</button>
+      <button type="button" id="historyAllDates">All Dates</button>
+      <button type="button" id="historyExport">Export CSV</button>
+    </div>
 
     <table>
       <thead>
@@ -220,6 +229,7 @@ const HISTORY_DISPLAY_LIMIT = 200;
 let isLoading = false;
 let refreshQueued = false;
 let realtimeChannel = null;
+let allMilkMovements = [];
 
 function litres(value) {
   const number = Number(value || 0);
@@ -333,7 +343,22 @@ function calculateReports(movements) {
   $("returned").textContent = litres(returned);
 }
 
-function renderHistory(movements) {
+function getFilteredMilkHistory() {
+  const from = $("historyFrom").value;
+  const to = $("historyTo").value;
+  const type = $("historyType").value;
+
+  return allMilkMovements.filter(item => {
+    if (type !== "all" && item.movement_type !== type) return false;
+    const date = item.created_at ? new Date(item.created_at) : null;
+    if (from && (!date || date < new Date(from + "T00:00:00"))) return false;
+    if (to && (!date || date > new Date(to + "T23:59:59.999"))) return false;
+    return true;
+  });
+}
+
+function renderHistory() {
+  const movements = getFilteredMilkHistory();
   const latest = movements.slice(0, HISTORY_DISPLAY_LIMIT);
 
   $("historyBody").innerHTML = latest.length
@@ -353,12 +378,55 @@ function renderHistory(movements) {
           </tr>
         `;
       }).join("")
-    : '<tr><td colspan="6">No stock history found.</td></tr>';
+    : '<tr><td colspan="6">No stock history matches these filters.</td></tr>';
 
   $("historyInfo").textContent =
     movements.length > HISTORY_DISPLAY_LIMIT
-      ? `Showing latest ${HISTORY_DISPLAY_LIMIT} of ${movements.length} records. Reports include all records.`
-      : `Showing ${movements.length} records.`;
+      ? `Showing latest ${HISTORY_DISPLAY_LIMIT} of ${movements.length} matching records.`
+      : `Showing ${movements.length} matching records.`;
+}
+
+function dateInputValue(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function setMilkHistoryRange(start, end) {
+  $("historyFrom").value = dateInputValue(start);
+  $("historyTo").value = dateInputValue(end);
+  renderHistory();
+}
+
+function exportMilkHistory() {
+  const records = getFilteredMilkHistory();
+  if (!records.length) {
+    alert("No milk stock records available to export.");
+    return;
+  }
+
+  const headers = ["Date & Time","Movement","Quantity (Litres)","Previous Stock (Litres)","New Stock (Litres)","Order ID","Note"];
+  const rows = records.map(item => [
+    item.created_at || "",
+    item.movement_type || "",
+    item.quantity_litres ?? "",
+    item.previous_stock ?? "",
+    item.new_stock ?? "",
+    item.order_id ?? "",
+    item.note ?? ""
+  ]);
+  const cell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+  const csv = [headers, ...rows].map(row => row.map(cell).join(",")).join("\r\n");
+  const blob = new Blob(["\\uFEFF" + csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "man-mohan-dairy-milk-stock-history-" + dateInputValue(new Date()) + ".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 async function loadInventory() {
@@ -382,13 +450,14 @@ async function loadInventory() {
     if (balanceError) throw balanceError;
 
     const movements = await getAllMovements();
+    allMilkMovements = movements;
 
     const current = Number(balance.quantity_litres || 0);
 
     $("available").textContent = litres(current);
 
     calculateReports(movements);
-    renderHistory(movements);
+    renderHistory();
 
     if (current <= LOW_STOCK_LIMIT) {
       $("stockStatus").textContent =
@@ -495,6 +564,24 @@ async function start() {
 }
 
 $("refreshBtn").addEventListener("click", loadInventory);
+$("historyFrom").addEventListener("change", renderHistory);
+$("historyTo").addEventListener("change", renderHistory);
+$("historyType").addEventListener("change", renderHistory);
+$("historyThisMonth").addEventListener("click", () => {
+  const now = new Date();
+  setMilkHistoryRange(new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 0));
+});
+$("historyFinancialYear").addEventListener("click", () => {
+  const now = new Date();
+  const year = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  setMilkHistoryRange(new Date(year, 3, 1), new Date(year + 1, 2, 31));
+});
+$("historyAllDates").addEventListener("click", () => {
+  $("historyFrom").value = "";
+  $("historyTo").value = "";
+  renderHistory();
+});
+$("historyExport").addEventListener("click", exportMilkHistory);
 
 start();
 </script>
