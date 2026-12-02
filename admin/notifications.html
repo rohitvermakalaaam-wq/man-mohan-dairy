@@ -73,6 +73,17 @@ th{background:#f4f8f4;color:#415348}.muted{font-size:12px;color:#748078}.pill{di
     <p id="analyticsNote" class="muted">Waiting for delivery data.</p>
   </section>
   <section class="card">
+    <h2>Push Notification Failure Alerts</h2>
+    <p class="muted">Highlights recent partial, failed, expired, and no-device delivery outcomes from the latest 500 recorded events. This is an in-dashboard alert, not an email or SMS alert.</p>
+    <p id="failureAlertSummary" class="message muted" role="status">Loading failure alerts...</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Customer ID</th><th>Notification ID</th><th>Result</th><th>Failed</th><th>Expired</th><th>Details</th></tr></thead>
+        <tbody id="failureAlertRows"><tr><td colspan="7" class="empty">Loading alerts...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card">
     <h2>Push Delivery Logs</h2>
     <p class="muted">Aggregate send results recorded by the push service. “Sent” means the browser push service accepted the request; it does not prove the notification was displayed or read.</p>
     <div class="stats">
@@ -190,6 +201,7 @@ async function loadDeliveryLogs(){
    .order("created_at",{ascending:false}).limit(500);
   if(error)throw error;
   deliveryLogs=data||[];
+  renderFailureAlerts();
   renderDeliveryAnalytics();
   $("deliveryLogCount").textContent=deliveryLogs.length.toLocaleString("en-IN");
   $("deliverySentCount").textContent=deliveryLogs.reduce((n,r)=>n+Number(r.sent||0),0).toLocaleString("en-IN");
@@ -204,6 +216,24 @@ async function loadDeliveryLogs(){
   message.textContent="Delivery logs could not be loaded. Check the table and admin read policy. ("+(e.message||e)+")";
   message.className="message error";
  }
+}
+function renderFailureAlerts(){
+ const alertRows=deliveryLogs.filter(r=>["partial","failed","expired","no_devices"].includes(r.status));
+ const recent=alertRows.slice(0,20);
+ const summary=$("failureAlertSummary");
+ if(!alertRows.length){
+  summary.textContent="No delivery failures or device-registration gaps found in the latest "+deliveryLogs.length+" loaded records.";
+  summary.className="message success";
+ }else{
+  const hard=deliveryLogs.filter(r=>["failed","expired"].includes(r.status)).length;
+  const partial=deliveryLogs.filter(r=>r.status==="partial").length;
+  const noDevices=deliveryLogs.filter(r=>r.status==="no_devices").length;
+  summary.textContent=alertRows.length+" alert events in the latest "+deliveryLogs.length+" records: "+hard+" failed/expired, "+partial+" partial, "+noDevices+" with no registered devices.";
+  summary.className="message error";
+ }
+ $("failureAlertRows").innerHTML=recent.length?recent.map(r=>
+  '<tr><td>'+esc(date(r.created_at))+'</td><td>'+esc(r.user_id||"—")+'</td><td>'+esc(r.notification_id||"—")+'</td><td><span class="pill unread">'+esc(String(r.status||"unknown").replace("_"," "))+'</span></td><td>'+Number(r.failed||0)+'</td><td>'+Number(r.expired||0)+'</td><td>'+esc(r.error_summary||"—")+'</td></tr>'
+ ).join(""):'<tr><td colspan="7" class="empty">No alerts to display.</td></tr>';
 }
 function renderDeliveryAnalytics(){
  const count=status=>deliveryLogs.filter(r=>r.status===status).length;
