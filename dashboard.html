@@ -78,9 +78,11 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
 
 <header>
   <h1>Man Mohan Dairy</h1>
-  <div>
+  <div class="header-actions">
+    <button type="button" class="notification-bell" id="notificationBell" aria-label="Open notifications; 0 unread">
+      <span aria-hidden="true">♢</span> Notifications <span class="bell-count" id="headerUnreadCount">0</span>
+    </button>
     <a href="index.html">Home</a>
-    &nbsp; | &nbsp;
     <button type="button" class="secondary" onclick="logout()" style="margin:0">Logout</button>
   </div>
 </header>
@@ -122,7 +124,7 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
       </form>
     </section>
 
-    <section class="card">
+    <section class="card" id="notificationsSection">
       <div class="notification-toolbar">
         <h2 style="margin:0">Notifications</h2>
         <span class="notification-count" id="unreadCount">0 Unread</span>
@@ -344,13 +346,26 @@ el("profileForm").addEventListener("submit", async event => {
 });
 
 /* NOTIFICATIONS */
- async function loadNotifications() {
-  const { data, error } = await db
-    .from("notifications")
-    .select("id,order_id,title,message,is_read,created_at")
-    .eq("user_id", currentUser.id)
-    .order("created_at", { ascending: false })
-    .limit(20);
+async function loadNotifications() {
+  const [notificationResult, unreadResult] = await Promise.all([
+    db.from("notifications")
+      .select("id,order_id,title,message,is_read,created_at")
+      .eq("user_id", currentUser.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    db.from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", currentUser.id)
+      .eq("is_read", false)
+  ]);
+
+  const { data, error } = notificationResult;
+  if (unreadResult.error) {
+    el("notifications").innerHTML =
+      `<p class="error">${escapeHTML(unreadResult.error.message)}</p>`;
+    return;
+  }
+  unreadNotificationTotal = unreadResult.count || 0;
 
   if (error) {
     el("notifications").innerHTML =
@@ -365,10 +380,12 @@ el("profileForm").addEventListener("submit", async event => {
 function renderNotifications() {
   const container = el("notifications");
 
-  const unreadTotal =
-    allNotifications.filter(item => !item.is_read).length;
-
+  const unreadTotal = unreadNotificationTotal;
+  const headerCount = el("headerUnreadCount");
   el("unreadCount").textContent = `${unreadTotal} Unread`;
+  headerCount.textContent = unreadTotal > 99 ? "99+" : String(unreadTotal);
+  el("notificationBell").classList.toggle("has-unread", unreadTotal > 0);
+  el("notificationBell").setAttribute("aria-label", `Open notifications; ${unreadTotal} unread`);
   el("markAllReadButton").disabled = unreadTotal === 0;
 
   document.querySelectorAll("[data-filter]").forEach(button => {
@@ -1113,6 +1130,13 @@ function printOrderInvoice(orderId) {
 
   printWindow.document.close();
 }
+
+/* NOTIFICATION BELL SHORTCUT */
+el("notificationBell").addEventListener("click", () => {
+  el("notificationsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+  el("notificationsSection").setAttribute("tabindex", "-1");
+  el("notificationsSection").focus({ preventScroll: true });
+});
 
 /* REALTIME UPDATES */
 
