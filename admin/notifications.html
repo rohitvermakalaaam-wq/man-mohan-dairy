@@ -41,6 +41,16 @@ th{background:#f4f8f4;color:#415348}.muted{font-size:12px;color:#748078}.pill{di
     <article class="stat"><span>Read</span><strong id="readCount">—</strong></article>
   </div>
   <section class="card">
+    <h2>Push Device Registrations</h2>
+    <p class="muted">Shows devices that customers have registered for browser push notifications. This confirms registration only, not that a notification was successfully displayed on a device.</p>
+    <div class="stats">
+      <article class="stat"><span>Registered Devices</span><strong id="pushDeviceCount">—</strong></article>
+      <article class="stat"><span>Customers with Push Enabled</span><strong id="pushCustomerCount">—</strong></article>
+      <article class="stat"><span>Latest Registration Update</span><strong id="pushLatestUpdate" style="font-size:16px">—</strong></article>
+    </div>
+    <p id="pushStatus" class="message muted" role="status">Loading device registrations...</p>
+  </section>
+  <section class="card">
     <h2>Notification History</h2>
     <p class="muted">Read-only customer notification log. Customer read/unread settings are not changed from this page.</p>
     <div class="filters">
@@ -96,9 +106,37 @@ async function load(){
    (p||[]).forEach(x=>profiles[x.user_id]=x);
   }
   page=0;render();say("Notification history updated.");
+  await loadPushRegistrations();
  }catch(e){say("Could not load notifications: "+(e.message||e),true);$("rows").innerHTML='<tr><td colspan="6" class="empty">Unable to load notification history.</td></tr>';}
  finally{$("refresh").disabled=false;}
 }
+
+async function loadPushRegistrations(){
+ const status=$("pushStatus");
+ try{
+  const {data,error}=await db.from("push_subscriptions")
+   .select("user_id,updated_at")
+   .order("updated_at",{ascending:false})
+   .limit(5000);
+  if(error)throw error;
+  const list=data||[];
+  const users=new Set(list.map(x=>x.user_id).filter(Boolean));
+  $("pushDeviceCount").textContent=list.length.toLocaleString("en-IN");
+  $("pushCustomerCount").textContent=users.size.toLocaleString("en-IN");
+  $("pushLatestUpdate").textContent=list.length?date(list[0].updated_at):"No registrations";
+  status.textContent=list.length
+   ?"Registration data updated. Expired devices are removed automatically when the push service receives a 404/410 response."
+   :"No customer devices are registered yet.";
+  status.className="message muted";
+ }catch(e){
+  $("pushDeviceCount").textContent="—";
+  $("pushCustomerCount").textContent="—";
+  $("pushLatestUpdate").textContent="—";
+  status.textContent="Device registration data is unavailable. Apply the admin read-access SQL migration, then refresh. ("+(e.message||e)+")";
+  status.className="message error";
+ }
+}
+
 function filtered(){
  const q=$("search").value.trim().toLowerCase(),s=$("status").value,k=$("kind").value;
  return rows.filter(r=>{
@@ -148,6 +186,7 @@ function startRealtime(){
  if(channel)db.removeChannel(channel);
  channel=db.channel("admin-customer-notification-history")
   .on("postgres_changes",{event:"*",schema:"public",table:"notifications"},()=>load())
+  .on("postgres_changes",{event:"*",schema:"public",table:"push_subscriptions"},()=>loadPushRegistrations())
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")say("Live updates unavailable. Use Refresh to reload.",true);});
 }
 async function init(){if(!await checkAdmin())return;await load();startRealtime();}
