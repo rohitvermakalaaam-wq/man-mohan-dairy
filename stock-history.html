@@ -26,6 +26,8 @@ button,.back-link{border:0;border-radius:8px;padding:11px 15px;cursor:pointer;fo
 label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
 input,select{width:100%;padding:11px;border:1px solid var(--border);border-radius:8px;background:white;color:var(--text);min-width:0}
 .filter-actions{display:flex;gap:8px}
+.date-shortcuts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:560px){.date-shortcuts button{flex:1}}
 .table-wrap{overflow-x:auto;margin-top:16px}
 table{width:100%;border-collapse:collapse;min-width:950px}
 th,td{padding:13px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top}
@@ -98,6 +100,11 @@ th{background:#f8faf8;color:var(--muted);font-size:11px;text-transform:uppercase
       <button class="secondary" id="resetBtn">Reset</button>
       <button class="primary" id="exportBtn">Export CSV</button>
     </div>
+  </div>
+  <div class="date-shortcuts" aria-label="Quick date filters">
+    <button type="button" class="secondary" id="thisMonthBtn">This Month</button>
+    <button type="button" class="secondary" id="financialYearBtn">Current Financial Year</button>
+    <button type="button" class="secondary" id="allDatesBtn">All Dates</button>
   </div>
   <div id="statusMessage">Loading stock history...</div>
 </section>
@@ -364,6 +371,33 @@ function populateProductFilter() {
   if (products.includes(previous)) select.value = previous;
 }
 
+function toDateInputValue(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth()+1).padStart(2,"0");
+  const day = String(date.getDate()).padStart(2,"0");
+  return `${year}-${month}-${day}`;
+}
+
+function setDateRange(start,end) {
+  $("fromDate").value = toDateInputValue(start);
+  $("toDate").value = toDateInputValue(end);
+  applyFilters();
+}
+
+function applyThisMonth() {
+  const now = new Date();
+  setDateRange(
+    new Date(now.getFullYear(),now.getMonth(),1),
+    new Date(now.getFullYear(),now.getMonth()+1,0)
+  );
+}
+
+function applyCurrentFinancialYear() {
+  const now = new Date();
+  const year = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear()-1;
+  setDateRange(new Date(year,3,1),new Date(year+1,2,31));
+}
+
 function applyFilters() {
   const search = $("searchInput").value.trim().toLowerCase();
   const type = $("typeFilter").value;
@@ -534,6 +568,14 @@ $("resetBtn").addEventListener("click",() => {
   $("fromDate").value = "";
   $("toDate").value = "";
   $("productFilter").value = "all";
+  applyFilters();
+});
+
+$("thisMonthBtn").addEventListener("click",applyThisMonth);
+$("financialYearBtn").addEventListener("click",applyCurrentFinancialYear);
+$("allDatesBtn").addEventListener("click",() => {
+  $("fromDate").value = "";
+  $("toDate").value = "";
   applyFilters();
 });
 
