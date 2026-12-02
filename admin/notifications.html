@@ -54,9 +54,14 @@ th{background:#f4f8f4;color:#415348}.muted{font-size:12px;color:#748078}.pill{di
     <h2>Push Delivery Logs</h2>
     <p class="muted">Aggregate send results recorded by the push service. “Sent” means the browser push service accepted the request; it does not prove the notification was displayed or read.</p>
     <div class="stats">
-      <article class="stat"><span>Attempts Logged</span><strong id="deliveryLogCount">—</strong></article>
-      <article class="stat"><span>Requests Accepted</span><strong id="deliverySentCount">—</strong></article>
-      <article class="stat"><span>Failed / Expired</span><strong id="deliveryFailedCount">—</strong></article>
+      <article class="stat"><span>Recent Attempts Loaded</span><strong id="deliveryLogCount">—</strong></article>
+      <article class="stat"><span>Requests Accepted (loaded)</span><strong id="deliverySentCount">—</strong></article>
+      <article class="stat"><span>Failed / Expired (loaded)</span><strong id="deliveryFailedCount">—</strong></article>
+    </div>
+    <div class="filters" style="margin:12px 0">
+      <div><label for="deliverySearch">Search delivery logs</label><input id="deliverySearch" type="search" placeholder="Customer ID or notification ID"></div>
+      <div><label for="deliveryStatus">Delivery result</label><select id="deliveryStatus"><option value="">All results</option><option value="sent">Sent</option><option value="partial">Partial</option><option value="failed">Failed</option><option value="expired">Expired</option><option value="no_devices">No devices</option></select></div>
+      <div style="display:flex;gap:8px;align-items:end"><button id="exportDeliveryCsv" class="secondary" type="button">Export Logs CSV</button></div>
     </div>
     <p id="deliveryLogMessage" class="message muted" role="status">Loading delivery logs...</p>
     <div class="table-wrap">
@@ -97,7 +102,7 @@ const SUPABASE_KEY="sb_publishable_sEY2QAom4NSLIFuZo6Z78g_2WOgNhXP";
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=50;
-let rows=[],profiles={},page=0,channel=null;
+let rows=[],profiles={},page=0,channel=null,deliveryLogs=[];
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));}
 function date(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("en-IN");}
 function say(t,bad=false){$("message").textContent=t;$("message").className="message "+(bad?"error":"success");}
@@ -160,27 +165,51 @@ async function loadDeliveryLogs(){
  try{
   const {data,error}=await db.from("push_delivery_logs")
    .select("id,notification_id,user_id,attempted,sent,failed,expired,status,error_summary,created_at")
-   .order("created_at",{ascending:false}).limit(100);
+   .order("created_at",{ascending:false}).limit(500);
   if(error)throw error;
-  const list=data||[];
-  $("deliveryLogCount").textContent=list.length.toLocaleString("en-IN");
-  $("deliverySentCount").textContent=list.reduce((n,r)=>n+Number(r.sent||0),0).toLocaleString("en-IN");
-  $("deliveryFailedCount").textContent=list.reduce((n,r)=>n+Number(r.failed||0)+Number(r.expired||0),0).toLocaleString("en-IN");
-  $("deliveryLogRows").innerHTML=list.length?list.map(r=>{
-   const status=String(r.status||"unknown");
-   const cls=status==="sent"?"read":(status==="partial"?"unread":"");
-   return '<tr><td>'+esc(date(r.created_at))+'</td><td>'+esc(r.user_id||"—")+'</td><td>'+esc(r.notification_id||"—")+'</td><td>'+Number(r.attempted||0)+'</td><td>'+Number(r.sent||0)+'</td><td>'+Number(r.failed||0)+'</td><td>'+Number(r.expired||0)+'</td><td><span class="pill '+cls+'">'+esc(status.replace("_"," "))+'</span></td><td>'+esc(r.error_summary||"—")+'</td></tr>';
-  }).join(""):'<tr><td colspan="9" class="empty">No push delivery attempts have been logged yet. New notification events will appear here.</td></tr>';
-  message.textContent="Showing the latest "+list.length+" delivery log entries.";
+  deliveryLogs=data||[];
+  $("deliveryLogCount").textContent=deliveryLogs.length.toLocaleString("en-IN");
+  $("deliverySentCount").textContent=deliveryLogs.reduce((n,r)=>n+Number(r.sent||0),0).toLocaleString("en-IN");
+  $("deliveryFailedCount").textContent=deliveryLogs.reduce((n,r)=>n+Number(r.failed||0)+Number(r.expired||0),0).toLocaleString("en-IN");
+  renderDeliveryLogs();
+  message.textContent="Loaded the latest "+deliveryLogs.length+" delivery log entries (maximum 500).";
   message.className="message muted";
  }catch(e){
+  deliveryLogs=[];
   $("deliveryLogCount").textContent="—";$("deliverySentCount").textContent="—";$("deliveryFailedCount").textContent="—";
   $("deliveryLogRows").innerHTML='<tr><td colspan="9" class="empty">Delivery logs are not available.</td></tr>';
-  message.textContent="Delivery log table is not ready. Apply the push delivery logs SQL migration. ("+(e.message||e)+")";
+  message.textContent="Delivery logs could not be loaded. Check the table and admin read policy. ("+(e.message||e)+")";
   message.className="message error";
  }
 }
-
+function filteredDeliveryLogs(){
+ const q=$("deliverySearch").value.trim().toLowerCase();
+ const status=$("deliveryStatus").value;
+ return deliveryLogs.filter(r=>{
+  const hay=[r.user_id,r.notification_id,r.error_summary,r.status].join(" ").toLowerCase();
+  return (!q||hay.includes(q))&&(!status||r.status===status);
+ });
+}
+function renderDeliveryLogs(){
+ const list=filteredDeliveryLogs();
+ $("deliveryLogRows").innerHTML=list.length?list.map(r=>{
+  const status=String(r.status||"unknown");
+  const cls=status==="sent"?"read":(status==="partial"?"unread":"");
+  return '<tr><td>'+esc(date(r.created_at))+'</td><td>'+esc(r.user_id||"—")+'</td><td>'+esc(r.notification_id||"—")+'</td><td>'+Number(r.attempted||0)+'</td><td>'+Number(r.sent||0)+'</td><td>'+Number(r.failed||0)+'</td><td>'+Number(r.expired||0)+'</td><td><span class="pill '+cls+'">'+esc(status.replace("_"," "))+'</span></td><td>'+esc(r.error_summary||"—")+'</td></tr>';
+ }).join(""):'<tr><td colspan="9" class="empty">No delivery logs match these filters.</td></tr>';
+}
+function exportDeliveryLogsCsv(){
+ const list=filteredDeliveryLogs();
+ if(!list.length){$("deliveryLogMessage").textContent="No delivery logs to export.";return;}
+ const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const header=["Date","Customer ID","Notification ID","Attempted","Sent","Failed","Expired","Status","Details"];
+ const lines=[header,...list.map(r=>[date(r.created_at),r.user_id,r.notification_id,r.attempted,r.sent,r.failed,r.expired,r.status,r.error_summary])].map(row=>row.map(quote).join(","));
+ const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="man-mohan-dairy-push-delivery-logs-"+new Date().toISOString().slice(0,10)+".csv";
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ $("deliveryLogMessage").textContent="Exported "+list.length+" filtered delivery log entries.";
+}
 function filtered(){
  const q=$("search").value.trim().toLowerCase(),s=$("status").value,k=$("kind").value;
  return rows.filter(r=>{
@@ -205,6 +234,8 @@ function render(){
  $("previous").disabled=page===0;$("next").disabled=page>=pages-1;
 }
 ["search","status","kind"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",()=>{page=0;render();}));
+["deliverySearch","deliveryStatus"].forEach(id=>$(id).addEventListener(id==="deliverySearch"?"input":"change",renderDeliveryLogs));
+$("exportDeliveryCsv").addEventListener("click",exportDeliveryLogsCsv);
 $("previous").addEventListener("click",()=>{page=Math.max(0,page-1);render();});
 $("next").addEventListener("click",()=>{page++;render();});
 
