@@ -338,7 +338,7 @@ function renderPayments() {
         <td>
           <div class="actions">
             <select data-status="${escapeHTML(order.id)}" aria-label="COD collection status"
-              ${method !== "cod" || status === "paid" ? "disabled" : ""}>
+              ${method !== "cod" ? "disabled" : ""}>
               <option value="pending" ${status === "pending" ? "selected" : ""}>Pending</option>
               <option value="paid" ${status === "paid" ? "selected" : ""}>Collected</option>
             </select>
@@ -346,7 +346,7 @@ function renderPayments() {
             <span class="muted">${method === "cod" ? (status === "paid" ? "Collected" : "COD collection") : "Read only"}</span>
 
             <button type="button" data-save="${escapeHTML(order.id)}"
-              ${method !== "cod" || status === "paid" ? "disabled" : ""}>Save</button>
+              ${method !== "cod" ? "disabled" : ""}>Save</button>
           </div>
         </td>
       </tr>
@@ -381,8 +381,8 @@ async function savePayment(orderId,button) {
     return;
   }
 
-  if(isPaid(selectedOrder)) {
-    showMessage("This COD payment is already recorded as collected. It cannot be changed here.", "error");
+  if(isPaid(selectedOrder) && newStatus === "pending" &&
+     !confirm("Revert the collected status for COD Order #" + orderId + "? Use this only to correct an earlier entry.")) {
     renderPayments();
     return;
   }
