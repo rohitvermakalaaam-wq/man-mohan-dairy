@@ -209,7 +209,17 @@ footer{text-align:center;padding:25px;color:#78847c;font-size:13px}
         id="searchOrders"
         placeholder="Search order ID, customer, phone or address..."
         aria-label="Search deliveries">
+      <select id="statusFilter" aria-label="Filter by delivery status" style="flex:1;min-width:180px">
+        <option value="">All Delivery Statuses</option>
+        <option value="Not Assigned">Not Assigned</option>
+        <option value="Assigned">Assigned</option>
+        <option value="Picked Up">Picked Up</option>
+        <option value="Out for Delivery">Out for Delivery</option>
+        <option value="Delivered">Delivered</option>
+        <option value="Delivery Failed">Delivery Failed</option>
+      </select>
       <button type="button" id="refreshButton">Refresh Orders</button>
+      <button type="button" id="exportDeliveriesButton">Export CSV</button>
     </div>
 
     <div id="deliveryList" aria-live="polite">Loading deliveries...</div>
@@ -547,7 +557,9 @@ function renderDeliveries() {
       delivery?.delivery_status
     ].join(" ").toLowerCase();
 
-    return searchable.includes(search);
+    const statusFilter = $("statusFilter").value;
+    const statusMatches = !statusFilter || getStatus(order.id) === statusFilter;
+    return searchable.includes(search) && statusMatches;
   });
 
   if (!filtered.length) {
@@ -847,6 +859,93 @@ function scheduleRefresh() {
 /* EVENTS */
 
 $("searchOrders").addEventListener("input", renderDeliveries);
+$("statusFilter").addEventListener("change", renderDeliveries);
+
+function csvSafe(value) {
+  let text = String(value ?? "");
+  if (/^[\\s]*[=+\\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function exportDeliveriesCSV() {
+  const search = $("searchOrders").value.trim().toLowerCase();
+  const selectedStatus = $("statusFilter").value;
+
+  const rows = orders.filter(order => {
+    const customer = getCustomer(order.customer_id);
+    const delivery = getDelivery(order.id);
+    const address = [
+      customer.address_line, customer.area, customer.city, customer.pincode
+    ].filter(Boolean).join(" ");
+    const searchable = [
+      order.id, order.status, order.payment_method, order.payment_status,
+      customer.full_name, customer.phone, address,
+      delivery?.delivery_person, delivery?.delivery_phone, delivery?.delivery_status
+    ].join(" ").toLowerCase();
+
+    return searchable.includes(search) &&
+      (!selectedStatus || getStatus(order.id) === selectedStatus);
+  });
+
+  if (!rows.length) {
+    showMessage("No delivery records match the current filters.", "error");
+    return;
+  }
+
+  const headers = [
+    "Order ID","Order Date","Customer Name","Customer Phone","Delivery Address",
+    "Order Status","Delivery Status","Delivery Person","Delivery Phone",
+    "Order Amount","Payment Method","Payment Status","Delivery Note",
+    "Assigned At","Out For Delivery At","Delivered At","Last Updated"
+  ];
+
+  const lines = [headers.map(csvSafe).join(",")];
+
+  rows.forEach(order => {
+    const customer = getCustomer(order.customer_id);
+    const delivery = getDelivery(order.id);
+    const address = [
+      customer.address_line, customer.area, customer.city, customer.pincode
+    ].filter(Boolean).join(", ");
+
+    lines.push([
+      order.id,
+      order.created_at ? new Date(order.created_at).toLocaleString("en-IN") : "",
+      customer.full_name || "",
+      customer.phone || "",
+      address,
+      order.status || "",
+      getStatus(order.id),
+      delivery?.delivery_person || "",
+      delivery?.delivery_phone || "",
+      order.total_amount,
+      isCODOrder(order) ? "Cash on Delivery" : order.payment_method || "",
+      order.payment_status || "pending",
+      delivery?.delivery_note || "",
+      delivery?.assigned_at || "",
+      delivery?.out_for_delivery_at || "",
+      delivery?.delivered_at || "",
+      delivery?.updated_at || ""
+    ].map(csvSafe).join(","));
+  });
+
+  const blob = new Blob(["\\uFEFF" + lines.join("\\r\\n")], {
+    type:"text/csv;charset=utf-8;"
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "man-mohan-dairy-deliveries-" +
+    new Date().toISOString().slice(0,10) + ".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+
+  showMessage(`Exported ${rows.length} delivery records.`);
+}
+
+$("exportDeliveriesButton").addEventListener("click", exportDeliveriesCSV);
 
 $("refreshButton").addEventListener("click", () => {
   clearMessage();
