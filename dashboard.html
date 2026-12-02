@@ -1108,6 +1108,14 @@ function printOrderInvoice(orderId) {
     ? addressParts.join(", ")
     : "Not provided";
 
+  const paymentMethod = String(order.payment_method || "cod").trim().toLowerCase();
+  const paymentMethodLabel = ["cod", "cash on delivery", "cash_on_delivery"].includes(paymentMethod)
+    ? "Cash on Delivery"
+    : (order.payment_method || "Other");
+  const paymentStatusLabel = String(order.payment_status || "pending").trim().toLowerCase() === "paid"
+    ? "Collected"
+    : "Pending";
+
   const itemRows = items.map(item => {
     const quantity = Number(item.quantity || 0);
     const unitPrice = Number(item.unit_price || 0);
@@ -1173,6 +1181,8 @@ function printOrderInvoice(orderId) {
           <p><b>Order ID:</b> #${escapeHTML(order.id)}</p>
           <p><b>Order Date:</b> ${escapeHTML(formatDate(order.created_at))}</p>
           <p><b>Order Status:</b> ${escapeHTML(order.status || "Pending")}</p>
+          <p><b>Payment Method:</b> ${escapeHTML(paymentMethodLabel)}</p>
+          <p><b>Payment Status:</b> ${escapeHTML(paymentStatusLabel)}</p>
         </div>
         <div class="detail">
           <p><b>Customer:</b> ${escapeHTML(customerName)}</p>
