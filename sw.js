@@ -18,8 +18,8 @@ self.addEventListener("push", event => {
   const title = payload.title || "Man Mohan Dairy";
   const options = {
     body: payload.body || "You have a new order update.",
-    icon: "/man-mohan-dairy/assets/icon-192.png",
-    badge: "/man-mohan-dairy/assets/icon-192.png",
+    icon: "/man-mohan-dairy/assets/icon.svg",
+    badge: "/man-mohan-dairy/assets/icon.svg",
     tag: payload.tag || "mmd-order-update",
     data: {
       url: payload.url || "/man-mohan-dairy/dashboard.html",
