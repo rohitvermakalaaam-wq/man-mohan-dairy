@@ -249,7 +249,7 @@ async function loadOrders() {
 
   const {data,error} = await db
     .from("orders")
-    .select("id,customer_id,total_amount,status,created_at,payment_method,payment_status")
+    .select("id,customer_id,total_amount,status,created_at,payment_method,payment_status,payment_collected_at")
     .order("created_at",{ascending:false})
     .limit(2000);
 
@@ -409,15 +409,19 @@ async function savePayment(orderId,button) {
   try {
     const {data,error} = await db
       .from("orders")
-      .update({ payment_status:newStatus })
+      .update({
+        payment_status:newStatus,
+        payment_collected_at:newStatus === "paid" ? new Date().toISOString() : null
+      })
       .eq("id",orderId)
-      .select("id,payment_status")
+      .select("id,payment_status,payment_collected_at")
       .single();
 
     if(error) throw error;
     if(!data) throw new Error("Payment record was not updated.");
 
     selectedOrder.payment_status = data.payment_status;
+    selectedOrder.payment_collected_at = data.payment_collected_at;
     renderPayments();
     showMessage("Payment status saved for Order #" + orderId + ".");
 
