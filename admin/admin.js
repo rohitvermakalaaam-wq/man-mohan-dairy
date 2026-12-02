@@ -546,6 +546,7 @@ async function loadDashboard() {
     updateSales();
     renderAnalytics();
     renderStockAlerts();
+    renderCodPaymentSummary();
 
     addOperationalCards();
 
@@ -556,6 +557,36 @@ async function loadDashboard() {
     console.error("Dashboard error:", error);
     showMessage("Dashboard error: " + error.message, true);
   }
+}
+
+// ---------------- COD PAYMENT SUMMARY ----------------
+
+function isCodOrder(order) {
+  const method = String(order.payment_method || "cod")
+    .trim().toLowerCase().replace(/[ _-]+/g, "");
+  return method === "cod" || method === "cashondelivery";
+}
+
+function renderCodPaymentSummary() {
+  const activeCodOrders = orders.filter(order =>
+    isCodOrder(order) &&
+    String(order.status || "").toLowerCase() !== "cancelled"
+  );
+
+  const pendingAmount = activeCodOrders
+    .filter(order => {
+      const paymentStatus = String(order.payment_status || "pending").toLowerCase();
+      return paymentStatus === "pending";
+    })
+    .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+
+  const collectedAmount = activeCodOrders
+    .filter(order => String(order.payment_status || "").toLowerCase() === "paid")
+    .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+
+  if ($("pendingCodAmount")) $("pendingCodAmount").textContent = money(pendingAmount);
+  if ($("collectedCodAmount")) $("collectedCodAmount").textContent = money(collectedAmount);
+  if ($("codOrderCount")) $("codOrderCount").textContent = activeCodOrders.length.toLocaleString("en-IN");
 }
 
 // ---------------- PRODUCTS ----------------
