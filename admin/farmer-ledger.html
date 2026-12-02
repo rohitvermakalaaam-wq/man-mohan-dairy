@@ -37,6 +37,12 @@ th{background:#f0f5f1}
 .muted{font-size:13px;color:#6b786f}
 .positive{color:#176335!important}
 .negative{color:#a12b23!important}
+.daily-summary td{
+  background:#f0f5f1;
+  font-weight:bold;
+  color:#174b35;
+  border-top:1px solid #ccd8cf;
+}
 #loginBox{max-width:420px;margin:60px auto}
 @media(max-width:500px){
  header{padding:16px}
@@ -503,10 +509,39 @@ function renderLedger() {
     </tr>
   `;
 
-  const transactionRows = periodEntries.map(entry => {
+  const transactionRows = [];
+  let dayEntries = [];
+  let activeDate = null;
+
+  function appendDaySummary(date,dayRows) {
+    if(!dayRows.length) return;
+
+    const dayLitres = dayRows.reduce((sum,e) => sum + e.litres,0);
+    const dayMilk = dayRows.reduce((sum,e) => sum + e.milkValue,0);
+    const dayPaid = dayRows.reduce((sum,e) => sum + e.payment,0);
+
+    transactionRows.push(`
+      <tr class="daily-summary">
+        <td colspan="2">${escapeHTML(date)} · Daily Total</td>
+        <td>${dayLitres.toFixed(2)} L</td>
+        <td>${money(dayMilk)}</td>
+        <td>${money(dayPaid)}</td>
+        <td>${money(runningBalance)}</td>
+      </tr>
+    `);
+  }
+
+  periodEntries.forEach(entry => {
+    if(activeDate !== null && entry.date !== activeDate) {
+      appendDaySummary(activeDate,dayEntries);
+      dayEntries = [];
+    }
+
+    activeDate = entry.date;
+    dayEntries.push(entry);
     runningBalance += entry.milkValue - entry.payment;
 
-    return `
+    transactionRows.push(`
       <tr>
         <td>${escapeHTML(entry.date)}</td>
         <td>${escapeHTML(entry.description)}</td>
@@ -515,8 +550,10 @@ function renderLedger() {
         <td>${entry.payment ? money(entry.payment) : "—"}</td>
         <td>${money(runningBalance)}</td>
       </tr>
-    `;
-  }).join("");
+    `);
+  });
+
+  if(activeDate !== null) appendDaySummary(activeDate,dayEntries);
 
   const closingRow = `
     <tr>
