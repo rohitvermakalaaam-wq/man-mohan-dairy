@@ -167,6 +167,8 @@ th{background:#f0f5f1}
 
       <div class="toolbar">
         <button type="button" id="filterButton">Apply Filters</button>
+        <button type="button" class="secondary" id="thisMonthButton">This Month</button>
+        <button type="button" class="secondary" id="financialYearButton">Current Financial Year</button>
         <button type="button" class="secondary" id="clearFilterButton">Clear Filters</button>
         <button type="button" class="secondary" id="exportButton">Export CSV</button>
         <button type="button" class="secondary" id="printButton">Print Report</button>
@@ -591,6 +593,33 @@ function printReport() {
   window.print();
 }
 
+function setThisMonthFilter() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const first = new Date(year, month, 1);
+  const last = new Date(year, month + 1, 0);
+  const format = date => [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")
+  ].join("-");
+
+  $("fromDate").value = format(first);
+  $("toDate").value = format(last);
+  applyFilters();
+}
+
+function setCurrentFinancialYearFilter() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const startYear = today.getMonth() >= 3 ? year : year - 1;
+
+  $("fromDate").value = startYear + "-04-01";
+  $("toDate").value = (startYear + 1) + "-03-31";
+  applyFilters();
+}
+
 $("filterButton").addEventListener("click", applyFilters);
 
 $("clearFilterButton").addEventListener("click", () => {
@@ -600,6 +629,8 @@ $("clearFilterButton").addEventListener("click", () => {
   applyFilters();
 });
 
+$("thisMonthButton").addEventListener("click", setThisMonthFilter);
+$("financialYearButton").addEventListener("click", setCurrentFinancialYearFilter);
 $("exportButton").addEventListener("click", exportCSV);
 $("printButton").addEventListener("click", printReport);
 
