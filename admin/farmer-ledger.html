@@ -634,12 +634,14 @@ async function loadLedger() {
     payments = paymentData;
 
     renderLedger();
+    return true;
 
   } catch(error) {
     showNotice(
       "Ledger could not be loaded: " + error.message,
       "error"
     );
+    return false;
   } finally {
     $("viewButton").disabled = false;
     $("viewButton").textContent = "View Ledger";
@@ -659,8 +661,10 @@ async function syncFarmerPayments() {
   button.textContent = "Syncing...";
 
   try {
-    await loadLedger();
-    showNotice("Latest milk collections and farmer payments are now synced.");
+    const synced = await loadLedger();
+    if(synced) {
+      showNotice("Latest milk collections and farmer payments are now synced.");
+    }
   } finally {
     button.disabled = false;
     button.textContent = "Sync Latest Payments";
