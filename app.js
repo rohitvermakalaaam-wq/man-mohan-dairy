@@ -854,6 +854,15 @@ async function placeOrder(button) {
 document.getElementById("checkoutBtn")
   .addEventListener("click", startCheckout);
 
+modal.addEventListener("change", e => {
+  if (e.target.name !== "checkoutPaymentMethod") return;
+  const button = modal.querySelector("[data-place-order]");
+  if (!button) return;
+  button.textContent = e.target.value === "online"
+    ? "Continue to Secure Payment"
+    : "Place COD Order · " + money(getCartTotal(getCartEntries()));
+});
+
 modal.addEventListener("click", e => {
   if (e.target.closest("[data-modal-close]")) {
     closeModal();
