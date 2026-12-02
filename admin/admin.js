@@ -644,6 +644,71 @@ function renderDailyCodCollection() {
   `).join("");
 }
 
+
+function csvCell(value) {
+  const text = String(value ?? "");
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function exportDailyCodCollectionCsv() {
+  const cutoff = new Date();
+  cutoff.setHours(0, 0, 0, 0);
+  cutoff.setDate(cutoff.getDate() - 6);
+
+  const paidCod = orders.filter(order =>
+    isCodOrder(order) &&
+    String(order.status || "").toLowerCase() !== "cancelled" &&
+    String(order.payment_status || "").toLowerCase() === "paid"
+  );
+
+  const recent = paidCod
+    .filter(order => {
+      if (!order.payment_collected_at) return false;
+      const collectedAt = new Date(order.payment_collected_at);
+      return !Number.isNaN(collectedAt.getTime()) && collectedAt >= cutoff;
+    })
+    .sort((a, b) =>
+      new Date(a.payment_collected_at) - new Date(b.payment_collected_at)
+    );
+
+  const rows = [
+    ["Collection Date", "Collection Time", "Order ID", "Order Status", "Payment Method", "Amount (INR)"],
+    ...recent.map(order => {
+      const collectedAt = new Date(order.payment_collected_at);
+      return [
+        getLocalDateString(collectedAt),
+        collectedAt.toLocaleTimeString("en-IN"),
+        order.id,
+        order.status || "",
+        order.payment_method || "Cash on Delivery",
+        Number(order.total_amount || 0).toFixed(2)
+      ];
+    })
+  ];
+
+  const undated = paidCod.filter(order => !order.payment_collected_at);
+  rows.push([]);
+  rows.push(["Previously Collected — Date Not Recorded", "Order Count", "Amount (INR)"]);
+  rows.push(["Historical collected COD orders", undated.length,
+    undated.reduce((sum, order) => sum + Number(order.total_amount || 0), 0).toFixed(2)]);
+
+  const csv = "\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "man-mohan-dairy-cod-collection-" + getLocalDateString() + ".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+const exportDailyCodCsvButton = $("exportDailyCodCsvButton");
+if (exportDailyCodCsvButton) {
+  exportDailyCodCsvButton.addEventListener("click", exportDailyCodCollectionCsv);
+}
+
 // ---------------- PRODUCTS ----------------
 
 function renderProducts() {
