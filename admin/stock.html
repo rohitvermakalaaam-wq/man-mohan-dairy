@@ -650,35 +650,25 @@ $("addStockForm").addEventListener("submit",async event => {
   button.textContent = "Adding...";
 
   try {
-    // Fetch the latest database quantity before adjusting it.
-    const {data:latest,error:fetchError} = await db
-      .from("products")
-      .select("id,name,price,unit,is_available,stock_quantity,low_stock_threshold,track_stock")
-      .eq("id",product.id)
-      .single();
-
-    if (fetchError) throw fetchError;
-
-    if (isMilkProduct(latest)) {
-      throw new Error("Fresh Milk must be managed from Milk Stock Management.");
-    }
-
-    const currentQuantity = Number(latest.stock_quantity || 0);
-    const newQuantity = currentQuantity + amount;
-
-    await updateStock(
-      latest,
-      newQuantity,
-      Number(latest.low_stock_threshold || 0),
-      true,
-      latest.is_available,
-      note
+    // The database function locks the product row and increments stock atomically.
+    const {data,error} = await db.rpc(
+      "admin_add_product_stock_with_note",
+      {
+        p_product_id:product.id,
+        p_quantity:amount,
+        p_note:note
+      }
     );
+
+    if (error) throw error;
+    if (!data || data.success !== true) {
+      throw new Error(data?.message || "Stock addition failed.");
+    }
 
     $("addStockForm").reset();
 
     showMessage(
-      `Stock added successfully. New quantity: ${newQuantity}.`
+      `Stock added successfully. New quantity: ${Number(data.new_stock)}.`
     );
 
     await loadProducts();
