@@ -155,8 +155,8 @@
     </div>
 
     <p class="muted">
-      Payment records are updated manually by an authorised admin.
-      This page does not collect or process online payments.
+      COD collection register: mark cash as Collected only after the order is Delivered and the amount has actually been received.
+      Non-COD payment records are read-only here. This page does not collect or process online payments.
     </p>
   </section>
 </main>
@@ -259,11 +259,17 @@ async function loadOrders() {
   renderPayments();
 }
 
-function updateSummary() {
-  const paid = allOrders.filter(isPaid);
-  const pending = allOrders.filter(order => !isPaid(order));
+function isCODOrder(order) {
+  return normaliseMethod(order.payment_method) === "cod";
+}
 
-  $("totalOrders").textContent = allOrders.length;
+function updateSummary() {
+  // This page is the COD collection register. Other payment methods remain read-only.
+  const codOrders = allOrders.filter(isCODOrder);
+  const paid = codOrders.filter(isPaid);
+  const pending = codOrders.filter(order => !isPaid(order));
+
+  $("totalOrders").textContent = codOrders.length;
   $("paidOrders").textContent = paid.length;
 
   $("receivedAmount").textContent = money(
@@ -331,14 +337,16 @@ function renderPayments() {
         <td>${escapeHTML(methodLabel(method))}</td>
         <td>
           <div class="actions">
-            <select data-status="${escapeHTML(order.id)}" aria-label="Payment status">
+            <select data-status="${escapeHTML(order.id)}" aria-label="COD collection status"
+              ${method !== "cod" || status === "paid" ? "disabled" : ""}>
               <option value="pending" ${status === "pending" ? "selected" : ""}>Pending</option>
-              <option value="paid" ${status === "paid" ? "selected" : ""}>Paid</option>
+              <option value="paid" ${status === "paid" ? "selected" : ""}>Collected</option>
             </select>
 
-            <span class="muted">${escapeHTML(methodLabel(method))}</span>
+            <span class="muted">${method === "cod" ? (status === "paid" ? "Collected" : "COD collection") : "Read only"}</span>
 
-            <button type="button" data-save="${escapeHTML(order.id)}">Save</button>
+            <button type="button" data-save="${escapeHTML(order.id)}"
+              ${method !== "cod" || status === "paid" ? "disabled" : ""}>Save</button>
           </div>
         </td>
       </tr>
@@ -366,6 +374,18 @@ async function savePayment(orderId,button) {
     order => String(order.id) === String(orderId)
   );
   if(!selectedOrder) return;
+
+  if(!isCODOrder(selectedOrder)) {
+    showMessage("Only Cash on Delivery collections can be updated here. Other payment methods are read-only.", "error");
+    renderPayments();
+    return;
+  }
+
+  if(isPaid(selectedOrder)) {
+    showMessage("This COD payment is already recorded as collected. It cannot be changed here.", "error");
+    renderPayments();
+    return;
+  }
 
   if(newStatus === "paid" && String(selectedOrder.status || "").toLowerCase() !== "delivered") {
     showMessage("Mark payment as Paid only after the order is Delivered.","error");
