@@ -165,9 +165,20 @@ th{background:#f0f5f1}
             <option value="">All Farmers</option>
           </select>
         </div>
+        <div>
+          <label for="historyFromDate">From Date</label>
+          <input type="date" id="historyFromDate">
+        </div>
+        <div>
+          <label for="historyToDate">To Date</label>
+          <input type="date" id="historyToDate">
+        </div>
       </div>
 
       <div class="toolbar">
+        <button type="button" class="secondary" id="thisMonthHistoryButton">This Month</button>
+        <button type="button" class="secondary" id="financialYearHistoryButton">Current Financial Year</button>
+        <button type="button" class="secondary" id="clearHistoryDatesButton">All Dates</button>
         <button type="button" class="secondary" id="refreshButton">
           Refresh Payment Data
         </button>
@@ -509,12 +520,44 @@ function updateFarmerBalance() {
 
 function getFilteredPayments() {
   const selected = $("historyFarmer").value;
+  const from = $("historyFromDate").value;
+  const to = $("historyToDate").value;
 
-  if (!selected) return paymentRecords;
+  return paymentRecords.filter(record => {
+    if (selected && farmerKey(record) !== selected) return false;
+    const date = String(record.payment_date || "").slice(0,10);
+    if (from && date < from) return false;
+    if (to && date > to) return false;
+    return true;
+  });
+}
 
-  return paymentRecords.filter(record =>
-    farmerKey(record) === selected
-  );
+function applyHistoryDateRange(from,to) {
+  $("historyFromDate").value = from;
+  $("historyToDate").value = to;
+  renderHistory();
+}
+
+function setThisMonthHistory() {
+  const today = new Date();
+  const first = new Date(today.getFullYear(),today.getMonth(),1);
+  const last = new Date(today.getFullYear(),today.getMonth()+1,0);
+  applyHistoryDateRange(localDateFromDate(first),localDateFromDate(last));
+}
+
+function localDateFromDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth()+1).padStart(2,"0");
+  const day = String(date.getDate()).padStart(2,"0");
+  return year + "-" + month + "-" + day;
+}
+
+function setFinancialYearHistory() {
+  const today = new Date();
+  const startYear = today.getMonth() >= 3
+    ? today.getFullYear()
+    : today.getFullYear()-1;
+  applyHistoryDateRange(startYear+"-04-01",(startYear+1)+"-03-31");
 }
 
 function renderHistory() {
@@ -881,6 +924,13 @@ $("paymentForm").addEventListener("submit", async event => {
 
 $("farmerSelect").addEventListener("change", updateFarmerBalance);
 $("historyFarmer").addEventListener("change", renderHistory);
+$("historyFromDate").addEventListener("change",renderHistory);
+$("historyToDate").addEventListener("change",renderHistory);
+$("thisMonthHistoryButton").addEventListener("click",setThisMonthHistory);
+$("financialYearHistoryButton").addEventListener("click",setFinancialYearHistory);
+$("clearHistoryDatesButton").addEventListener("click",()=>{
+  applyHistoryDateRange("","");
+});
 $("exportButton").addEventListener("click", exportPaymentCSV);
 $("refreshButton").addEventListener("click", async () => {
   const button = $("refreshButton");
