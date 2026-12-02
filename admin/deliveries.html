@@ -191,12 +191,17 @@ footer{text-align:center;padding:25px;color:#78847c;font-size:13px}
         <div class="muted">Not Assigned</div>
         <div class="stats-number" id="unassignedCount">—</div>
       </div>
+      <div class="order-card">
+        <div class="muted">COD Collection Pending</div>
+        <div class="stats-number" id="codPendingCount">—</div>
+        <div class="muted" id="codPendingAmount">₹0.00</div>
+      </div>
     </div>
   </section>
 
   <section class="card">
     <h3>Manage Deliveries</h3>
-    <p class="muted">Assign delivery persons and update order delivery progress.</p>
+    <p class="muted">Assign delivery persons, update delivery progress and see COD collections due after delivery. Record actual cash collection from Payment Tracking.</p>
 
     <div class="search-row">
       <input
@@ -302,7 +307,16 @@ function getStatus(orderId) {
 }
 
 function isCancelled(order) {
-  return order.status === "Cancelled";
+  return String(order.status || "").toLowerCase() === "cancelled";
+}
+
+function isCODOrder(order) {
+  const method = String(order.payment_method || "cod").trim().toLowerCase();
+  return ["cod", "cash on delivery", "cash_on_delivery"].includes(method);
+}
+
+function isPaymentPaid(order) {
+  return String(order.payment_status || "pending").trim().toLowerCase() === "paid";
 }
 
 function statusClass(status) {
@@ -407,7 +421,7 @@ async function loadDeliveries() {
     const orderData = await fetchAllRows(() =>
       db
         .from("orders")
-        .select("id,customer_id,total_amount,status,created_at,delivery_instructions")
+        .select("id,customer_id,total_amount,status,created_at,delivery_instructions,payment_method,payment_status")
         .order("created_at", { ascending:false })
         .order("id", { ascending:false })
     );
@@ -480,7 +494,12 @@ function updateOverview() {
     order => !isCancelled(order) && getStatus(order.id) === "Not Assigned"
   ).length;
 
-  const cancelled = orders.filter(isCancelled).length;
+  const codPending = orders.filter(order =>
+    !isCancelled(order) &&
+    isCODOrder(order) &&
+    getStatus(order.id) === "Delivered" &&
+    !isPaymentPaid(order)
+  );
 
   const active = orders.filter(order =>
     !isCancelled(order) &&
@@ -491,6 +510,10 @@ function updateOverview() {
   $("activeCount").textContent = active;
   $("deliveredCount").textContent = delivered;
   $("unassignedCount").textContent = unassigned;
+  $("codPendingCount").textContent = codPending.length;
+  $("codPendingAmount").textContent = money(
+    codPending.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
+  );
 }
 
 /* RENDER DELIVERY CARDS */
@@ -514,6 +537,8 @@ function renderDeliveries() {
     const searchable = [
       order.id,
       order.status,
+      order.payment_method,
+      order.payment_status,
       customer.full_name,
       customer.phone,
       address,
@@ -540,6 +565,15 @@ function renderDeliveries() {
     const status = delivery?.delivery_status || "Not Assigned";
     const cancelled = isCancelled(order);
     const saving = savingOrders.has(String(order.id));
+    const codOrder = isCODOrder(order);
+    const paymentPaid = isPaymentPaid(order);
+    const codCollectionLabel = !codOrder
+      ? "Not COD"
+      : paymentPaid
+        ? "Collected"
+        : status === "Delivered"
+          ? "Collect COD now"
+          : "Due after delivery";
 
     const address = [
       customer.address_line,
@@ -595,6 +629,16 @@ function renderDeliveries() {
         <p><strong>Delivery Status:</strong>
           <span class="status ${statusClass(status)}">
             ${esc(status)}
+          </span>
+        </p>
+
+        <p><strong>Payment Method:</strong>
+          ${esc(codOrder ? "Cash on Delivery" : (order.payment_method || "Other"))}
+        </p>
+
+        <p><strong>Payment Status:</strong>
+          <span class="status ${paymentPaid ? "delivered" : ""}">
+            ${esc(codCollectionLabel)}
           </span>
         </p>
 
