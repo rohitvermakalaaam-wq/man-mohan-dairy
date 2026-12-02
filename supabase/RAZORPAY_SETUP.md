@@ -1,30 +1,45 @@
-# Razorpay payment backend (preparation)
+# Razorpay payment backend — deployment checklist
 
-The customer website is hosted on GitHub Pages. Razorpay secrets must never be placed in browser JavaScript or committed to this repository.
+The customer website is hosted at https://rohitvermakalaaam-wq.github.io/man-mohan-dairy/.
+Razorpay secrets must never be placed in browser JavaScript or committed to this repository.
 
 ## Source files
 - Edge Function: `supabase/functions/razorpay-payments/index.ts`
 - Database migration: `supabase/migrations/20261201000100_razorpay_payment_attempts.sql`
 
+## Database status
+The owner has confirmed that the payment-attempt migration ran successfully in the Supabase SQL Editor on 2026-12-02. It creates the server-only `payment_attempts` table and the restricted `mark_razorpay_order_paid` RPC.
+
 ## What the backend does
 - Requires a valid signed-in Supabase customer.
-- Loads the order from the database and uses its database total.
+- Loads the customer's own order and uses the database total.
 - Saves one Razorpay order attempt per store order in a server-only table.
 - Reuses the saved Razorpay order ID for retries.
 - Verifies the signature using the order ID saved by the server (not the browser-supplied ID).
 - Fetches the Razorpay order and payment, checks order ownership metadata, amount, currency and captured status.
 - Calls a database function that atomically marks the payment attempt and store order as paid.
+- Restricts browser CORS to the GitHub Pages origin for this website.
 
-The payment_attempts table has RLS enabled and no browser policies. Only the Edge Function's server-side service credentials can access it.
+## Deployment (not yet completed)
+1. An authorised adult/guardian who manages the business must create or access the Razorpay account and obtain **Test Mode** API credentials. Never paste the Key Secret into chat or GitHub.
+2. In Supabase Dashboard, open **Project Settings / Edge Functions / Secrets** (menu wording may vary) and add:
+   - `RAZORPAY_KEY_ID`
+   - `RAZORPAY_KEY_SECRET`
+3. Deploy this function from a trusted computer with the Supabase CLI linked to this project:
+   ```sh
+   supabase functions deploy razorpay-payments
+   ```
+   Or use the Supabase Dashboard Edge Functions editor/deployment flow if available for the project.
+4. Confirm the deployed function responds to an authenticated request and that secrets are available server-side.
 
-## Not live yet
-This is source-code preparation only. The SQL migration has NOT been run and the Edge Function has NOT been deployed. Online Payment must remain disabled until an authorised business owner/parent or guardian completes merchant onboarding and the test integration has been validated.
+## Important: checkout is deliberately not enabled yet
+The existing customer order RPC creates **Cash on Delivery** orders. This Edge Function currently creates/verifies a Razorpay payment for an existing order; it does not yet create a new Online-payment order atomically with the store's existing stock deduction and order-item logic.
 
-## Setup after authorised merchant onboarding
-1. Review and run the SQL migration in the Supabase SQL Editor.
-2. In Supabase Edge Function Secrets, set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` using Test Mode credentials first. Supabase injects its own URL and server-side secret-key environment variables.
-3. Deploy with Supabase CLI: `supabase functions deploy razorpay-payments`.
-4. Connect the customer checkout to the deployed function and Razorpay Checkout. Do not enable the Online Payment radio until this is complete.
-5. Test success, failure, cancellation, duplicate callbacks and order ownership using Test Mode only.
+Therefore:
+- Keep Online Payment disabled in `app.js`.
+- Do not create a COD order first and then launch Razorpay as a workaround; a cancelled/failed payment could leave an unintended COD order.
+- Before enabling Online Payment, implement a dedicated server-side order-creation path that preserves the current price validation, stock locking/deduction, milk-stock trigger behavior, and rollback guarantees.
+- Test success, failure, cancellation, duplicate callbacks, and ownership checks with Test Mode only.
+- Keep COD working throughout.
 
-Never expose the Razorpay Key Secret or Supabase secret/service-role key in GitHub, HTML, or browser JavaScript.
+Never expose the Razorpay Key Secret or Supabase secret/service-role key in HTML, browser JavaScript, or GitHub. Never mark an order Paid based only on a browser callback; the server must verify the captured payment.
