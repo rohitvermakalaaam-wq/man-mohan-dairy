@@ -171,10 +171,12 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
             <th>Date</th>
             <th>Total</th>
             <th>Status</th>
+            <th>Payment</th>
+            <th>Payment Status</th>
           </tr>
         </thead>
         <tbody id="ordersList">
-          <tr><td colspan="4" class="empty">Loading orders...</td></tr>
+          <tr><td colspan="6" class="empty">Loading orders...</td></tr>
         </tbody>
       </table>
     </div>
@@ -594,13 +596,13 @@ el("markAllReadButton").addEventListener("click", async () => {
 async function loadOrders() {
   const { data, error } = await db
     .from("orders")
-    .select("id,total_amount,status,created_at,delivery_instructions")
+    .select("id,total_amount,status,created_at,delivery_instructions,payment_method,payment_status")
     .eq("customer_id", currentUser.id)
     .order("created_at", { ascending: false });
 
   if (error) {
     el("ordersList").innerHTML =
-      `<tr><td colspan="4" class="error">${escapeHTML(error.message)}</td></tr>`;
+      `<tr><td colspan="6" class="error">${escapeHTML(error.message)}</td></tr>`;
     el("orderTracking").innerHTML =
       `<p class="error">${escapeHTML(error.message)}</p>`;
     el("invoiceHistory").innerHTML =
@@ -612,7 +614,7 @@ async function loadOrders() {
 
   if (!currentOrders.length) {
     el("ordersList").innerHTML =
-      '<tr><td colspan="4" class="empty">No orders found.</td></tr>';
+      '<tr><td colspan="6" class="empty">No orders found.</td></tr>';
   } else {
     el("ordersList").innerHTML = currentOrders.map(order => `
       <tr>
@@ -620,6 +622,8 @@ async function loadOrders() {
         <td>${formatDate(order.created_at)}</td>
         <td>${money(order.total_amount)}</td>
         <td><span class="status">${escapeHTML(order.status || "Pending")}</span></td>
+        <td>${escapeHTML(String(order.payment_method || "COD").toUpperCase() === "COD" ? "Cash on Delivery" : (order.payment_method || "Other"))}</td>
+        <td><span class="status">${escapeHTML(String(order.payment_status || "Pending").toLowerCase() === "paid" ? "Collected" : "Pending")}</span></td>
       </tr>
     `).join("");
   }
@@ -790,6 +794,14 @@ function renderOrderTracking() {
           <span class="status">${escapeHTML(deliveryStatus)}</span>
         </p>
 
+        <p>Payment Method:
+          <span class="status">${escapeHTML(String(order.payment_method || "COD").toUpperCase() === "COD" ? "Cash on Delivery" : (order.payment_method || "Other"))}</span>
+        </p>
+
+        <p>Payment Status:
+          <span class="status">${escapeHTML(String(order.payment_status || "Pending").toLowerCase() === "paid" ? "Collected" : "Pending")}</span>
+        </p>
+
         ${isCancelled ? `
           <div class="error">This order has been cancelled.</div>
         ` : isFailed ? `
@@ -882,6 +894,8 @@ async function loadOrderHistory(orders) {
         </p>
 
         <p>Total: <strong>${money(order.total_amount)}</strong></p>
+        <p>Payment: <strong>${escapeHTML(String(order.payment_method || "COD").toUpperCase() === "COD" ? "Cash on Delivery" : (order.payment_method || "Other"))}</strong></p>
+        <p>Payment Status: <span class="status">${escapeHTML(String(order.payment_status || "Pending").toLowerCase() === "paid" ? "Collected" : "Pending")}</span></p>
 
         <p class="muted">
           ${items.length ? items.length + " item(s)" : "Item details unavailable"}
@@ -985,6 +999,8 @@ function viewOrderDetails(orderId) {
         <span class="status">${escapeHTML(order.status || "Pending")}</span>
       </p>
       <p><b>Total:</b> ${money(order.total_amount)}</p>
+      <p><b>Payment Method:</b> ${escapeHTML(String(order.payment_method || "COD").toUpperCase() === "COD" ? "Cash on Delivery" : (order.payment_method || "Other"))}</p>
+      <p><b>Payment Status:</b> ${escapeHTML(String(order.payment_status || "Pending").toLowerCase() === "paid" ? "Collected" : "Pending")}</p>
     </div>
 
     <h3>Products</h3>
