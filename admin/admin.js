@@ -547,6 +547,7 @@ async function loadDashboard() {
     renderAnalytics();
     renderStockAlerts();
     renderCodPaymentSummary();
+    renderDailyCodCollection();
 
     addOperationalCards();
 
@@ -587,6 +588,60 @@ function renderCodPaymentSummary() {
   if ($("pendingCodAmount")) $("pendingCodAmount").textContent = money(pendingAmount);
   if ($("collectedCodAmount")) $("collectedCodAmount").textContent = money(collectedAmount);
   if ($("codOrderCount")) $("codOrderCount").textContent = activeCodOrders.length.toLocaleString("en-IN");
+}
+
+function renderDailyCodCollection() {
+  const rowsElement = $("dailyCodCollectionRows");
+  if (!rowsElement) return;
+
+  const paidCod = orders.filter(order =>
+    isCodOrder(order) &&
+    String(order.status || "").toLowerCase() !== "cancelled" &&
+    String(order.payment_status || "").toLowerCase() === "paid"
+  );
+
+  const dated = paidCod.filter(order => order.payment_collected_at);
+  const undated = paidCod.filter(order => !order.payment_collected_at);
+  const undatedTotal = undated.reduce(
+    (sum, order) => sum + Number(order.total_amount || 0), 0
+  );
+
+  if ($("undatedCodAmount")) $("undatedCodAmount").textContent = money(undatedTotal);
+  if ($("undatedCodCount")) {
+    $("undatedCodCount").textContent =
+      undated.length.toLocaleString("en-IN") + " older collected order(s) without a recorded collection date";
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = [];
+
+  for (let offset = 6; offset >= 0; offset--) {
+    const day = new Date(today);
+    day.setDate(today.getDate() - offset);
+    const key = getLocalDateString(day);
+    const dayOrders = dated.filter(order =>
+      getLocalDateString(new Date(order.payment_collected_at)) === key
+    );
+    days.push({
+      key,
+      label: day.toLocaleDateString("en-IN", {
+        day: "2-digit", month: "short", year: "numeric"
+      }),
+      count: dayOrders.length,
+      amount: dayOrders.reduce(
+        (sum, order) => sum + Number(order.total_amount || 0), 0
+      )
+    });
+  }
+
+  rowsElement.innerHTML = days.map(day => `
+    <tr>
+      <td>${escapeHTML(day.label)}</td>
+      <td>${day.count.toLocaleString("en-IN")}</td>
+      <td><strong>${money(day.amount)}</strong></td>
+    </tr>
+  `).join("");
 }
 
 // ---------------- PRODUCTS ----------------
