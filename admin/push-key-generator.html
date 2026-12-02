@@ -32,6 +32,17 @@ small{color:#68766d}.status{margin-top:12px;font-weight:700}
 <div class="field"><label for="privateKey">Private Key (SECRET — Supabase server secret only)</label><textarea id="privateKey" readonly></textarea><button class="copy" data-copy="privateKey" type="button">Copy Private Key</button></div>
 <p><small>Do not regenerate after subscribing devices unless you are intentionally rotating keys. A new key pair will invalidate subscriptions created with the old public key.</small></p>
 </section>
+<section class="card">
+<h2>Database Webhook Secret</h2>
+<p>This is a separate random secret used to protect the server endpoint that receives new-notification events. It is not your VAPID key.</p>
+<div class="warning"><strong>Keep this secret private.</strong> Add the same value to the Supabase Edge Function secret and the Database Webhook request header. Do not send it in chat.</div>
+<p><button id="generateWebhookSecret" type="button">Generate Webhook Secret</button></p>
+<div class="field" id="webhookSecretArea" hidden>
+<label for="webhookSecret">Webhook Secret</label>
+<textarea id="webhookSecret" readonly></textarea>
+<button class="copy" data-copy="webhookSecret" type="button">Copy Webhook Secret</button>
+</div>
+</section>
 </main>
 <script>
 "use strict";
@@ -64,6 +75,11 @@ document.getElementById("generate").addEventListener("click", async () => {
   } finally {
     button.disabled = false;
   }
+});
+document.getElementById("generateWebhookSecret").addEventListener("click", () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  document.getElementById("webhookSecret").value = toBase64Url(bytes);
+  document.getElementById("webhookSecretArea").hidden = false;
 });
 document.querySelectorAll("[data-copy]").forEach(button => button.addEventListener("click", async () => {
   const field = document.getElementById(button.dataset.copy);
