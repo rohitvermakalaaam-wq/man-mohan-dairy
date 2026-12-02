@@ -549,6 +549,7 @@ async function loadDashboard() {
     renderCodPaymentSummary();
     renderDailyCodCollection();
     renderMonthlyCodCollection();
+    renderAnnualCodCollection();
 
     addOperationalCards();
 
@@ -717,6 +718,81 @@ if (exportMonthlyCodCsvButton) {
   exportMonthlyCodCsvButton.addEventListener("click", exportMonthlyCodCollectionCsv);
 }
 
+
+function getAnnualCodCollectionData() {
+  const paidDatedCod = orders.filter(order =>
+    isCodOrder(order) &&
+    String(order.status || "").toLowerCase() !== "cancelled" &&
+    String(order.payment_status || "").toLowerCase() === "paid" &&
+    order.payment_collected_at &&
+    !Number.isNaN(new Date(order.payment_collected_at).getTime())
+  );
+
+  const now = new Date();
+  const currentFinancialYearStart = now.getMonth() >= 3
+    ? now.getFullYear()
+    : now.getFullYear() - 1;
+  const years = [];
+
+  for (let offset = 4; offset >= 0; offset--) {
+    const startYear = currentFinancialYearStart - offset;
+    const start = new Date(startYear, 3, 1);
+    const end = new Date(startYear + 1, 3, 1);
+    const yearOrders = paidDatedCod.filter(order => {
+      const collectedAt = new Date(order.payment_collected_at);
+      return collectedAt >= start && collectedAt < end;
+    });
+
+    years.push({
+      key: String(startYear),
+      label: startYear + "-" + String(startYear + 1).slice(-2),
+      count: yearOrders.length,
+      amount: yearOrders.reduce((sum, order) =>
+        sum + Number(order.total_amount || 0), 0
+      )
+    });
+  }
+
+  return years;
+}
+
+function renderAnnualCodCollection() {
+  const rowsElement = $("annualCodCollectionRows");
+  if (!rowsElement) return;
+
+  const years = getAnnualCodCollectionData();
+  rowsElement.innerHTML = years.map(year => `
+    <tr>
+      <td>${escapeHTML(year.label)}</td>
+      <td>${year.count.toLocaleString("en-IN")}</td>
+      <td><strong>${money(year.amount)}</strong></td>
+    </tr>
+  `).join("");
+}
+
+function exportAnnualCodCollectionCsv() {
+  const years = getAnnualCodCollectionData();
+  const rows = [
+    ["Financial Year", "Collected Orders", "Amount Collected (INR)"],
+    ...years.map(year => [year.label, year.count, year.amount.toFixed(2)])
+  ];
+
+  const csv = "\\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\\r\\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "man-mohan-dairy-annual-cod-collection-" + getLocalDateString() + ".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+const exportAnnualCodCsvButton = $("exportAnnualCodCsvButton");
+if (exportAnnualCodCsvButton) {
+  exportAnnualCodCsvButton.addEventListener("click", exportAnnualCodCollectionCsv);
+}
 
 function csvCell(value) {
   const text = String(value ?? "");
