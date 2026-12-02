@@ -151,6 +151,8 @@ let orders=[];
 let customerMap={};
 let itemMap={};
 let busyOrders=new Set();
+let ordersChannel=null;
+let realtimeRefreshTimer=null;
 
 function escapeHTML(value){
  return String(value??"").replace(/[&<>"']/g,c=>({
@@ -503,6 +505,45 @@ function resetFilters(){
  showMessage("Filters cleared.","success");
 }
 
+// Keep the admin order list synchronized with customer checkouts and status changes.
+function scheduleRealtimeRefresh(){
+ if(realtimeRefreshTimer)clearTimeout(realtimeRefreshTimer);
+ realtimeRefreshTimer=setTimeout(async()=>{
+  realtimeRefreshTimer=null;
+  try{
+   await loadOrders();
+   renderStats();
+   renderOrders();
+   showMessage("Orders synced automatically.","success");
+  }catch(error){
+   console.error("Realtime order refresh failed:",error);
+   showMessage("Live update received, but orders could not refresh. Use Refresh to retry.");
+  }
+ },700);
+}
+
+function startOrdersRealtime(){
+ if(ordersChannel){
+  db.removeChannel(ordersChannel);
+  ordersChannel=null;
+ }
+
+ ordersChannel=db.channel("admin-order-management")
+  .on("postgres_changes",{
+   event:"*",
+   schema:"public",
+   table:"orders"
+  },scheduleRealtimeRefresh)
+  .subscribe(status=>{
+   if(status==="SUBSCRIBED"){
+    showMessage("Order Management is ready. Live order sync is active.","success");
+   }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
+    console.warn("Admin order realtime status:",status);
+    showMessage("Live sync is unavailable. Use Refresh to check for new orders.");
+   }
+  });
+}
+
 ["search","statusFilter","paymentFilter","dateFilter"].forEach(id=>{
  $(id).addEventListener(id==="search"?"input":"change",renderOrders);
 });
@@ -517,7 +558,8 @@ async function init(){
   await loadOrders();
   renderStats();
   renderOrders();
-  showMessage("Order Management is ready.","success");
+  startOrdersRealtime();
+  showMessage("Order Management is ready. Connecting live order sync...","success");
  }catch(error){
   console.error(error);
   showMessage(error.message||"Unable to load orders.");
