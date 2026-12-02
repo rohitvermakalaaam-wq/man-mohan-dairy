@@ -421,9 +421,11 @@ function renderLedger() {
         type:"payment",
         description:"Payment - " +
           (r.payment_method || "Other") +
+          " · Receipt MMD-FP-" + r.id +
           (r.reference_number
-            ? " (" + r.reference_number + ")"
-            : ""),
+            ? " · Ref: " + r.reference_number
+            : "") +
+          (r.notes ? " · Note: " + r.notes : ""),
         litres:0,
         milkValue:0,
         payment:Number(r.amount || 0),
@@ -567,8 +569,9 @@ function renderLedger() {
 
   $("ledgerRows").innerHTML =
     openingRow +
-    (transactionRows ||
-      '<tr><td colspan="6" class="empty">No transactions in this period.</td></tr>') +
+    (transactionRows.length
+      ? transactionRows.join("")
+      : '<tr><td colspan="6" class="empty">No transactions in this period.</td></tr>') +
     closingRow;
 
   $("recordCount").textContent =
@@ -621,7 +624,7 @@ async function loadLedger() {
       ),
       fetchFarmerRows(
         "farmer_payments",
-        "id,farmer_id,farmer_name,payment_date,amount,payment_method,reference_number",
+        "id,farmer_id,farmer_name,payment_date,amount,payment_method,reference_number,notes",
         farmerId
       )
     ]);
