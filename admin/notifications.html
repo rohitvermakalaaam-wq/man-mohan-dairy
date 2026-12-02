@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174b35">
+<title>Customer Notifications | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f4;color:#26352c;font-family:Arial,sans-serif}
+header{background:#174b35;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:21px;margin:0}header a{color:white;text-decoration:none}
+main{max-width:1200px;margin:25px auto;padding:0 15px}
+.card,.stat{background:#fff;border:1px solid #e4ebe5;border-radius:12px;padding:18px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.stat span{font-size:13px;color:#68786d}.stat strong{display:block;font-size:25px;color:#174b35;margin-top:8px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
+label{display:block;font-size:13px;font-weight:bold;margin-bottom:7px}
+input,select{width:100%;padding:11px;border:1px solid #d5ded7;border-radius:8px;background:#fff;font-size:14px}
+button{padding:10px 14px;border:0;border-radius:8px;background:#174b35;color:#fff;font-weight:bold;cursor:pointer}
+button.secondary{background:#64746a}button:disabled{opacity:.5;cursor:not-allowed}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:780px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #e9eeea;font-size:14px;vertical-align:top}
+th{background:#f4f8f4;color:#415348}.muted{font-size:12px;color:#748078}.pill{display:inline-block;border-radius:20px;padding:5px 9px;background:#edf2ee;color:#415348;font-size:12px;font-weight:bold}
+.unread{background:#fff3cd;color:#805b00}.read{background:#dcf5e5;color:#17653b}
+.message{margin:12px 0;font-size:14px;overflow-wrap:anywhere}.error{color:#b42318}.success{color:#167447}
+.empty{text-align:center;color:#78847c;padding:22px}.notice-message{max-width:360px;white-space:normal;overflow-wrap:anywhere}
+.pagination{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:15px}
+@media(max-width:600px){header{padding:15px}.card,.stat{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Man Mohan Dairy — Customer Notifications</h1>
+  <nav><a href="index.html">← Admin Dashboard</a></nav>
+</header>
+<main>
+  <div class="stats">
+    <article class="stat"><span>Notifications Loaded</span><strong id="totalCount">—</strong></article>
+    <article class="stat"><span>Unread</span><strong id="unreadCount">—</strong></article>
+    <article class="stat"><span>Read</span><strong id="readCount">—</strong></article>
+  </div>
+  <section class="card">
+    <h2>Notification History</h2>
+    <p class="muted">Read-only customer notification log. Customer read/unread settings are not changed from this page.</p>
+    <div class="filters">
+      <div><label for="search">Search customer / order / message</label><input id="search" type="search" placeholder="Name, phone, order ID or text"></div>
+      <div><label for="status">Read status</label><select id="status"><option value="">All</option><option value="unread">Unread</option><option value="read">Read</option></select></div>
+      <div><label for="kind">Notification type</label><select id="kind"><option value="">All types</option><option value="Order Confirmed">Order Confirmed</option><option value="Order Cancelled">Order Cancelled</option><option value="Order Delivered">Order Delivered</option></select></div>
+      <div><button id="refresh" type="button">↻ Refresh</button></div>
+    </div>
+    <p id="message" class="message" role="status"></p>
+  </section>
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Customer</th><th>Order</th><th>Notification</th><th>Message</th><th>Read status</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="empty">Loading notifications...</td></tr></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span id="pageInfo" class="muted">—</span>
+      <div><button id="previous" class="secondary" type="button" disabled>Previous</button> <button id="next" type="button" disabled>Next</button></div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY="sb_publishable_sEY2QAom4NSLIFuZo6Z78g_2WOgNhXP";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+const PAGE_SIZE=50;
+let rows=[],profiles={},page=0,channel=null;
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));}
+function date(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("en-IN");}
+function say(t,bad=false){$("message").textContent=t;$("message").className="message "+(bad?"error":"success");}
+async function checkAdmin(){
+ const {data:{session},error}=await db.auth.getSession();
+ if(error||!session){location.href="index.html";return false;}
+ const {data,error:adminError}=await db.from("admin_users").select("user_id").eq("user_id",session.user.id).maybeSingle();
+ if(adminError||!data){alert("Admin access required.");await db.auth.signOut();location.href="index.html";return false;}
+ return true;
+}
+async function load(){
+ $("refresh").disabled=true;say("Loading notification history...");
+ try{
+  const {data,error}=await db.from("notifications").select("id,user_id,order_id,title,message,is_read,created_at").order("created_at",{ascending:false}).limit(1000);
+  if(error)throw error;
+  rows=data||[];
+  profiles={};
+  const ids=[...new Set(rows.map(r=>r.user_id).filter(Boolean))];
+  for(let i=0;i<ids.length;i+=400){
+   const {data:p,error:pe}=await db.from("customer_profiles").select("user_id,full_name,phone,city").in("user_id",ids.slice(i,i+400));
+   if(pe)throw pe;
+   (p||[]).forEach(x=>profiles[x.user_id]=x);
+  }
+  page=0;render();say("Notification history updated.");
+ }catch(e){say("Could not load notifications: "+(e.message||e),true);$("rows").innerHTML='<tr><td colspan="6" class="empty">Unable to load notification history.</td></tr>';}
+ finally{$("refresh").disabled=false;}
+}
+function filtered(){
+ const q=$("search").value.trim().toLowerCase(),s=$("status").value,k=$("kind").value;
+ return rows.filter(r=>{
+  const p=profiles[r.user_id]||{};
+  const hay=[p.full_name,p.phone,p.city,r.user_id,r.order_id,r.title,r.message].join(" ").toLowerCase();
+  return (!q||hay.includes(q))&&(!s||(s==="read"?r.is_read:!r.is_read))&&(!k||r.title===k);
+ });
+}
+function render(){
+ const unread=rows.filter(r=>!r.is_read).length;
+ $("totalCount").textContent=rows.length.toLocaleString("en-IN");
+ $("unreadCount").textContent=unread.toLocaleString("en-IN");
+ $("readCount").textContent=(rows.length-unread).toLocaleString("en-IN");
+ const list=filtered(),pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));
+ page=Math.min(page,pages-1);
+ const shown=list.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE);
+ $("rows").innerHTML=shown.length?shown.map(r=>{
+  const p=profiles[r.user_id]||{};
+  return '<tr><td>'+esc(date(r.created_at))+'</td><td><strong>'+esc(p.full_name||"Customer")+'</strong><div class="muted">'+esc(p.phone||"Phone unavailable")+'</div><div class="muted">'+esc(p.city||"")+'</div></td><td>'+(r.order_id?'#'+esc(r.order_id):"—")+'</td><td>'+esc(r.title||"Notification")+'</td><td><div class="notice-message">'+esc(r.message||"")+'</div></td><td><span class="pill '+(r.is_read?"read":"unread")+'">'+(r.is_read?"Read":"Unread")+'</span></td></tr>';
+ }).join(""):'<tr><td colspan="6" class="empty">No matching notifications found.</td></tr>';
+ $("pageInfo").textContent='Showing '+(list.length?page*PAGE_SIZE+1:0)+'–'+Math.min((page+1)*PAGE_SIZE,list.length)+' of '+list.length+' matching notifications · Latest 1,000 loaded';
+ $("previous").disabled=page===0;$("next").disabled=page>=pages-1;
+}
+["search","status","kind"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",()=>{page=0;render();}));
+$("previous").addEventListener("click",()=>{page=Math.max(0,page-1);render();});
+$("next").addEventListener("click",()=>{page++;render();});
+$("refresh").addEventListener("click",load);
+function startRealtime(){
+ if(channel)db.removeChannel(channel);
+ channel=db.channel("admin-customer-notification-history")
+  .on("postgres_changes",{event:"*",schema:"public",table:"notifications"},()=>load())
+  .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")say("Live updates unavailable. Use Refresh to reload.",true);});
+}
+async function init(){if(!await checkAdmin())return;await load();startRealtime();}
+init();
+</script>
+</body>
+</html>
