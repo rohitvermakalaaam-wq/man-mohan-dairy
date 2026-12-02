@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#174b35">
+<title>Customer Management | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f4;color:#20352a;font-family:Arial,sans-serif}
+header{background:#174b35;color:#fff;padding:20px}header h1{margin:0 0 6px;font-size:23px}header p{margin:0;color:#d9e9df;font-size:13px}
+main{max-width:1100px;margin:22px auto;padding:0 15px}.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.nav a{background:#fff;border:1px solid #dce6de;border-radius:8px;padding:10px 12px;color:#174b35;text-decoration:none;font-size:13px}
+.panel{background:#fff;border:1px solid #e1e9e2;border-radius:12px;padding:18px;margin-bottom:16px}.toolbar{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+h2{font-size:18px;color:#174b35;margin:0 0 14px}input{width:100%;padding:11px;border:1px solid #ccd9ce;border-radius:8px;font-size:14px;background:#fff}
+.search{max-width:480px}.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:16px}
+.list{display:grid;gap:8px;max-height:620px;overflow:auto}.customer{width:100%;text-align:left;border:1px solid #e3eae4;background:#fff;color:#20352a;border-radius:9px;padding:12px;cursor:pointer}.customer.active{border-color:#39845b;background:#f0f7f1}.customer strong{display:block;margin-bottom:4px}.customer small{color:#718075}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+button{border:0;border-radius:8px;padding:11px 15px;background:#174b35;color:#fff;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#e8f0e9;color:#174b35}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.muted{font-size:13px;color:#718075;line-height:1.5}#message{min-height:20px;font-size:13px;margin:10px 0;color:#174b35}.empty{padding:20px;text-align:center;color:#718075}.meta{font-size:12px;color:#718075;margin-top:4px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.list{max-height:360px}.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Customer Management</h1><p>Man Mohan Dairy · Customer contact details and records</p></header>
+<main>
+<nav class="nav"><a href="index.html">Admin Dashboard</a><a href="customer-reports.html">Customer Reports</a><a href="orders.html">Orders</a></nav>
+<section class="panel">
+<div class="toolbar"><div><h2>Customers</h2><p class="muted">Search by name, phone, area or customer ID. Select a customer to update their contact and delivery details.</p></div><button id="refresh" class="secondary" type="button">Refresh</button></div>
+<input id="search" class="search" type="search" placeholder="Search customers...">
+<div id="message" role="status"></div>
+</section>
+<div class="layout">
+<section class="panel"><div class="toolbar"><h2>Customer List</h2><span id="count" class="muted">0 customers</span></div><div id="list" class="list"><div class="empty">Loading customers...</div></div></section>
+<section class="panel">
+<h2>Edit Customer Details</h2>
+<p id="selected" class="muted">Select a customer from the list.</p>
+<form id="editForm">
+<label for="fullName">Full Name</label><input id="fullName" maxlength="120" autocomplete="name" disabled>
+<label for="phone">Phone Number</label><input id="phone" maxlength="20" type="tel" autocomplete="tel" disabled>
+<label for="address">Address</label><input id="address" maxlength="250" autocomplete="street-address" disabled>
+<div class="fields">
+<div><label for="area">Area / Locality</label><input id="area" maxlength="100" disabled></div>
+<div><label for="city">City</label><input id="city" maxlength="100" disabled></div>
+</div>
+<label for="pincode">PIN Code</label><input id="pincode" maxlength="10" inputmode="numeric" disabled>
+<div class="actions"><button id="save" type="submit" disabled>Save Customer</button><button id="reset" class="secondary" type="button" disabled>Reset</button></div>
+</form>
+<p class="muted">Customer account IDs cannot be changed or deleted here. Login credentials remain managed by Supabase Auth.</p>
+</section>
+</div>
+</main>
+<script>
+const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY="sb_publishable_sEY2QAom4NSLIFuZo6Z78g_2WOgNhXP";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let customers=[],selected=null;
+const fields=["fullName","phone","address","area","city","pincode"];
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function msg(v,error=false){$("message").textContent=v;$("message").style.color=error?"#b42318":"#174b35";}
+function values(c){return {fullName:c.full_name||"",phone:c.phone||"",address:c.address_line||"",area:c.area||"",city:c.city||"",pincode:c.pincode||""};}
+function enable(on){fields.forEach(id=>$(id).disabled=!on);$("save").disabled=!on;$("reset").disabled=!on;}
+function render(){
+ const q=$("search").value.trim().toLowerCase();
+ const rows=customers.filter(c=>[c.full_name,c.phone,c.area,c.city,c.pincode,c.user_id].some(v=>String(v||"").toLowerCase().includes(q)));
+ $("count").textContent=rows.length+" customers";
+ $("list").innerHTML=rows.length?rows.map(c=>'<button type="button" class="customer '+(selected&&selected.user_id===c.user_id?"active":"")+'" data-id="'+esc(c.user_id)+'"><strong>'+esc(c.full_name||"Unnamed customer")+'</strong><small>'+esc(c.phone||"No phone number")+'</small><div class="meta">'+esc([c.area,c.city].filter(Boolean).join(", ")||"Address not added")+'</div></button>').join(""):'<div class="empty">No matching customers found.</div>';
+}
+function choose(c){
+ selected=c;const v=values(c);fields.forEach(id=>$(id).value=v[id]);enable(true);
+ $("selected").textContent=(c.full_name||"Customer")+" · "+c.user_id;
+ render();
+}
+async function init(){
+ try{
+  const {data:{session},error:se}=await db.auth.getSession();if(se)throw se;
+  if(!session){msg("Please sign in through Admin Dashboard first.",true);$("list").innerHTML='<div class="empty">Admin login required.</div>';return;}
+  const {data:admin,error:ae}=await db.from("admin_users").select("user_id").eq("user_id",session.user.id).maybeSingle();if(ae)throw ae;
+  if(!admin){msg("Authorised admin account required.",true);$("list").innerHTML='<div class="empty">Admin access required.</div>';return;}
+  await load();
+ }catch(e){msg(e.message||"Unable to load customers.",true);}
+}
+async function load(){
+ $("refresh").disabled=true;msg("Loading customer records...");
+ try{
+  const {data,error}=await db.from("customer_profiles").select("user_id,full_name,phone,address_line,area,city,pincode,updated_at").order("full_name",{ascending:true}).limit(2000);
+  if(error)throw error;customers=data||[];selected=null;enable(false);fields.forEach(id=>$(id).value="");$("selected").textContent="Select a customer from the list.";render();msg("Customer records loaded.");
+ }catch(e){msg(e.message||"Could not load customer records.",true);}
+ finally{$("refresh").disabled=false;}
+}
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;const c=customers.find(x=>x.user_id===b.dataset.id);if(c)choose(c);});
+$("search").addEventListener("input",render);
+$("refresh").addEventListener("click",load);
+$("reset").addEventListener("click",()=>{if(selected)fields.forEach(id=>$(id).value=values(selected)[id]);});
+$("editForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!selected)return;
+ const name=$("fullName").value.trim();const phone=$("phone").value.trim();
+ if(name.length<2){msg("Please enter a valid customer name.",true);return;}
+ if(phone&&!/^[0-9+()\-\s]{7,20}$/.test(phone)){msg("Please enter a valid phone number.",true);return;}
+ const payload={full_name:name,phone:phone||null,address_line:$("address").value.trim()||null,area:$("area").value.trim()||null,city:$("city").value.trim()||null,pincode:$("pincode").value.trim()||null,updated_at:new Date().toISOString()};
+ $("save").disabled=true;msg("Saving customer details...");
+ try{
+  const {data,error}=await db.from("customer_profiles").update(payload).eq("user_id",selected.user_id).select("user_id,full_name,phone,address_line,area,city,pincode,updated_at").single();
+  if(error)throw error;
+  const index=customers.findIndex(c=>c.user_id===selected.user_id);if(index>=0)customers[index]=data;
+  selected=data;choose(data);msg("Customer details saved successfully.");
+ }catch(err){msg(err.message||"Unable to save customer details.",true);}
+ finally{$("save").disabled=false;}
+});
+init();
+</script>
+</body>
+</html>
