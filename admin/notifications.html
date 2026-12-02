@@ -31,6 +31,7 @@ th{background:#f4f8f4;color:#415348}.muted{font-size:12px;color:#748078}.pill{di
 .trend-track{height:12px;border-radius:20px;background:#edf2ee;overflow:hidden}
 .trend-fill{height:100%;border-radius:20px;background:#28734e;min-width:0}
 .trend-value{text-align:right;font-weight:bold;color:#174b35}
+.report-controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0}.report-controls>div{min-width:160px;flex:1}.report-table{min-width:650px}
 .health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}.health-item{border:1px solid #e4ebe5;border-radius:10px;padding:14px;background:#fbfdfb}.health-item span{display:block;color:#68786d;font-size:13px}.health-item strong{display:block;font-size:22px;margin-top:7px;color:#174b35}.health-status{display:inline-block;padding:6px 11px;border-radius:20px;font-size:12px;font-weight:bold;background:#edf2ee;color:#415348}.health-good{background:#dcf5e5;color:#17653b}.health-watch{background:#fff3cd;color:#805b00}.health-critical{background:#fde8e7;color:#b42318}
 @media(max-width:480px){.trend-row{grid-template-columns:82px 1fr 32px;gap:7px}}
 
@@ -236,6 +237,54 @@ function renderFailureAlerts(){
   '<tr><td>'+esc(date(r.created_at))+'</td><td>'+esc(r.user_id||"—")+'</td><td>'+esc(r.notification_id||"—")+'</td><td><span class="pill unread">'+esc(String(r.status||"unknown").replace("_"," "))+'</span></td><td>'+Number(r.failed||0)+'</td><td>'+Number(r.expired||0)+'</td><td>'+esc(r.error_summary||"—")+'</td></tr>'
  ).join(""):'<tr><td colspan="7" class="empty">No alerts to display.</td></tr>';
 }
+function getPushReportRows(){
+ const period=$("reportPeriod").value;
+ const now=new Date();now.setHours(23,59,59,999);
+ const cutoff=new Date();cutoff.setHours(0,0,0,0);
+ if(period!=="all")cutoff.setDate(cutoff.getDate()-Number(period)+1);
+ const selected=deliveryLogs.filter(r=>{
+  if(!r.created_at)return false;
+  const d=new Date(r.created_at);
+  return !Number.isNaN(d.getTime())&&(period==="all"||d>=cutoff);
+ });
+ const grouped=new Map();
+ selected.forEach(r=>{
+  const d=new Date(r.created_at);
+  const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  if(!grouped.has(key))grouped.set(key,{date:key,attempts:0,sent:0,failed:0,expired:0,noDevices:0});
+  const item=grouped.get(key);
+  item.attempts+=Number(r.attempted||0);item.sent+=Number(r.sent||0);
+  item.failed+=Number(r.failed||0);item.expired+=Number(r.expired||0);
+  if(r.status==="no_devices")item.noDevices++;
+ });
+ return {selected,days:[...grouped.values()].sort((a,b)=>b.date.localeCompare(a.date))};
+}
+function renderPushPerformanceReport(){
+ const {selected,days}=getPushReportRows();
+ const total=key=>selected.reduce((n,r)=>n+Number(r[key]||0),0);
+ const attempts=total("attempted"),sent=total("sent"),failed=total("failed")+total("expired");
+ $("reportAttempts").textContent=attempts.toLocaleString("en-IN");
+ $("reportSent").textContent=sent.toLocaleString("en-IN");
+ $("reportFailed").textContent=failed.toLocaleString("en-IN");
+ $("reportRate").textContent=attempts?(sent/attempts*100).toFixed(1)+"%":"N/A";
+ $("reportMessage").textContent=selected.length+" delivery events included from the latest "+deliveryLogs.length+" loaded records. Acceptance rate = accepted requests ÷ device attempts.";
+ $("pushReportRows").innerHTML=days.length?days.map(d=>{
+  const rate=d.attempts?(d.sent/d.attempts*100).toFixed(1)+"%":"N/A";
+  return '<tr><td>'+esc(d.date)+'</td><td>'+d.attempts+'</td><td>'+d.sent+'</td><td>'+d.failed+'</td><td>'+d.expired+'</td><td>'+rate+'</td><td>'+d.noDevices+'</td></tr>';
+ }).join(""):'<tr><td colspan="7" class="empty">No delivery events in this report period.</td></tr>';
+}
+function exportPushPerformanceReport(){
+ const {selected,days}=getPushReportRows();
+ if(!selected.length){$("reportMessage").textContent="No delivery records available for this report period.";return;}
+ const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const header=["Date","Attempts","Accepted","Failed","Expired","Acceptance Rate","No-device Events"];
+ const lines=[header,...days.map(d=>[d.date,d.attempts,d.sent,d.failed,d.expired,d.attempts?(d.sent/d.attempts*100).toFixed(1)+"%":"N/A",d.noDevices])].map(row=>row.map(quote).join(","));
+ const blob=new Blob(["\\uFEFF"+lines.join("\\r\\n")],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="man-mohan-dairy-push-performance-"+$("reportPeriod").value+"-"+new Date().toISOString().slice(0,10)+".csv";
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ $("reportMessage").textContent="Exported "+days.length+" daily performance rows to CSV.";
+}
 function renderPushHealth(){
  const now=Date.now(),cutoff=now-24*60*60*1000;
  const recent=deliveryLogs.filter(r=>r.created_at&&new Date(r.created_at).getTime()>=cutoff);
@@ -349,7 +398,7 @@ function render(){
 }
 ["search","status","kind"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",()=>{page=0;render();}));
 ["deliverySearch","deliveryStatus"].forEach(id=>$(id).addEventListener(id==="deliverySearch"?"input":"change",renderDeliveryLogs));
-$("exportDeliveryCsv").addEventListener("click",exportDeliveryLogsCsv);
+$("exportDeliveryCsv").addEventListener("click",exportDeliveryLogsCsv);\n$("reportPeriod").addEventListener("change",renderPushPerformanceReport);\n$("exportPushReport").addEventListener("click",exportPushPerformanceReport);
 $("previous").addEventListener("click",()=>{page=Math.max(0,page-1);render();});
 $("next").addEventListener("click",()=>{page++;render();});
 
