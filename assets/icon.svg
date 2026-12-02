@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="42" fill="#174b35"/>
+  <path d="M96 25c-5 0-9 4-9 9v18H69c-19 0-34 15-34 34v49c0 19 15 34 34 34h54c19 0 34-15 34-34V86c0-19-15-34-34-34h-18V34c0-5-4-9-9-9z" fill="#fff" opacity=".12"/>
+  <text x="96" y="119" text-anchor="middle" font-family="Arial,sans-serif" font-size="66" font-weight="700" fill="#fff">MM</text>
+  <circle cx="147" cy="147" r="15" fill="#d7efdc"/>
+  <path d="M140 147l5 5 10-12" fill="none" stroke="#174b35" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
