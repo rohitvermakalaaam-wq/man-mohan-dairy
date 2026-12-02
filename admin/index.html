@@ -203,6 +203,18 @@
             <p class="analytics-note">A collection date is recorded from the moment an admin marks a delivered COD order as Collected. Older paid orders without that timestamp are shown separately, not assigned an invented date.</p>
           </div>
 
+          <div class="analytics-panel" id="monthlyCodCollection">
+            <h3>Monthly COD Collection — Last 12 Months</h3>
+            <button type="button" id="exportMonthlyCodCsvButton" style="margin:0 0 14px">Export Monthly CSV</button>
+            <div class="table-wrap">
+              <table class="analytics-table">
+                <thead><tr><th>Month</th><th>Collected Orders</th><th>Amount Collected</th></tr></thead>
+                <tbody id="monthlyCodCollectionRows"><tr><td colspan="3">Loading monthly collection report...</td></tr></tbody>
+              </table>
+            </div>
+            <p class="analytics-note">Based on the recorded payment collection date, not the order creation date. Historical payments without a recorded collection date are excluded from monthly totals.</p>
+          </div>
+
           <div class="analytics-panel" id="codPaymentSummary">
             <h3>Cash on Delivery — Collection Summary</h3>
             <div class="analytics-grid">
