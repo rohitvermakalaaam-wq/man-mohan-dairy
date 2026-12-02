@@ -711,6 +711,24 @@ async function start() {
       },
       () => loadProducts()
     )
+    .on(
+      "postgres_changes",
+      {
+        event:"*",
+        schema:"public",
+        table:"purchases"
+      },
+      () => loadPurchaseOverview()
+    )
+    .on(
+      "postgres_changes",
+      {
+        event:"*",
+        schema:"public",
+        table:"stock_movements"
+      },
+      () => loadProducts()
+    )
     .subscribe();
 }
 
