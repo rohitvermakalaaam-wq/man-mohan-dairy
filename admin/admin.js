@@ -548,6 +548,7 @@ async function loadDashboard() {
     renderStockAlerts();
     renderCodPaymentSummary();
     renderDailyCodCollection();
+    renderMonthlyCodCollection();
 
     addOperationalCards();
 
@@ -642,6 +643,78 @@ function renderDailyCodCollection() {
       <td><strong>${money(day.amount)}</strong></td>
     </tr>
   `).join("");
+}
+
+
+function getMonthlyCodCollectionData() {
+  const paidDatedCod = orders.filter(order =>
+    isCodOrder(order) &&
+    String(order.status || "").toLowerCase() !== "cancelled" &&
+    String(order.payment_status || "").toLowerCase() === "paid" &&
+    order.payment_collected_at &&
+    !Number.isNaN(new Date(order.payment_collected_at).getTime())
+  );
+
+  const now = new Date();
+  const months = [];
+
+  for (let offset = 11; offset >= 0; offset--) {
+    const start = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+    const monthOrders = paidDatedCod.filter(order => {
+      const collectedAt = new Date(order.payment_collected_at);
+      return collectedAt >= start && collectedAt < end;
+    });
+
+    months.push({
+      key: start.getFullYear() + "-" + String(start.getMonth() + 1).padStart(2, "0"),
+      label: start.toLocaleDateString("en-IN", { month: "long", year: "numeric" }),
+      count: monthOrders.length,
+      amount: monthOrders.reduce((sum, order) =>
+        sum + Number(order.total_amount || 0), 0
+      )
+    });
+  }
+
+  return months;
+}
+
+function renderMonthlyCodCollection() {
+  const rowsElement = $("monthlyCodCollectionRows");
+  if (!rowsElement) return;
+
+  const months = getMonthlyCodCollectionData();
+  rowsElement.innerHTML = months.map(month => `
+    <tr>
+      <td>${escapeHTML(month.label)}</td>
+      <td>${month.count.toLocaleString("en-IN")}</td>
+      <td><strong>${money(month.amount)}</strong></td>
+    </tr>
+  `).join("");
+}
+
+function exportMonthlyCodCollectionCsv() {
+  const months = getMonthlyCodCollectionData();
+  const rows = [
+    ["Month", "Collected Orders", "Amount Collected (INR)"],
+    ...months.map(month => [month.label, month.count, month.amount.toFixed(2)])
+  ];
+
+  const csv = "\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "man-mohan-dairy-monthly-cod-collection-" + getLocalDateString() + ".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+const exportMonthlyCodCsvButton = $("exportMonthlyCodCsvButton");
+if (exportMonthlyCodCsvButton) {
+  exportMonthlyCodCsvButton.addEventListener("click", exportMonthlyCodCollectionCsv);
 }
 
 
