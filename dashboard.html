@@ -140,6 +140,13 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
         <button type="button" data-filter="read">Read</button>
       </div>
 
+      <div id="pushSetup" class="notice" style="margin:0 0 14px">
+        <strong>Phone Push Notifications</strong>
+        <p class="muted">Enable notifications to receive order and delivery updates even when this website is not open. Your browser will ask for permission.</p>
+        <button type="button" id="enablePushButton">Enable Push Notifications</button>
+        <div id="pushSetupMessage" class="muted" aria-live="polite"></div>
+      </div>
+
       <div id="notifications">
         <p class="empty">Loading notifications...</p>
       </div>
@@ -215,6 +222,7 @@ let currentOrders = [];
 let orderItemsByOrder = {};
 let customerDeliveries = {};
 let allNotifications = [];
+let unreadNotificationTotal = 0;
 let notificationFilter = "all";
 let currentProfile = {};
 
@@ -344,6 +352,63 @@ el("profileForm").addEventListener("submit", async event => {
     button.textContent = "Save Profile";
   }
 });
+
+/* BROWSER PUSH NOTIFICATIONS */
+const PUSH_VAPID_PUBLIC_KEY = "BKX2xANOd6pyEb-ovVmCx_BdHudJ9b09_R8_hUFxOy_IeOM3O5PNvKkTvNgjMLMOkPr5nCBlSWTUfPbERSAfing";
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from(raw, char => char.charCodeAt(0));
+}
+
+async function enablePushNotifications() {
+  const button = el("enablePushButton");
+  const message = el("pushSetupMessage");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    message.textContent = "This browser does not support Web Push. Please use Chrome on Android.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Setting up notifications…";
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      throw new Error("Notification permission was not granted. Allow notifications in Chrome site settings and try again.");
+    }
+
+    const registration = await navigator.serviceWorker.register("/man-mohan-dairy/sw.js", {
+      scope: "/man-mohan-dairy/"
+    });
+    await navigator.serviceWorker.ready;
+
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(PUSH_VAPID_PUBLIC_KEY)
+      });
+    }
+
+    const { error } = await db.from("push_subscriptions").upsert({
+      user_id: currentUser.id,
+      endpoint: subscription.endpoint,
+      subscription: subscription.toJSON(),
+      updated_at: new Date().toISOString()
+    }, { onConflict: "endpoint" });
+
+    if (error) throw error;
+    message.textContent = "Push notifications enabled on this device.";
+    button.textContent = "Push Notifications Enabled";
+  } catch (error) {
+    message.textContent = error.message || "Could not enable push notifications.";
+    button.disabled = false;
+  }
+}
+
+el("enablePushButton").addEventListener("click", enablePushNotifications);
 
 /* NOTIFICATIONS */
 async function loadNotifications() {
