@@ -53,7 +53,19 @@ Deno.serve(async (req) => {
       .eq("user_id", record.user_id);
 
     if (error) throw error;
-    if (!subscriptions?.length) return json({ sent: 0, reason: "No registered devices." });
+    if (!subscriptions?.length) {
+      await db.from("push_delivery_logs").insert({
+        notification_id: String(record.id ?? ""),
+        user_id: record.user_id,
+        attempted: 0,
+        sent: 0,
+        failed: 0,
+        expired: 0,
+        status: "no_devices",
+        error_summary: "No registered devices."
+      });
+      return json({ sent: 0, reason: "No registered devices." });
+    }
 
     webpush.setVapidDetails(subject, publicKey, privateKey);
 
@@ -67,6 +79,7 @@ Deno.serve(async (req) => {
 
     let sent = 0;
     const expired: string[] = [];
+    const failureCodes: number[] = [];
     const results = await Promise.allSettled(subscriptions.map(async (item) => {
       try {
         await webpush.sendNotification(item.subscription, message, { TTL: 60 * 60 });
@@ -74,7 +87,7 @@ Deno.serve(async (req) => {
       } catch (error) {
         const statusCode = (error as { statusCode?: number })?.statusCode;
         if (statusCode === 404 || statusCode === 410) expired.push(item.endpoint);
-        else console.error("Push delivery failed", statusCode ?? "unknown");
+        else { failureCodes.push(statusCode ?? 0); console.error("Push delivery failed", statusCode ?? "unknown"); }
       }
     }));
 
@@ -82,7 +95,29 @@ Deno.serve(async (req) => {
       await db.from("push_subscriptions").delete().in("endpoint", expired);
     }
 
-    return json({ sent, expired: expired.length, attempted: results.length });
+    const failed = Math.max(0, results.length - sent - expired.length);
+    const deliveryStatus = sent === results.length
+      ? "sent"
+      : sent > 0
+        ? "partial"
+        : expired.length === results.length
+          ? "expired"
+          : "failed";
+    const { error: logError } = await db.from("push_delivery_logs").insert({
+      notification_id: String(record.id ?? ""),
+      user_id: record.user_id,
+      attempted: results.length,
+      sent,
+      failed,
+      expired: expired.length,
+      status: deliveryStatus,
+      error_summary: failureCodes.length
+        ? "Push provider status codes: " + [...new Set(failureCodes)].join(", ")
+        : null
+    });
+    if (logError) console.error("Could not save push delivery log", logError.message);
+
+    return json({ sent, failed, expired: expired.length, attempted: results.length });
   } catch (error) {
     console.error("send-push-notification error", error);
     return json({ error: "Push notification delivery failed." }, 500);
