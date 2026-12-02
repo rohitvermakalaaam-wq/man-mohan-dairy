@@ -75,6 +75,12 @@ BEGIN
 END;
 $$;
 
+-- PostgreSQL cannot rename input parameters with CREATE OR REPLACE.
+-- Drop only this RPC signature, then recreate it below.
+DROP FUNCTION IF EXISTS public.admin_record_purchase_with_supplier(
+  bigint, bigint, text, integer, numeric, text
+);
+
 CREATE OR REPLACE FUNCTION public.admin_record_purchase_with_supplier(
   p_product_id bigint,
   p_supplier_id bigint,
