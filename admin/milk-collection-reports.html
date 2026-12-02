@@ -83,6 +83,8 @@ th{background:#f0f5f1}
       <br>
       <div class="filters">
         <button onclick="loadReport()">Apply Filters</button>
+        <button class="secondary" onclick="setThisMonth()">This Month</button>
+        <button class="secondary" onclick="setCurrentFinancialYear()">Current Financial Year</button>
         <button class="secondary" onclick="resetFilters()">Reset Filters</button>
         <button class="secondary" onclick="downloadCSV()">Download CSV</button>
       </div>
@@ -329,6 +331,32 @@ function renderReport() {
         </tr>
       `).join("")
     : '<tr><td colspan="6" class="empty">No records found</td></tr>';
+}
+
+function dateKey(date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")
+  ].join("-");
+}
+
+function setThisMonth() {
+  const today = new Date();
+  $("fromDate").value = dateKey(new Date(today.getFullYear(), today.getMonth(), 1));
+  $("toDate").value = dateKey(new Date(today.getFullYear(), today.getMonth() + 1, 0));
+  loadReport();
+}
+
+function setCurrentFinancialYear() {
+  const today = new Date();
+  const startYear = today.getMonth() >= 3
+    ? today.getFullYear()
+    : today.getFullYear() - 1;
+
+  $("fromDate").value = startYear + "-04-01";
+  $("toDate").value = (startYear + 1) + "-03-31";
+  loadReport();
 }
 
 function resetFilters() {
