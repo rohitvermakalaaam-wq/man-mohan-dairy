@@ -5,10 +5,10 @@ Razorpay secrets must never be placed in browser JavaScript or committed to this
 
 ## Source files
 - Edge Function: `supabase/functions/razorpay-payments/index.ts`
-- Database migration: `supabase/migrations/20261201000100_razorpay_payment_attempts.sql`
+- Database migrations: `supabase/migrations/20261201000100_razorpay_payment_attempts.sql` and `supabase/migrations/20261202000100_online_customer_order.sql`
 
 ## Database status
-The owner has confirmed that the payment-attempt migration ran successfully in the Supabase SQL Editor on 2026-12-02. It creates the server-only `payment_attempts` table and the restricted `mark_razorpay_order_paid` RPC.
+The owner has confirmed that the payment-attempt migration ran successfully in the Supabase SQL Editor on 2026-12-02. It creates the server-only `payment_attempts` table and the restricted `mark_razorpay_order_paid` RPC. The separate online-order wrapper migration has now been added to the repository but has NOT yet been run.
 
 ## What the backend does
 - Requires a valid signed-in Supabase customer.
@@ -38,7 +38,7 @@ The existing customer order RPC creates **Cash on Delivery** orders. This Edge F
 Therefore:
 - Keep Online Payment disabled in `app.js`.
 - Do not create a COD order first and then launch Razorpay as a workaround; a cancelled/failed payment could leave an unintended COD order.
-- Before enabling Online Payment, implement a dedicated server-side order-creation path that preserves the current price validation, stock locking/deduction, milk-stock trigger behavior, and rollback guarantees.
+- Before enabling Online Payment, run `20261202000100_online_customer_order.sql`. It creates `create_online_customer_order`, a restricted wrapper that calls the existing `create_customer_order` and changes only the new order's payment method to `Online Payment` inside the same transaction. This reuses existing server-side price validation, stock locking/deduction, order-item insertion, milk triggers, and rollback guarantees without replacing the COD function. The Edge Function must call this RPC using the authenticated customer's JWT, then create and save the Razorpay order attempt. If gateway setup fails, it must cancel the newly-created pending order through the customer's authenticated `cancel_customer_order` RPC so the existing cancellation trigger restores stock.
 - Test success, failure, cancellation, duplicate callbacks, and ownership checks with Test Mode only.
 - Keep COD working throughout.
 
