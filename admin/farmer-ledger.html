@@ -111,6 +111,7 @@ th{background:#f0f5f1}
 
     <div class="actions">
       <button id="viewButton" onclick="loadLedger()">View Ledger</button>
+      <button class="secondary" id="syncPaymentsButton" type="button" onclick="syncFarmerPayments()">Sync Latest Payments</button>
       <button class="secondary" onclick="resetDates()">All Dates</button>
       <button class="secondary" onclick="exportLedgerCSV()">Export CSV</button>
       <button class="secondary" onclick="window.print()">Print Ledger</button>
@@ -642,6 +643,27 @@ async function loadLedger() {
   } finally {
     $("viewButton").disabled = false;
     $("viewButton").textContent = "View Ledger";
+  }
+}
+
+async function syncFarmerPayments() {
+  if(!currentFarmer) {
+    showNotice("Select a farmer and open the ledger first.","error");
+    return;
+  }
+
+  const button = $("syncPaymentsButton");
+  if(button.disabled) return;
+
+  button.disabled = true;
+  button.textContent = "Syncing...";
+
+  try {
+    await loadLedger();
+    showNotice("Latest milk collections and farmer payments are now synced.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Sync Latest Payments";
   }
 }
 
