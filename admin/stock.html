@@ -228,6 +228,9 @@
         <input id="searchProducts" type="search"
           placeholder="Search by product name...">
       </div>
+      <div class="stock-actions no-print">
+        <button id="exportStockButton" type="button">Export Stock CSV</button>
+      </div>
     </div>
 
     <p class="muted">
@@ -683,6 +686,71 @@ $("addStockForm").addEventListener("submit",async event => {
 });
 
 $("searchProducts").addEventListener("input",renderProducts);
+
+function csvCell(value) {
+  let text = String(value ?? "");
+  if (/^[\\s]*[=+\\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g,'""') + '"';
+}
+
+function exportStockCSV() {
+  const query = $("searchProducts").value.trim().toLowerCase();
+  const rows = products.filter(product =>
+    String(product.name || "").toLowerCase().includes(query)
+  );
+
+  if (!rows.length) {
+    showMessage("There are no products to export for this search.","error");
+    return;
+  }
+
+  const headers = [
+    "Product ID","Product Name","Unit","Selling Price",
+    "Stock Quantity","Low Stock Threshold","Stock Tracking",
+    "Availability","Stock Status"
+  ];
+
+  const lines = [headers.map(csvCell).join(",")];
+
+  rows.forEach(product => {
+    let status = "Tracking Disabled";
+    if (isMilkProduct(product)) status = "Managed in Milk Stock";
+    else if (product.track_stock) {
+      const quantity = Number(product.stock_quantity || 0);
+      const threshold = Number(product.low_stock_threshold || 0);
+      status = quantity <= 0 ? "Out of Stock"
+        : quantity <= threshold ? "Low Stock" : "In Stock";
+    }
+
+    lines.push([
+      product.id,
+      product.name,
+      product.unit || "",
+      product.price,
+      product.stock_quantity,
+      product.low_stock_threshold,
+      isMilkProduct(product) ? "Separate Milk Ledger" : product.track_stock ? "Enabled" : "Disabled",
+      product.is_available ? "Available" : "Unavailable",
+      status
+    ].map(csvCell).join(","));
+  });
+
+  const blob = new Blob(["\\uFEFF" + lines.join("\\r\\n")], {
+    type:"text/csv;charset=utf-8;"
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "man-mohan-dairy-stock-" +
+    new Date().toISOString().slice(0,10) + ".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showMessage(`Exported ${rows.length} product stock records.`);
+}
+
+$("exportStockButton").addEventListener("click",exportStockCSV);
 
 $("logoutButton").addEventListener("click",async () => {
   if (channel) {
