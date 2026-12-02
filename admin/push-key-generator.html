@@ -41,7 +41,7 @@ const toBase64Url = bytes => {
   return btoa(binary).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
 };
 const fromBase64Url = value => {
-  const base64 = value.replace(/-/g,"+").replace(/_/g,"/") + "===".slice((value.length + 3) % 4);
+  const base64 = value.replaceAll("-","+").replaceAll("_","/") + "===".slice((value.length + 3) % 4);
   return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
 };
 document.getElementById("generate").addEventListener("click", async () => {
