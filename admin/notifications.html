@@ -31,6 +31,7 @@ th{background:#f4f8f4;color:#415348}.muted{font-size:12px;color:#748078}.pill{di
 .trend-track{height:12px;border-radius:20px;background:#edf2ee;overflow:hidden}
 .trend-fill{height:100%;border-radius:20px;background:#28734e;min-width:0}
 .trend-value{text-align:right;font-weight:bold;color:#174b35}
+.health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}.health-item{border:1px solid #e4ebe5;border-radius:10px;padding:14px;background:#fbfdfb}.health-item span{display:block;color:#68786d;font-size:13px}.health-item strong{display:block;font-size:22px;margin-top:7px;color:#174b35}.health-status{display:inline-block;padding:6px 11px;border-radius:20px;font-size:12px;font-weight:bold;background:#edf2ee;color:#415348}.health-good{background:#dcf5e5;color:#17653b}.health-watch{background:#fff3cd;color:#805b00}.health-critical{background:#fde8e7;color:#b42318}
 @media(max-width:480px){.trend-row{grid-template-columns:82px 1fr 32px;gap:7px}}
 
 @media(max-width:600px){header{padding:15px}.card,.stat{padding:14px}}
@@ -235,7 +236,41 @@ function renderFailureAlerts(){
   '<tr><td>'+esc(date(r.created_at))+'</td><td>'+esc(r.user_id||"—")+'</td><td>'+esc(r.notification_id||"—")+'</td><td><span class="pill unread">'+esc(String(r.status||"unknown").replace("_"," "))+'</span></td><td>'+Number(r.failed||0)+'</td><td>'+Number(r.expired||0)+'</td><td>'+esc(r.error_summary||"—")+'</td></tr>'
  ).join(""):'<tr><td colspan="7" class="empty">No alerts to display.</td></tr>';
 }
+function renderPushHealth(){
+ const now=Date.now(),cutoff=now-24*60*60*1000;
+ const recent=deliveryLogs.filter(r=>r.created_at&&new Date(r.created_at).getTime()>=cutoff);
+ const sum=(key,list=recent)=>list.reduce((n,r)=>n+Number(r[key]||0),0);
+ const attempts=sum("attempted"),sent=sum("sent"),failed=sum("failed")+sum("expired");
+ const noDevices=recent.filter(r=>r.status==="no_devices").length;
+ const rate=attempts?failed/attempts*100:null;
+ $("healthAttempts").textContent=attempts.toLocaleString("en-IN");
+ $("healthSent").textContent=sent.toLocaleString("en-IN");
+ $("healthFailed").textContent=failed.toLocaleString("en-IN");
+ $("healthRate").textContent=rate===null?"N/A":rate.toFixed(1)+"%";
+ $("healthNoDevices").textContent=noDevices.toLocaleString("en-IN");
+ $("healthLastLog").textContent=deliveryLogs.length?date(deliveryLogs[0].created_at):"No logs";
+ const badge=$("pushHealthStatus"),advice=$("healthAdvice");
+ badge.className="health-status";
+ if(!deliveryLogs.length){
+  badge.textContent="NO DATA";advice.textContent="No delivery records are available yet. Health cannot be assessed until the push service records an attempt.";return;
+ }
+ if(!attempts){
+  badge.textContent="NO RECENT ATTEMPTS";badge.classList.add("health-watch");
+  advice.textContent="No device delivery attempts were recorded in the last 24 hours. Check whether notifications were generated and whether customers have registered devices.";return;
+ }
+ if(rate>=20){
+  badge.textContent="CRITICAL";badge.classList.add("health-critical");
+  advice.textContent="The 24-hour failed/expired request rate is high. Review the Failure Alerts and error details, then check the push service configuration.";
+ }else if(rate>=5||noDevices>0){
+  badge.textContent="NEEDS ATTENTION";badge.classList.add("health-watch");
+  advice.textContent="Some delivery issues or customers without registered devices were found. Review the latest failure alerts and device registrations.";
+ }else{
+  badge.textContent="HEALTHY";badge.classList.add("health-good");
+  advice.textContent="The recorded 24-hour delivery failure rate is below 5%. Provider acceptance does not confirm that notifications were displayed or read.";
+ }
+}
 function renderDeliveryAnalytics(){
+ renderPushHealth();
  const count=status=>deliveryLogs.filter(r=>r.status===status).length;
  $("analyticsSent").textContent=count("sent").toLocaleString("en-IN");
  $("analyticsPartial").textContent=count("partial").toLocaleString("en-IN");
