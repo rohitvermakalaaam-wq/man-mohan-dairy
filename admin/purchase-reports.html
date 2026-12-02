@@ -107,6 +107,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
   </div>
   <div class="actions">
    <button id="applyButton">Apply Filters</button>
+   <button id="thisMonthButton" class="secondary">This Month</button>
+   <button id="financialYearButton" class="secondary">Current Financial Year</button>
    <button id="resetButton" class="secondary">Reset</button>
    <button id="csvButton" class="secondary">Export CSV</button>
    <button id="printButton" class="secondary">Print / Save PDF</button>
@@ -573,6 +575,27 @@ $("logoutButton").addEventListener("click",async()=>{
  setLoginMessage("You have been signed out.",false);
 });
 
+function setThisMonth() {
+ const today = new Date();
+ const first = new Date(today.getFullYear(),today.getMonth(),1);
+ const last = new Date(today.getFullYear(),today.getMonth()+1,0);
+ $("fromDate").value = localDateKey(first);
+ $("toDate").value = localDateKey(last);
+ applyFilters();
+}
+
+function setCurrentFinancialYear() {
+ const today = new Date();
+ const startYear = today.getMonth() >= 3
+  ? today.getFullYear()
+  : today.getFullYear()-1;
+ $("fromDate").value = startYear + "-04-01";
+ $("toDate").value = (startYear+1) + "-03-31";
+ applyFilters();
+}
+
+$("thisMonthButton").addEventListener("click",setThisMonth);
+$("financialYearButton").addEventListener("click",setCurrentFinancialYear);
 $("applyButton").addEventListener("click",applyFilters);
 
 $("resetButton").addEventListener("click",()=>{
