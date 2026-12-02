@@ -215,6 +215,18 @@
             <p class="analytics-note">Based on the recorded payment collection date, not the order creation date. Historical payments without a recorded collection date are excluded from monthly totals.</p>
           </div>
 
+          <div class="analytics-panel" id="annualCodCollection">
+            <h3>Annual COD Collection — Financial Year</h3>
+            <button type="button" id="exportAnnualCodCsvButton" style="margin:0 0 14px">Export Annual CSV</button>
+            <div class="table-wrap">
+              <table class="analytics-table">
+                <thead><tr><th>Financial Year</th><th>Collected Orders</th><th>Amount Collected</th></tr></thead>
+                <tbody id="annualCodCollectionRows"><tr><td colspan="3">Loading annual collection report...</td></tr></tbody>
+              </table>
+            </div>
+            <p class="analytics-note">Financial years run from 1 April to 31 March. Figures use the recorded cash collection date. Older collected orders without a collection timestamp are not assigned to a financial year.</p>
+          </div>
+
           <div class="analytics-panel" id="codPaymentSummary">
             <h3>Cash on Delivery — Collection Summary</h3>
             <div class="analytics-grid">
