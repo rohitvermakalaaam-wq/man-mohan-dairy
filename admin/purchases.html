@@ -163,6 +163,9 @@ th{background:#f3f7f3;color:#34513d}
 
 <div class="actions no-print">
 <button type="button" id="applyFilter">Apply Filters</button>
+<button type="button" class="secondary" id="thisMonthButton">This Month</button>
+<button type="button" class="secondary" id="financialYearButton">Current Financial Year</button>
+<button type="button" class="secondary" id="allDatesButton">All Dates</button>
 <button type="button" class="secondary" id="clearFilter">Clear Filters</button>
 <button type="button" id="exportButton">Export CSV</button>
 <button type="button" class="secondary" id="printButton">Print Report</button>
@@ -483,6 +486,33 @@ showHistoryMessage(
 );
 }
 
+function formatDateInput(date){
+return [
+date.getFullYear(),
+String(date.getMonth()+1).padStart(2,"0"),
+String(date.getDate()).padStart(2,"0")
+].join("-");
+}
+
+function setDatePreset(preset){
+const now = new Date();
+let from = "";
+let to = "";
+
+if(preset === "month"){
+from = formatDateInput(new Date(now.getFullYear(),now.getMonth(),1));
+to = formatDateInput(new Date(now.getFullYear(),now.getMonth()+1,0));
+}else if(preset === "financialYear"){
+const startYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear()-1;
+from = formatDateInput(new Date(startYear,3,1));
+to = formatDateInput(new Date(startYear+1,2,31));
+}
+
+$("fromDate").value = from;
+$("toDate").value = to;
+applyFilters();
+}
+
 function clearFilters(){
 $("fromDate").value = "";
 $("toDate").value = "";
@@ -557,6 +587,9 @@ $("quantity").addEventListener("input",calculateTotal);
 $("unitCost").addEventListener("input",calculateTotal);
 $("purchaseForm").addEventListener("submit",savePurchase);
 $("applyFilter").addEventListener("click",applyFilters);
+$("thisMonthButton").addEventListener("click",()=>setDatePreset("month"));
+$("financialYearButton").addEventListener("click",()=>setDatePreset("financialYear"));
+$("allDatesButton").addEventListener("click",()=>setDatePreset("all"));
 $("clearFilter").addEventListener("click",clearFilters);
 $("exportButton").addEventListener("click",exportCSV);
 $("printButton").addEventListener("click",()=>window.print());
