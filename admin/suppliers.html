@@ -166,6 +166,8 @@ placeholder="Search supplier name or phone...">
 <option value="false">Inactive</option>
 </select>
 
+<button type="button" class="secondary" id="exportButton">Export CSV</button>
+
 <button type="button" class="secondary" id="refreshButton">
 Refresh
 </button>
@@ -402,6 +404,49 @@ function renderSuppliers(){
  }).join("");
 }
 
+function exportSuppliersCSV(){
+ const search=$("searchInput").value.trim().toLowerCase();
+ const filter=$("statusFilter").value;
+ const filtered=suppliers.filter(s=>{
+  const name=String(s.name||"").toLowerCase();
+  const phone=String(s.phone||"").toLowerCase();
+  return (name.includes(search)||phone.includes(search)) &&
+   (filter==="all"||String(s.is_active)===filter);
+ });
+
+ if(!filtered.length){
+  alert("No suppliers available to export.");
+  return;
+ }
+
+ const headers=[
+  "Supplier ID","Supplier Name","Mobile","Milk Rate per Litre",
+  "Address","Notes","Status","Purchase Records",
+  "Total Purchase Quantity","Total Purchase Amount","Created At"
+ ];
+
+ const rows=filtered.map(s=>{
+  const summary=getPurchaseSummary(s.id);
+  return [
+   s.id,s.name,s.phone||"",s.rate_per_litre??0,
+   s.address||"",s.notes||"",s.is_active?"Active":"Inactive",
+   summary.count,summary.quantity,summary.amount,s.created_at||""
+  ];
+ });
+
+ const cell=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const csv=[headers,...rows].map(row=>row.map(cell).join(",")).join("\r\n");
+ const blob=new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download="man-mohan-dairy-suppliers-"+new Date().toISOString().slice(0,10)+".csv";
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ URL.revokeObjectURL(url);
+}
+
 function resetForm(){
  $("supplierForm").reset();
  $("supplierId").value="";
@@ -607,6 +652,7 @@ $("cancelButton").addEventListener("click",resetForm);
 $("searchInput").addEventListener("input",renderSuppliers);
 $("statusFilter").addEventListener("change",renderSuppliers);
 $("refreshButton").addEventListener("click",refresh);
+$("exportButton").addEventListener("click",exportSuppliersCSV);
 
 $("supplierRows").addEventListener("click",event=>{
  const button=event.target.closest("button[data-action]");
