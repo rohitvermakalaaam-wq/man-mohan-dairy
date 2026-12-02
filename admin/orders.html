@@ -14,6 +14,7 @@ header{background:#174b35;color:white;padding:18px 22px}
 header h2{margin:0 0 12px}
 nav{display:flex;gap:16px;flex-wrap:wrap}
 nav a{color:white;text-decoration:none;font-size:14px}
+nav a:hover{text-decoration:underline}
 main{max-width:1200px;margin:25px auto;padding:0 15px}
 .card,.stat{background:white;border:1px solid #e4ebe5;border-radius:12px;padding:18px;margin-bottom:18px}
 h3{margin:0 0 15px;color:#174b35}
@@ -39,6 +40,10 @@ th{background:#f4f8f4;color:#415348}
 .muted{font-size:12px;color:#748078}
 .pill{display:inline-block;border-radius:20px;padding:5px 9px;background:#edf2ee;color:#415348;font-size:12px;font-weight:bold}
 .pending{background:#fff3cd;color:#805b00}
+.payment-pending{background:#fff3cd;color:#805b00}
+.payment-paid{background:#dcf5e5;color:#17653b}
+.payment-other{background:#edf2ee;color:#415348}
+.cod{background:#e8f0ff;color:#174b80}
 .confirmed{background:#dcecff;color:#174b80}
 .delivered{background:#dcf5e5;color:#17653b}
 .cancelled{background:#fee4e2;color:#a11c17}
@@ -65,6 +70,7 @@ th{background:#f4f8f4;color:#415348}
 <a href="milk-stock.html">Milk Stock</a>
 <a href="farmer-management.html">Farmers</a>
 <a href="products.html">Products</a>
+<a href="payment-tracking.html">COD Payment Tracking</a>
 </nav>
 </header>
 
@@ -297,6 +303,34 @@ function statusClass(status){
  return "";
 }
 
+function normalisePaymentMethod(value){
+ const method=String(value||"cod").trim().toLowerCase().replace(/[ _-]+/g,"");
+ return method==="cod"||method==="cashondelivery"?"cod":method;
+}
+
+function paymentMethodLabel(value){
+ const method=normalisePaymentMethod(value);
+ if(method==="cod")return "Cash on Delivery";
+ if(method==="online"||method==="onlinepayment")return "Online Payment";
+ return String(value||"Not specified");
+}
+
+function paymentStatusLabel(order){
+ const status=String(order.payment_status||"pending").trim().toLowerCase();
+ if(status==="paid")return normalisePaymentMethod(order.payment_method)==="cod"?"Collected":"Paid";
+ if(status==="pending")return "Pending";
+ if(status==="failed")return "Failed";
+ if(status==="refunded")return "Refunded";
+ return String(order.payment_status||"Unknown");
+}
+
+function paymentStatusClass(order){
+ const status=String(order.payment_status||"pending").trim().toLowerCase();
+ if(status==="paid")return "payment-paid";
+ if(status==="pending")return "payment-pending";
+ return "payment-other";
+}
+
 function getFilteredOrders(){
  const search=$("search").value.trim().toLowerCase();
  const status=$("statusFilter").value;
@@ -313,7 +347,7 @@ function getFilteredOrders(){
 
   return (!search||searchable.includes(search))&&
    (!status||order.status===status)&&
-   (!payment||order.payment_status===payment)&&
+   (!payment||String(order.payment_status||"pending").toLowerCase()===payment.toLowerCase())&&
    (!date||dateKey(order.created_at)===date);
  });
 }
@@ -390,8 +424,8 @@ function renderOrders(){
     <td>${itemHTML}</td>
     <td class="order-total">${money(order.total_amount)}</td>
     <td>
-     <div>${escapeHTML(order.payment_method||"—")}</div>
-     <span class="pill">${escapeHTML(order.payment_status||"Unknown")}</span>
+     <div><span class="pill ${normalisePaymentMethod(order.payment_method)==="cod"?"cod":""}">${escapeHTML(paymentMethodLabel(order.payment_method))}</span></div>
+     <div style="margin-top:7px"><span class="pill ${paymentStatusClass(order)}">${escapeHTML(paymentStatusLabel(order))}</span></div>
     </td>
     <td><span class="pill ${statusClass(order.status)}">${escapeHTML(order.status)}</span></td>
     <td><div class="order-actions">${actions}</div></td>
