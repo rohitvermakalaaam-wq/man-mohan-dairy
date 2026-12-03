@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#174b35"><title>Subscription Management | Man Mohan Dairy</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>*{box-sizing:border-box}body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}header{background:#174b35;color:#fff;padding:18px 5%;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header a{color:white;text-decoration:none}.wrap{max-width:1200px;margin:25px auto;padding:0 15px}.panel{background:#fff;padding:20px;border-radius:12px;box-shadow:0 3px 14px #0000000c;overflow-x:auto}h1,h2{color:#174b35}table{border-collapse:collapse;width:100%;min-width:900px}th,td{text-align:left;padding:11px;border-bottom:1px solid #e4ebe5;font-size:13px;vertical-align:top}th{background:#f5f8f5}.muted{color:#718078;font-size:13px}.pill{display:inline-block;padding:4px 8px;border-radius:18px;background:#edf5ef;color:#174b35;font-weight:700;font-size:11px}.error{color:#b42318}.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{background:#fff;padding:14px 18px;border-radius:10px;min-width:150px}.stat strong{display:block;color:#174b35;font-size:22px}.btn{background:#174b35;color:#fff;border:0;border-radius:8px;padding:9px 13px;cursor:pointer}</style></head>
+<body><header><strong>Man Mohan Dairy · Subscription Management</strong><nav><a href="index.html">Admin Dashboard</a>　<a href="../index.html">Customer Website</a></nav></header>
+<main class="wrap"><h1>Customer Subscriptions</h1><p class="muted">Weekly plans create 7 daily COD orders; monthly plans create 30 daily COD orders. Orders are generated automatically by the daily database schedule.</p><div id="message" class="muted">Loading…</div><div class="stats"><div class="stat">Active<strong id="activeCount">—</strong></div><div class="stat">Paused<strong id="pausedCount">—</strong></div><div class="stat">Completed<strong id="completedCount">—</strong></div></div><section class="panel" style="margin-top:18px"><button class="btn" id="refresh">Refresh</button><table><thead><tr><th>Subscription</th><th>Customer</th><th>Plan / Dates</th><th>Daily Items</th><th>Status</th><th>Next Delivery</th><th>Last Issue</th></tr></thead><tbody id="rows"><tr><td colspan="7">Loading…</td></tr></tbody></table></section></main>
+<script>
+"use strict";
+const db=supabase.createClient("https://cscjphfjksvskdvcwrmk.supabase.co","sb_publishable_sEY2QAom4NSLIFuZo6Z78g_2WOgNhXP");
+const $=id=>document.getElementById(id),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+async function load(){
+ const {data:session}=await db.auth.getSession();if(!session.session){location.href="../account.html";return;}
+ const {data:admin,error:adminError}=await db.from("admin_users").select("user_id").eq("user_id",session.session.user.id).maybeSingle();
+ if(adminError||!admin){$("message").textContent="Admin access required.";return;}
+ const {data:subs,error}=await db.from("customer_subscriptions").select("*").order("created_at",{ascending:false});
+ if(error)throw error;
+ const ids=[...new Set((subs||[]).map(s=>s.customer_id))];
+ let profiles=[];
+ if(ids.length){const p=await db.from("customer_profiles").select("user_id,full_name,phone,area,city").in("user_id",ids);if(p.error)throw p.error;profiles=p.data||[];}
+ const pm=new Map(profiles.map(p=>[p.user_id,p]));
+ $("activeCount").textContent=subs.filter(s=>s.status==="active").length;
+ $("pausedCount").textContent=subs.filter(s=>s.status==="paused").length;
+ $("completedCount").textContent=subs.filter(s=>s.status==="completed").length;
+ $("rows").innerHTML=subs.length?subs.map(s=>{const p=pm.get(s.customer_id)||{};const items=(s.items||[]).map(i=>"Product #"+i.product_id+" × "+i.quantity).join("<br>");return '<tr><td>#'+s.id+'</td><td>'+esc(p.full_name||"Customer")+'<br>'+esc(p.phone||"")+'<br>'+esc(p.area||"")+', '+esc(p.city||"")+'</td><td>'+esc(s.plan_type==="weekly"?"Weekly · 7 days":"Monthly · 30 days")+'<br>'+esc(s.start_date)+' to '+esc(s.end_date)+'</td><td>'+items+'</td><td><span class="pill">'+esc(s.status)+'</span></td><td>'+esc(s.next_delivery_date)+'</td><td class="'+(s.last_error?"error":"muted")+'">'+esc(s.last_error||"—")+'</td></tr>';}).join(""):'<tr><td colspan="7">No subscriptions yet.</td></tr>';
+ $("message").textContent=subs.length+" subscription(s) found.";
+}
+$("refresh").addEventListener("click",()=>load().catch(e=>$("message").textContent=e.message));
+load().catch(e=>$("message").textContent=e.message||"Could not load subscriptions.");
+</script></body></html>
