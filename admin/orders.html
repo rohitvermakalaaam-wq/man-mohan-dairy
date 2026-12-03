@@ -239,7 +239,7 @@ async function fetchAll(table,columns,orderColumn){
 async function loadOrders(){
  const loaded=await fetchAll(
   "orders",
-  "id,customer_id,total_amount,status,created_at,delivery_instructions,payment_method,payment_status",
+  "id,customer_id,total_amount,delivery_charge,status,created_at,delivery_instructions,payment_method,payment_status",
   "created_at"
  );
 
@@ -423,7 +423,7 @@ function renderOrders(){
       :""}
     </td>
     <td>${itemHTML}</td>
-    <td class="order-total">${money(order.total_amount)}</td>
+    <td class="order-total"><div>Total: ${money(order.total_amount)}</div><div class="muted">Delivery: ${money(order.delivery_charge)}</div><div class="muted">Items: ${money(Number(order.total_amount||0)-Number(order.delivery_charge||0))}</div></td>
     <td>
      <div><span class="pill ${normalisePaymentMethod(order.payment_method)==="cod"?"cod":""}">${escapeHTML(paymentMethodLabel(order.payment_method))}</span></div>
      <div style="margin-top:7px"><span class="pill ${paymentStatusClass(order)}">${escapeHTML(paymentStatusLabel(order))}</span></div>
@@ -556,7 +556,7 @@ function exportOrdersCSV(){
 
  const headers=[
   "Order ID","Order Date","Customer Name","Phone","Address",
-  "Items","Order Amount","Order Status","Payment Method",
+  "Items","Items Subtotal","Delivery Charge","Grand Total","Order Status","Payment Method",
   "Payment Status","Delivery Instructions"
  ];
 
@@ -578,6 +578,8 @@ function exportOrdersCSV(){
    customer.phone||"",
    address,
    items,
+   Number(order.total_amount||0)-Number(order.delivery_charge||0),
+   Number(order.delivery_charge||0),
    order.total_amount,
    order.status||"",
    paymentMethodLabel(order.payment_method),
