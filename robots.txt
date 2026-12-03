@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://rohitvermakalaaam-wq.github.io/man-mohan-dairy/sitemap.xml
