@@ -83,7 +83,9 @@
         </div>
       </div>
 
-      <nav class="navigation">
+      <button type="button" class="mobile-nav-toggle" id="mobileNavToggle" aria-expanded="false" aria-controls="adminNavigation"><span aria-hidden="true">☰</span><span>Menu</span></button>
+
+      <nav class="navigation" id="adminNavigation">
         <a href="#dashboard" class="active">Dashboard</a>
         <a href="#products">Products</a>
         <a href="#orders">Orders</a>
@@ -447,6 +449,26 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="admin.js?v=10"></script>
+  <script>
+    (() => {
+      const sidebar = document.querySelector('.sidebar');
+      const toggle = document.getElementById('mobileNavToggle');
+      const navigation = document.getElementById('adminNavigation');
+      if (!sidebar || !toggle || !navigation) return;
+      toggle.addEventListener('click', () => {
+        const open = sidebar.classList.toggle('nav-open');
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.querySelector('span').textContent = open ? '✕' : '☰';
+      });
+      navigation.addEventListener('click', (event) => {
+        if (event.target.closest('a') && window.matchMedia('(max-width: 650px)').matches) {
+          sidebar.classList.remove('nav-open');
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.querySelector('span').textContent = '☰';
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
 
