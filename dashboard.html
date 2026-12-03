@@ -767,8 +767,15 @@ async function cancelCustomerOrder(orderId, button) {
     return;
   }
 
-  if (String(order.status || "").toLowerCase() !== "pending") {
-    alert("Only Pending orders can be cancelled.");
+  const deliveryStatus = String(
+    customerDeliveries[String(orderId)]?.delivery_status || "Not Assigned"
+  ).toLowerCase();
+
+  if (
+    String(order.status || "").toLowerCase() !== "pending" ||
+    deliveryStatus !== "not assigned"
+  ) {
+    alert("An order can only be cancelled before delivery is assigned.");
     return;
   }
 
