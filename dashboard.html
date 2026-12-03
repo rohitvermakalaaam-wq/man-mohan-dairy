@@ -144,8 +144,11 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
       <div id="pushSetup" class="notice" style="margin:0 0 14px">
         <strong>Phone Push Notifications</strong>
         <p class="muted">Enable notifications to receive order and delivery updates even when this website is not open. Your browser will ask for permission.</p>
-        <button type="button" id="enablePushButton">Enable Push Notifications</button>
-        <div id="pushSetupMessage" class="muted" aria-live="polite"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="enablePushButton">Enable Push Notifications</button>
+          <button type="button" id="disablePushButton" class="secondary" hidden>Disable on This Device</button>
+        </div>
+        <div id="pushSetupMessage" class="muted" aria-live="polite">Checking this device…</div>
       </div>
 
       <div id="notifications">
@@ -372,6 +375,54 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from(raw, char => char.charCodeAt(0));
 }
 
+function updatePushSettingsUI(enabled, text) {
+  const enableButton = el("enablePushButton");
+  const disableButton = el("disablePushButton");
+  enableButton.hidden = enabled;
+  enableButton.disabled = false;
+  enableButton.textContent = "Enable Push Notifications";
+  disableButton.hidden = !enabled;
+  disableButton.disabled = false;
+  el("pushSetupMessage").textContent = text;
+}
+
+async function syncPushSettings() {
+  const message = el("pushSetupMessage");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    updatePushSettingsUI(false, "This browser does not support Web Push. Please use Chrome on Android.");
+    el("enablePushButton").disabled = true;
+    return;
+  }
+
+  try {
+    if (Notification.permission !== "granted") {
+      updatePushSettingsUI(false, Notification.permission === "denied"
+        ? "Notifications are blocked in browser settings. Allow them in Chrome site settings to enable push."
+        : "Push notifications are currently off on this device.");
+      return;
+    }
+
+    const registration = await navigator.serviceWorker.getRegistration("/man-mohan-dairy/");
+    const subscription = registration ? await registration.pushManager.getSubscription() : null;
+    if (!subscription) {
+      updatePushSettingsUI(false, "Push notifications are not enabled on this device.");
+      return;
+    }
+
+    const { error } = await db.from("push_subscriptions").upsert({
+      user_id: currentUser.id,
+      endpoint: subscription.endpoint,
+      subscription: subscription.toJSON(),
+      updated_at: new Date().toISOString()
+    }, { onConflict: "endpoint" });
+    if (error) throw error;
+
+    updatePushSettingsUI(true, "Push notifications are enabled on this device.");
+  } catch (error) {
+    updatePushSettingsUI(false, "Could not read notification settings: " + (error.message || error));
+  }
+}
+
 async function enablePushNotifications() {
   const button = el("enablePushButton");
   const message = el("pushSetupMessage");
@@ -409,15 +460,47 @@ async function enablePushNotifications() {
     }, { onConflict: "endpoint" });
 
     if (error) throw error;
-    message.textContent = "Push notifications enabled on this device.";
-    button.textContent = "Push Notifications Enabled";
+    updatePushSettingsUI(true, "Push notifications enabled on this device.");
   } catch (error) {
     message.textContent = error.message || "Could not enable push notifications.";
     button.disabled = false;
   }
 }
 
+async function disablePushNotifications() {
+  const button = el("disablePushButton");
+  const message = el("pushSetupMessage");
+  button.disabled = true;
+  message.textContent = "Disabling notifications on this device…";
+
+  try {
+    const registration = await navigator.serviceWorker.getRegistration("/man-mohan-dairy/");
+    const subscription = registration ? await registration.pushManager.getSubscription() : null;
+
+    if (subscription) {
+      const { error } = await db.from("push_subscriptions")
+        .delete()
+        .eq("user_id", currentUser.id)
+        .eq("endpoint", subscription.endpoint);
+      if (error) throw error;
+
+      const unsubscribed = await subscription.unsubscribe();
+      if (!unsubscribed) {
+        message.textContent = "This device was removed from push delivery, but the browser could not confirm unsubscribe.";
+        updatePushSettingsUI(false, message.textContent);
+        return;
+      }
+    }
+
+    updatePushSettingsUI(false, "Push notifications disabled on this device. Other registered devices are unchanged.");
+  } catch (error) {
+    message.textContent = error.message || "Could not disable push notifications.";
+    button.disabled = false;
+  }
+}
+
 el("enablePushButton").addEventListener("click", enablePushNotifications);
+el("disablePushButton").addEventListener("click", disablePushNotifications);
 
 /* NOTIFICATIONS */
 async function loadNotifications() {
@@ -1303,7 +1386,8 @@ async function initDashboard() {
   await Promise.all([
     loadProfile(),
     loadNotifications(),
-    loadOrders()
+    loadOrders(),
+    syncPushSettings()
   ]);
 
   subscribeToOrderUpdates();
