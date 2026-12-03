@@ -253,6 +253,7 @@ const STATUSES = [
 let orders = [];
 let deliveries = [];
 let profiles = {};
+let liveLocations = {};
 
 let isAdmin = false;
 let loading = false;
@@ -468,6 +469,20 @@ async function loadDeliveries() {
 
     deliveries = deliveryData;
 
+    const { data: liveRows, error: liveError } = await db
+      .from("customer_live_locations")
+      .select("order_id,latitude,longitude,is_sharing,updated_at")
+      .eq("is_sharing", true);
+
+    liveLocations = {};
+    if (!liveError) {
+      (liveRows || []).forEach(row => {
+        liveLocations[String(row.order_id)] = row;
+      });
+    } else {
+      console.warn("Live customer locations unavailable:", liveError.message);
+    }
+
     const customerIds = [
       ...new Set(
         orders.map(order => order.customer_id).filter(Boolean)
@@ -607,6 +622,15 @@ function renderDeliveries() {
       customer.city,
       customer.pincode
     ].filter(Boolean).join(", ");
+    const liveLocation = liveLocations[String(order.id)];
+    const hasCoordinates = liveLocation &&
+      Number.isFinite(Number(liveLocation.latitude)) &&
+      Number.isFinite(Number(liveLocation.longitude));
+    const locationAgeMs = liveLocation ? Date.now() - new Date(liveLocation.updated_at).getTime() : Infinity;
+    const locationIsFresh = hasCoordinates && locationAgeMs <= 60000;
+    const mapUrl = hasCoordinates
+      ? "https://www.google.com/maps?q=" + encodeURIComponent(liveLocation.latitude + "," + liveLocation.longitude)
+      : "";
 
     const allowedStatuses = getAllowedDeliveryStatuses(status);
     const options = allowedStatuses.map(option => `
@@ -646,6 +670,19 @@ function renderDeliveries() {
         <p><strong>Address:</strong>
           ${esc(address || "Not provided")}
         </p>
+
+        <div class="info-box">
+          <strong>Customer Live Location</strong>
+          ${locationIsFresh ? `
+            <p class="muted">Customer is sharing a recent location · Updated ${esc(formatDate(liveLocation.updated_at))}</p>
+            <p><a href="${esc(mapUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--green);font-weight:bold">View latest location on Google Maps ↗</a></p>
+          ` : hasCoordinates ? `
+            <p class="muted">Last shared location may be outdated · Updated ${esc(formatDate(liveLocation.updated_at))}</p>
+            <p><a href="${esc(mapUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--green);font-weight:bold">View last shared location on Google Maps ↗</a></p>
+          ` : `
+            <p class="muted">Customer is not currently sharing a live location.</p>
+          `}
+        </div>
 
         <p><strong>Order Status:</strong>
           <span class="status ${statusClass(order.status)}">
@@ -1015,6 +1052,12 @@ function startRealtime() {
       event:"*",
       schema:"public",
       table:"deliveries"
+    }, scheduleRefresh)
+
+    .on("postgres_changes", {
+      event:"*",
+      schema:"public",
+      table:"customer_live_locations"
     }, scheduleRefresh)
 
     .subscribe();
