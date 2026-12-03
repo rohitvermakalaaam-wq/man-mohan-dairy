@@ -340,3 +340,115 @@ body{background:#fbfdfb;color:var(--ink)}
  .promo-button{font-size:9px;padding:9px 10px}
  .subscription-art{font-size:39px}
 }
+
+
+/* Design 6 — Dark Green premium storefront */
+:root{
+ --green:#174b35;--deep:#092d20;--lime:#d7c99a;--cream:#f3efe3;
+ --ink:#f4f1e8;--muted:#c1c9bd;--line:#315542;--orange:#c9ad72;
+}
+html{background:#092d20}
+body{background:#092d20;color:#f4f1e8}
+.topline{background:#061f17;color:#e8e0c8;border-bottom:1px solid #315542}
+.header{background:#0c3827;border-color:#315542;box-shadow:0 5px 22px #0003}
+.brand,.brand strong{color:#f4f1e8}
+.brand small{color:#c1c9bd}
+.brand-mark{background:#d7c99a;color:#092d20}
+.desktop-nav a,.account-nav a{color:#e1e6dc}
+.desktop-nav a:hover,.account-nav a:hover{color:#d7c99a}
+.cart-button{background:#123f2d;border-color:#59715e;color:#fff}
+.cart-count{background:#d7c99a;color:#092d20}
+.mobile-menu-button{background:#123f2d;border-color:#59715e;color:#f4f1e8}
+.mobile-menu{background:#0c3827;border-color:#315542}
+.mobile-menu a{color:#f4f1e8;border-color:#315542}
+.hero{background:radial-gradient(ellipse at 85% 20%,#315b40 0%,transparent 42%),linear-gradient(120deg,#092d20,#123e2b 58%,#1c4a32);color:#f4f1e8}
+.hero:before{background:radial-gradient(circle,#d7c99a 0%,#a58d59 44%,#315b40 70%,transparent 72%);opacity:.12}
+.hero .eyebrow{background:#254b35;color:#e8d9ac}
+.hero h1,.section-heading h2,.subscribe h2{color:#f4f1e8}
+.hero h1 em{color:#d7c99a}
+.hero-copy>p,.hero-note{color:#c5d0c4}
+.hero-actions .primary-btn,.primary-btn{background:#d7c99a;color:#092d20;box-shadow:0 8px 20px #0003}
+.hero-actions .primary-btn:hover,.primary-btn:hover{background:#e6d9b5}
+.hero-actions .text-link{color:#f0e8d4;border-color:#8d9b80}
+.hero-art>img{border:1px solid #71856b;box-shadow:0 25px 60px #0005}
+.floating-card{background:#f3efe3;color:#153526}
+.floating-card small{color:#657468}
+.fresh-icon{background:#e5e0ce;color:#174b35}
+.hero-stamp{background:#d7c99a;color:#092d20}
+.benefits{background:#103a29;border:1px solid #315542;box-shadow:0 12px 35px #0003}
+.benefits>div{border-color:#315542}
+.benefits strong{color:#f4f1e8}
+.benefits small{color:#c1c9bd}
+.benefit-icon{background:#244b35;color:#e4d5a9}
+.category-showcase{background:#0b3324}
+.category-title h2{color:#f4f1e8}
+.category-title span{background:linear-gradient(90deg,transparent,#c9b77f)}
+.category-tile{color:#f1eee4}
+.category-art{border-color:#b9a875;box-shadow:inset 0 0 0 5px #173c2b,0 5px 18px #0004}
+.milk-art{background:radial-gradient(circle at 35% 30%,#f8f5e9,#b9c8bd 70%)}
+.curd-art{background:radial-gradient(circle at 35% 30%,#f7f1dc,#9fae8b 70%)}
+.paneer-art{background:radial-gradient(circle at 35% 30%,#f8f5e9,#b2c49a 70%)}
+.butter-art{background:radial-gradient(circle at 35% 30%,#fff1bd,#c9b56b 70%)}
+.snacks-art{background:radial-gradient(circle at 35% 30%,#f8e5c5,#a7ad7a 70%)}
+.home-delivery-promo{background:linear-gradient(110deg,#d7c99a,#b9a36c 65%,#8d7950);color:#092d20;box-shadow:0 14px 32px #0004}
+.promo-copy>span{color:#27422e}
+.promo-copy h2{color:#092d20}
+.promo-copy p{color:#243d2d}
+.promo-button{background:#092d20;color:#f3efe3}
+.subscription-showcase{background:linear-gradient(115deg,#1c4931,#0c3324 68%,#092d20);border:1px solid #45654a;box-shadow:0 12px 30px #0003}
+.subscription-label{background:#d7c99a;color:#092d20}
+.subscription-copy h2{color:#f4f1e8}
+.subscription-copy p{color:#d0d8ca}
+.subscription-button{background:#d7c99a;color:#092d20}
+.subscription-art{filter:drop-shadow(0 8px 8px #0005)}
+.shop-section{background:#092d20}
+.section-heading .eyebrow{color:#d7c99a}
+.section-heading p{color:#c1c9bd}
+.search-wrap{background:#123b2a;border-color:#49654f;color:#e8e0c8}
+.search-wrap input{background:transparent;color:#f4f1e8}
+.search-wrap input::placeholder{color:#aebbad}
+.filter{background:#123b2a;border-color:#49654f;color:#e2e8dc}
+.filter.active,.filter:hover{background:#d7c99a;border-color:#d7c99a;color:#092d20}
+.product-card{background:#103a29;border-color:#315542;box-shadow:0 6px 20px #0003}
+.product-card:hover{box-shadow:0 14px 30px #0005}
+.product-image{background:#1a4932}
+.product-info h3{color:#f4f1e8}
+.product-info p{color:#c1c9bd}
+.price{color:#e2d3a5}
+.price small{color:#c1c9bd}
+.product-tag{background:#d7c99a;color:#092d20}
+.add-btn{background:#d7c99a;color:#092d20}
+.add-btn:hover{background:#f0e4c1;color:#092d20}
+.empty-state{color:#c1c9bd}
+.delivery-band{background:linear-gradient(110deg,#d7c99a,#b6a16d);color:#092d20;box-shadow:0 14px 30px #0004}
+.delivery-band h2{color:#092d20}
+.delivery-band p{color:#263d2c}
+.delivery-band .eyebrow{color:#315039}
+.delivery-symbol{background:#092d2018;color:#092d20}
+.light-btn{background:#092d20;color:#f3efe3}
+.subscribe{background:#092d20}
+.subscribe p{color:#c1c9bd}
+.subscribe-card{background:#123b2a;border-color:#49654f;box-shadow:0 10px 28px #0003}
+.subscribe-card strong{color:#f4f1e8}
+.subscribe-card small{color:#c1c9bd}
+.milk-drop{color:#d7c99a}
+.subscribe-card .coming{background:#d7c99a;color:#092d20}
+.footer{background:#061f17;border-color:#315542}
+.footer p,.footer>small{color:#b8c3b6}
+.footer .brand strong{color:#f4f1e8}
+.overlay{background:#020d08c9}
+.cart-drawer,.modal{background:#103a29;color:#f4f1e8;border-left:1px solid #315542}
+.drawer-head{border-color:#315542}
+.drawer-head h2,.modal h2{color:#f4f1e8}
+.close-btn{background:#244b35;color:#f4f1e8}
+.cart-row{border-color:#315542}
+.cart-row small,.cart-bottom p,.modal p{color:#c1c9bd}
+.subtotal{color:#e8e6da}
+.subtotal strong{color:#e1d2a4}
+.cart-bottom{border-color:#315542}
+.modal{box-shadow:0 20px 60px #0008}
+.modal-icon{color:#d7c99a}
+@media(max-width:700px){
+ .benefits{background:#103a29}
+ .home-delivery-promo{background:linear-gradient(110deg,#d7c99a,#a99360)}
+}
