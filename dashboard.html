@@ -1276,6 +1276,14 @@ async function loadCustomerDeliveries() {
     if (!customerDeliveries[key]) customerDeliveries[key] = delivery;
   });
 
+  if (customerLocationWatchOrderId !== null) {
+    const watchedOrder = currentOrders.find(item => Number(item.id) === customerLocationWatchOrderId);
+    const watchedDeliveryStatus = String(customerDeliveries[String(customerLocationWatchOrderId)]?.delivery_status || "").toLowerCase();
+    if (!watchedOrder || ["delivered", "cancelled"].includes(String(watchedOrder.status || "").toLowerCase()) || watchedDeliveryStatus === "delivered") {
+      await stopCustomerLiveLocation(customerLocationWatchOrderId);
+    }
+  }
+
   renderOrderTracking();
 }
 
@@ -1481,7 +1489,15 @@ async function startCustomerLiveLocation(orderId) {
     if (customerLocationWatchId !== null) navigator.geolocation.clearWatch(customerLocationWatchId);
     customerLocationWatchId = null;
     customerLocationWatchOrderId = null;
-    setLiveLocationStatus(orderId, messages[error.code] || "Location sharing stopped.");
+    db.from("customer_live_locations").update({
+      latitude: null,
+      longitude: null,
+      is_sharing: false,
+      updated_at: new Date().toISOString()
+    }).eq("order_id", Number(orderId)).then(() => {
+      customerLiveLocations[String(orderId)] = { order_id: Number(orderId), is_sharing: false, updated_at: new Date().toISOString() };
+      setLiveLocationStatus(orderId, messages[error.code] || "Location sharing stopped.");
+    });
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
 }
 
