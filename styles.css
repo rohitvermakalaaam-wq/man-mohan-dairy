@@ -1311,3 +1311,77 @@ body{background:#fbfefb!important;color:var(--ink)!important}
   .product-grid{gap:10px!important}
   .product-image{height:137px!important}
 }
+
+
+/* Full-width milk splash hero — aligned to the supplied reference */
+.hero{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  align-items:center!important;gap:0!important;
+  min-height:590px!important;padding:58px 5vw 92px!important;
+  background:
+    radial-gradient(ellipse at 88% 42%,rgba(139,221,121,.32) 0%,rgba(205,243,198,.25) 36%,transparent 70%),
+    linear-gradient(105deg,#f8fff8 0%,#f0faef 48%,#e6f6e3 100%)!important;
+}
+.hero-copy{position:relative!important;z-index:2!important;width:100%!important;max-width:560px!important}
+.hero-art{
+  position:absolute!important;z-index:1!important;top:0!important;right:0!important;
+  bottom:0!important;width:61%!important;height:100%!important;max-width:none!important;
+  min-height:0!important;display:block!important;overflow:hidden!important;
+}
+.hero-art>img{
+  display:block!important;width:100%!important;height:100%!important;min-height:0!important;
+  object-fit:cover!important;object-position:center 48%!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  mix-blend-mode:multiply!important;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.25) 9%,#000 24%)!important;
+  mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.25) 9%,#000 24%)!important;
+}
+.hero .eyebrow{position:relative!important;z-index:3!important}
+.hero h1{max-width:580px!important}
+.benefits{
+  position:relative!important;z-index:4!important;
+  max-width:1180px!important;margin:-54px auto 0!important;
+  width:calc(100% - 52px)!important;padding:19px 16px!important;
+  border:1px solid #e3eee5!important;border-radius:24px!important;
+  background:rgba(255,255,255,.97)!important;
+  box-shadow:0 12px 28px #164b2518!important;
+}
+@media(max-width:850px){
+  .hero{
+    grid-template-columns:minmax(0,1fr)!important;
+    min-height:500px!important;padding:56px 30px 100px!important;
+    background:
+      linear-gradient(90deg,#f8fff8 0%,rgba(246,255,246,.96) 36%,rgba(237,250,234,.58) 60%,rgba(230,246,225,.12) 100%),
+      linear-gradient(105deg,#f8fff8,#e6f6e3)!important;
+  }
+  .hero-copy{width:58%!important;max-width:440px!important}
+  .hero-art{width:68%!important;right:0!important;top:0!important;bottom:0!important;height:100%!important}
+  .hero-art>img{object-position:55% center!important}
+  .hero h1{font-size:clamp(43px,8vw,64px)!important}
+  .hero-tagline{font-size:clamp(19px,3.5vw,27px)!important}
+  .hero-copy>p{font-size:clamp(12px,2vw,15px)!important}
+  .hero-actions{margin-top:23px!important}
+  .hero-actions .primary-btn{font-size:13px!important;padding:13px 19px!important}
+  .benefits{margin:-52px 18px 0!important;width:calc(100% - 36px)!important}
+}
+@media(max-width:480px){
+  .hero{
+    min-height:470px!important;padding:54px 18px 95px!important;
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  .hero-copy{width:61%!important;max-width:none!important}
+  .hero .eyebrow{font-size:9px!important;padding:8px 11px!important}
+  .hero h1{font-size:clamp(36px,10vw,45px)!important;line-height:.98!important;margin:18px 0 13px!important}
+  .hero-tagline{font-size:17px!important;line-height:1.15!important}
+  .hero-copy>p{font-size:11px!important;line-height:1.45!important}
+  .hero-actions{margin-top:19px!important}
+  .hero-actions .primary-btn{padding:11px 15px!important;font-size:11px!important}
+  .hero-art{width:72%!important;right:0!important;top:0!important;bottom:0!important;height:100%!important}
+  .hero-art>img{object-position:54% center!important}
+  .benefits{margin:-46px 12px 0!important;width:calc(100% - 24px)!important;padding:12px 5px!important}
+  .benefits>div{padding:4px 3px!important;gap:5px!important}
+  .benefit-icon{width:32px!important;height:32px!important;flex-basis:32px!important}
+  .benefits strong{font-size:8px!important}
+  .benefits small{font-size:7px!important}
+}
