@@ -429,6 +429,7 @@ footer{color:#87948b;padding:30px 15px}
 <header>
   <h1>Man Mohan Dairy</h1>
   <div class="header-actions">
+    <a id="backDashboardMenu" class="secondary" href="dashboard.html" style="display:none;margin:0;padding:10px 14px;border-radius:8px;color:#174b35;font-weight:700">← Dashboard Menu</a>
     <button type="button" class="secondary" onclick="logout()" style="margin:0">Logout</button>
   </div>
 </header>
@@ -1859,31 +1860,33 @@ function printOrderInvoice(orderId) {
   printWindow.document.close();
 }
 
-/* CUSTOMER DASHBOARD: open one selected menu panel at a time */
+/* CUSTOMER DASHBOARD: each menu option opens as its own page view */
+const dashboardPanelIds = ["profileSection","notificationsSection","supportSection","subscriptionsSection","ordersSection","trackingSection","historySection"];
 function openDashboardPanel(panelId) {
-  const panels = ["profileSection","notificationsSection","supportSection","subscriptionsSection","ordersSection","trackingSection","historySection"];
-  const target = el(panelId);
-  if (!target) return;
-  const shouldOpen = target.hidden;
-  panels.forEach(id => { const panel = el(id); if (panel) panel.hidden = true; });
-  document.querySelectorAll("[data-dashboard-panel]").forEach(button => {
-    button.classList.remove("selected");
-    button.setAttribute("aria-expanded","false");
-  });
-  if (shouldOpen) {
-    target.hidden = false;
-    const trigger = document.querySelector('[data-dashboard-panel="' + panelId + '"]');
-    if (trigger) { trigger.classList.add("selected"); trigger.setAttribute("aria-expanded","true"); }
-    target.scrollIntoView({behavior:"smooth",block:"start"});
-  }
+  if (!dashboardPanelIds.includes(panelId) || !el(panelId)) return;
+  window.location.href = "dashboard.html?section=" + encodeURIComponent(panelId);
 }
+
+// Resolve the selected section from the URL. Keep the dashboard menu as the home view.
+const requestedPanel = new URLSearchParams(window.location.search).get("section") || window.location.hash.slice(1);
+const isDetailView = dashboardPanelIds.includes(requestedPanel);
+dashboardPanelIds.forEach(id => {
+  const panel = el(id);
+  if (panel) panel.hidden = !isDetailView || id !== requestedPanel;
+});
+const shortcutMenu = document.querySelector(".dashboard-shortcuts");
+if (shortcutMenu) shortcutMenu.hidden = isDetailView;
+const welcomeHeading = document.querySelector(".welcome h2");
+if (welcomeHeading && isDetailView) {
+  const selectedButton = document.querySelector('[data-dashboard-panel="' + requestedPanel + '"]');
+  const selectedTitle = selectedButton?.querySelector("strong")?.textContent?.trim();
+  welcomeHeading.textContent = selectedTitle || "My Dashboard";
+}
+const backMenuLink = el("backDashboardMenu");
+if (backMenuLink && isDetailView) backMenuLink.style.display = "inline-flex";
 document.querySelectorAll("[data-dashboard-panel]").forEach(button => {
   button.addEventListener("click", () => openDashboardPanel(button.dataset.dashboardPanel));
 });
-
-// Open the requested dashboard section when arriving from the website menu.
-const requestedPanel = window.location.hash.slice(1);
-if (requestedPanel) openDashboardPanel(requestedPanel);
 
 /* REALTIME UPDATES */
 
