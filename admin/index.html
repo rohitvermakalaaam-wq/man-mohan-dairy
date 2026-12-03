@@ -352,15 +352,17 @@
                 <th>Product</th>
                 <th>Unit</th>
                 <th>Price</th>
+                <th>Stock Status</th>
                 <th>Availability</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody id="productList">
-              <tr><td colspan="5">Loading products...</td></tr>
+              <tr><td colspan="6">Loading products...</td></tr>
             </tbody>
           </table>
         </div>
+        <p class="muted">Stock values follow Stock Management. Products marked “Not tracked” do not use individual product stock tracking; fresh milk stock is managed separately in Milk Stock Management.</p>
       </section>
 
       <section id="orders" class="panel-section">
@@ -443,7 +445,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="admin.js?v=9"></script>
+  <script src="admin.js?v=10"></script>
 </body>
 </html>
 
