@@ -578,6 +578,68 @@ function showNewOrderAlert(order) {
   }
 }
 
+function updateBrowserAlertsButton() {
+  const button = $("enableBrowserAlertsButton");
+  if (!button) return;
+
+  if (!("Notification" in window)) {
+    button.textContent = "Browser Alerts Not Supported";
+    button.disabled = true;
+    return;
+  }
+
+  if (Notification.permission === "granted") {
+    button.textContent = "Browser Alerts Enabled";
+    button.disabled = true;
+  } else if (Notification.permission === "denied") {
+    button.textContent = "Alerts Blocked in Browser Settings";
+    button.disabled = true;
+  } else {
+    button.textContent = "Enable Browser Alerts";
+    button.disabled = false;
+  }
+}
+
+async function enableAdminBrowserAlerts() {
+  const button = $("enableBrowserAlertsButton");
+  if (!("Notification" in window)) {
+    showMessage("This browser does not support desktop notifications.", true);
+    updateBrowserAlertsButton();
+    return;
+  }
+
+  if (!window.isSecureContext) {
+    showMessage("Browser notifications require a secure HTTPS connection.", true);
+    return;
+  }
+
+  try {
+    const permission = await Notification.requestPermission();
+    updateBrowserAlertsButton();
+
+    if (permission === "granted") {
+      showMessage("Browser alerts enabled. Keep the admin dashboard open to receive live new-order alerts.");
+      new Notification("Man Mohan Dairy", {
+        body: "New-order browser alerts are enabled."
+      });
+    } else {
+      showMessage(
+        permission === "denied"
+          ? "Browser alerts were blocked. Allow notifications for this website in browser settings."
+          : "Browser alert permission was not granted.",
+        true
+      );
+    }
+  } catch (error) {
+    console.error("Browser notification permission error:", error);
+    showMessage("Could not enable browser alerts. Please check browser settings.", true);
+    updateBrowserAlertsButton();
+  }
+}
+
+$("enableBrowserAlertsButton")?.addEventListener("click", enableAdminBrowserAlerts);
+updateBrowserAlertsButton();
+
 function startAdminOrderAlerts() {
   if (!currentAdmin || adminOrdersChannel) return;
 
