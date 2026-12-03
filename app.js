@@ -574,6 +574,7 @@ async function startCheckout() {
 
     <div class="checkout-section">
       <h3>Delivery Address</h3>
+      <p><strong>Delivery available across all areas of Lakhimpur Kheri · ₹5 per order.</strong></p>
 
       <p>
         <strong>${escapeHTML(profile.full_name)}</strong><br>
