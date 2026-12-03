@@ -588,6 +588,8 @@ function renderDeliveries() {
 
     const status = delivery?.delivery_status || "Not Assigned";
     const cancelled = isCancelled(order);
+    const pendingOrder = String(order.status || '').toLowerCase() === 'pending';
+    const deliveryLocked = cancelled || pendingOrder;
     const saving = savingOrders.has(String(order.id));
     const codOrder = isCODOrder(order);
     const paymentPaid = isPaymentPaid(order);
@@ -678,6 +680,10 @@ function renderDeliveries() {
           <div class="readonly-note">
             This order is cancelled. Delivery assignment and updates are disabled.
           </div>
+        ` : pendingOrder ? `
+          <div class="readonly-note">
+            Confirm this order in Order Management before assigning delivery.
+          </div>
         ` : ""}
 
         <label>Delivery Person Name</label>
@@ -688,7 +694,7 @@ function renderDeliveries() {
           autocomplete="name"
           value="${esc(delivery?.delivery_person || "")}"
           placeholder="Enter delivery person's name"
-          ${cancelled ? "disabled" : ""}>
+          ${deliveryLocked ? "disabled" : ""}>
 
         <label>Delivery Phone</label>
         <input
@@ -698,10 +704,10 @@ function renderDeliveries() {
           autocomplete="tel"
           value="${esc(delivery?.delivery_phone || "")}"
           placeholder="Enter delivery phone number"
-          ${cancelled ? "disabled" : ""}>
+          ${deliveryLocked ? "disabled" : ""}>
 
         <label>Delivery Status</label>
-        <select data-field="status" ${cancelled ? "disabled" : ""}>
+        <select data-field="status" ${deliveryLocked ? "disabled" : ""}>
           ${options}
         </select>
 
@@ -711,7 +717,7 @@ function renderDeliveries() {
           maxlength="1000"
           rows="3"
           placeholder="Add delivery note or failure reason"
-          ${cancelled ? "disabled" : ""}
+          ${deliveryLocked ? "disabled" : ""}
         >${esc(delivery?.delivery_note || "")}</textarea>
 
         <div class="muted">
@@ -725,7 +731,7 @@ function renderDeliveries() {
           <button
             type="button"
             data-save-order="${esc(order.id)}"
-            ${cancelled || saving ? "disabled" : ""}>
+            ${deliveryLocked || saving ? "disabled" : ""}>
             ${saving ? "Saving..." : "Save Delivery"}
           </button>
         </div>
@@ -755,6 +761,11 @@ async function saveDelivery(orderId) {
 
   if (isCancelled(order)) {
     showMessage("Cancelled orders cannot be assigned for delivery.", "error");
+    return;
+  }
+
+  if (String(order.status || '').toLowerCase() === 'pending') {
+    showMessage('Confirm this order in Order Management before assigning delivery.', 'error');
     return;
   }
 
