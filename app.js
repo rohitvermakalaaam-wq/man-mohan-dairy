@@ -448,6 +448,7 @@ function openModal() {
 
 function closeModal() {
   modal.classList.remove("open");
+  selectedDeliveryLocation = null;
 }
 
 // ---------------- START CHECKOUT ----------------
