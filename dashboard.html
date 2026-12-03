@@ -1881,6 +1881,10 @@ document.querySelectorAll("[data-dashboard-panel]").forEach(button => {
   button.addEventListener("click", () => openDashboardPanel(button.dataset.dashboardPanel));
 });
 
+// Open the requested dashboard section when arriving from the website menu.
+const requestedPanel = window.location.hash.slice(1);
+if (requestedPanel) openDashboardPanel(requestedPanel);
+
 /* REALTIME UPDATES */
 
 const customerRealtimeStates = {
