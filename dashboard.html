@@ -77,6 +77,104 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
 .order-feedback-form select,.order-feedback-form textarea{width:100%;padding:10px;border:1px solid #cbd8ce;border-radius:7px;font:inherit;background:#fff}
 .order-feedback-form button{margin-top:10px;padding:10px 14px}
 .order-feedback-form button:disabled{opacity:.6}
+
+/* Professional customer dashboard layout */
+header{
+  padding:22px clamp(18px,4vw,42px);
+  align-items:center;
+  flex-wrap:wrap;
+  box-shadow:0 8px 24px #071f1722;
+}
+header h1{font-size:clamp(21px,3vw,28px);letter-spacing:-.03em}
+.header-actions{gap:9px}
+.header-actions>a{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:40px;padding:9px 14px;border:1px solid #ffffff35;
+  border-radius:9px;background:#ffffff12;font-size:14px;font-weight:600;
+}
+.header-actions>a:hover{background:#ffffff24}
+.header-actions .notification-bell{margin:0;min-height:40px}
+.wrap{max-width:1120px;margin:30px auto;padding:0 22px}
+.welcome{padding:4px 2px 8px}
+.welcome h2{font-size:clamp(25px,3vw,32px);letter-spacing:-.03em}
+.welcome .muted{font-size:14px}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:22px}
+.card{padding:24px;border:1px solid #e7eee8;border-radius:17px;box-shadow:0 7px 25px #123b2709;margin-bottom:22px}
+.card h2{font-size:21px;letter-spacing:-.02em}
+input,textarea{border-color:#d5e0d7;min-height:46px}
+button,.card a{transition:background .15s ease,transform .15s ease}
+button{min-height:42px}
+button:hover,.card a:hover{transform:translateY(-1px)}
+.notification-toolbar{margin-bottom:16px}
+.notification-toolbar h2{font-size:21px}
+.notification-count{padding:7px 12px}
+.notification-filters{display:flex;gap:8px;flex-wrap:wrap}
+.notification-filters button{border-radius:9px;padding:9px 13px;min-height:38px}
+#markAllReadButton{border-radius:9px}
+#pushSetup{padding:16px;border:1px solid #e0ebe2}
+#pushSetup button{margin-top:5px}
+.notice{padding:16px;border:1px solid #e2ebe4;border-radius:12px;margin:10px 0}
+.notice.unread{border-left:4px solid #174b35}
+.notice-actions button{min-height:36px}
+.order{padding:17px;border-radius:12px;background:#fff}
+.table-wrap{overflow:visible}
+table{min-width:0;width:100%;table-layout:fixed}
+th,td{padding:13px 10px;font-size:13px;overflow-wrap:anywhere}
+th{font-size:12px;letter-spacing:.02em}
+.order-detail-box{box-shadow:0 20px 60px #0003}
+footer{margin-top:15px;background:#f4f7f4}
+@media(max-width:760px){
+  header{display:flex;align-items:flex-start;gap:13px;padding:18px}
+  header h1{width:100%;font-size:23px}
+  .header-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .header-actions>a,.header-actions>button{width:100%;margin:0!important;min-height:42px}
+  .header-actions .notification-bell{grid-column:1/-1;justify-content:center}
+  .wrap{margin:19px auto;padding:0 14px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:0}
+  .card{padding:18px;margin-bottom:15px;border-radius:15px}
+  .card h2{font-size:19px}
+  .notification-toolbar{align-items:center}
+  .notification-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .notification-filters button{padding:9px 5px;font-size:12px;white-space:normal}
+  #markAllReadButton{width:100%;margin:0 0 12px!important}
+  #pushSetup>div{display:grid!important;grid-template-columns:1fr}
+  #pushSetup button{width:100%;margin:5px 0 0}
+  .table-wrap{overflow:visible}
+  table,tbody{display:block;width:100%}
+  thead{display:none}
+  tbody tr{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:0 12px;padding:8px 12px;margin:10px 0;
+    border:1px solid #e2ebe4;border-radius:12px;background:#fff;
+  }
+  tbody td{
+    display:flex;flex-direction:column;gap:5px;
+    padding:10px 2px;border-bottom:1px solid #edf1ed;
+    font-size:13px;min-width:0;
+  }
+  tbody td:nth-child(1)::before{content:"Order ID"}
+  tbody td:nth-child(2)::before{content:"Date"}
+  tbody td:nth-child(3)::before{content:"Total"}
+  tbody td:nth-child(4)::before{content:"Order Status"}
+  tbody td:nth-child(5)::before{content:"Payment"}
+  tbody td:nth-child(6)::before{content:"Payment Status"}
+  tbody td::before{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#78877d;font-weight:700}
+  tbody td:nth-child(2),tbody td:nth-child(5){overflow-wrap:anywhere}
+  .order-actions{gap:7px}
+  .order-actions button{flex:1;min-width:125px}
+  .delivery-progress{margin:16px 0}
+  .order-detail-modal{padding:10px}
+  .order-detail-box{padding:16px;border-radius:14px}
+  .detail-table{min-width:420px}
+}
+@media(max-width:380px){
+  .header-actions{grid-template-columns:1fr 1fr}
+  .header-actions>a{font-size:12px;padding:8px}
+  .notification-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  tbody tr{gap:0 8px;padding:7px 9px}
+  tbody td{font-size:12px}
+}
+
 </style>
 </head>
 
