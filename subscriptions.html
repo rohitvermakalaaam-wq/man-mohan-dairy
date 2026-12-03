@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174b35">
+<title>My Subscriptions | Man Mohan Dairy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f4;color:#203328;font-family:Arial,sans-serif}header{background:#174b35;color:#fff;padding:17px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header a{color:#fff;text-decoration:none;font-weight:600}.wrap{max-width:950px;margin:24px auto;padding:0 15px}.card{background:#fff;padding:20px;border-radius:13px;margin-bottom:18px;box-shadow:0 3px 14px #0000000c}.card h2{margin:0 0 14px;color:#174b35;font-size:20px}label{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}select,input,textarea{width:100%;padding:11px;border:1px solid #ccd7cf;border-radius:8px;font-size:15px}textarea{min-height:65px}button{border:0;border-radius:8px;padding:10px 14px;background:#174b35;color:#fff;font-weight:700;cursor:pointer;margin:8px 6px 0 0}button.secondary{background:#e8f0eb;color:#174b35}button.danger{background:#b42318}button:disabled{opacity:.55;cursor:not-allowed}.muted{color:#718078;font-size:13px;line-height:1.5}.message{padding:11px;border-radius:8px;margin:10px 0}.error{background:#fff0ee;color:#b42318}.success{background:#edf8ef;color:#176b38}.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px}.product{border:1px solid #e1e9e3;border-radius:9px;padding:12px}.product strong{display:block;color:#174b35}.product small{color:#718078}.product input{margin-top:8px}.sub{border:1px solid #e1e9e3;border-radius:10px;padding:14px;margin:12px 0}.sub h3{margin:0 0 8px;color:#174b35}.pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#edf5ef;color:#174b35;font-size:12px;font-weight:700}.sub-actions{display:flex;gap:6px;flex-wrap:wrap}footer{text-align:center;color:#78847c;padding:20px;font-size:13px}
+</style>
+</head>
+<body>
+<header><strong>Man Mohan Dairy · Subscriptions</strong><nav><a href="index.html">Home</a>　<a href="dashboard.html">My Dashboard</a></nav></header>
+<main class="wrap">
+<section class="card">
+<h2>Start a Daily Delivery Subscription</h2>
+<p class="muted">Choose your products once. We will create one Cash on Delivery order automatically each day for the selected plan. Delivery is available only within Lakhimpur Kheri city. Each daily order has a ₹5 delivery charge.</p>
+<div id="pageMessage" aria-live="polite"></div>
+<label for="plan">Subscription Plan</label>
+<select id="plan"><option value="weekly">Weekly — 7 daily deliveries</option><option value="monthly">Monthly — 30 daily deliveries</option></select>
+<p class="muted">First delivery starts tomorrow. You pay separately by Cash on Delivery for each daily order. This is not a prepaid plan.</p>
+<h3>Choose products and daily quantities</h3>
+<div id="products" class="products"><p class="muted">Loading products…</p></div>
+<label for="instructions">Delivery Instructions (optional)</label>
+<textarea id="instructions" maxlength="500" placeholder="Any regular delivery instructions"></textarea>
+<button id="createButton" type="button">Start Subscription</button>
+</section>
+<section class="card">
+<h2>My Subscriptions</h2>
+<div id="subscriptionList"><p class="muted">Loading subscriptions…</p></div>
+</section>
+</main>
+<footer>Man Mohan Dairy · Fresh essentials for your everyday mornings</footer>
+<script>
+"use strict";
+const SUPABASE_URL="https://cscjphfjksvskdvcwrmk.supabase.co";
+const SUPABASE_KEY="sb_publishable_sEY2QAom4NSLIFuZo6Z78g_2WOgNhXP";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let user=null,products=[];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+const money=v=>"₹"+Number(v||0).toFixed(2);
+function message(text,type="success"){$("pageMessage").innerHTML='<div class="message '+type+'">'+esc(text)+'</div>';}
+async function init(){
+ const {data,error}=await db.auth.getSession();
+ if(error||!data.session){location.href="account.html";return;}
+ user=data.session.user;
+ const {data:profile,error:profileError}=await db.from("customer_profiles").select("full_name,phone,address_line,area,city,pincode").eq("user_id",user.id).maybeSingle();
+ if(profileError)throw profileError;
+ if(!profile||!profile.full_name||!profile.phone||!profile.address_line||!profile.area||!profile.pincode){message("Please complete your delivery address in My Account before subscribing.","error");$("createButton").disabled=true;return;}
+ const city=String(profile.city||"").toLowerCase().replace(/[^a-z]/g,"");
+ if(!["lakhimpur","lakhimpurkheri"].includes(city)){message("Subscriptions are available only within Lakhimpur Kheri city.","error");$("createButton").disabled=true;return;}
+ const p=await db.from("products").select("id,name,unit,price").eq("is_available",true).order("name");
+ if(p.error)throw p.error;
+ products=p.data||[];
+ renderProducts();
+ await loadSubscriptions();
+}
+function renderProducts(){
+ $("products").innerHTML=products.length?products.map(p=>'<label class="product"><strong>'+esc(p.name)+'</strong><small>'+esc(p.unit)+' · '+money(p.price)+'</small><input type="number" min="0" max="20" step="1" value="0" data-product-id="'+Number(p.id)+'" aria-label="Daily quantity for '+esc(p.name)+'"></label>').join(""):'<p class="muted">No products are currently available for subscription.</p>';
+}
+async function loadSubscriptions(){
+ const {data,error}=await db.from("customer_subscriptions").select("id,plan_type,items,start_date,end_date,next_delivery_date,status,last_error,created_at").eq("customer_id",user.id).order("created_at",{ascending:false});
+ if(error)throw error;
+ if(!data.length){$("subscriptionList").innerHTML='<p class="muted">You do not have any subscriptions yet.</p>';return;}
+ $("subscriptionList").innerHTML=data.map(s=>{
+ const items=(s.items||[]).map(i=>{const p=products.find(x=>Number(x.id)===Number(i.product_id));return esc(p?.name||("Product #"+i.product_id))+" × "+Number(i.quantity);}).join(", ");
+ const action=s.status==="active"?'<button class="secondary" data-action="pause" data-id="'+s.id+'">Pause</button><button class="danger" data-action="cancel" data-id="'+s.id+'">Cancel</button>':s.status==="paused"?'<button data-action="resume" data-id="'+s.id+'">Resume</button><button class="danger" data-action="cancel" data-id="'+s.id+'">Cancel</button>':"";
+ return '<article class="sub"><h3>'+esc(s.plan_type==="weekly"?"Weekly Plan":"Monthly Plan")+' <span class="pill">'+esc(s.status)+'</span></h3><p class="muted">Daily items: '+items+'</p><p class="muted">From '+esc(s.start_date)+' to '+esc(s.end_date)+' · Next delivery: '+esc(s.next_delivery_date)+'</p>'+(s.last_error?'<p class="message error">Last delivery could not be created: '+esc(s.last_error)+'</p>':"")+'<div class="sub-actions">'+action+'</div></article>';
+ }).join("");
+}
+$("createButton").addEventListener("click",async()=>{
+ const button=$("createButton");button.disabled=true;button.textContent="Creating…";
+ try{
+ const items=[...$("products").querySelectorAll("[data-product-id]")].map(i=>({product_id:Number(i.dataset.productId),quantity:Number(i.value)})).filter(i=>Number.isInteger(i.quantity)&&i.quantity>0);
+ if(!items.length)throw new Error("Select at least one product and daily quantity.");
+ if(items.some(i=>i.quantity>20))throw new Error("Maximum daily quantity per product is 20.");
+ const {data,error}=await db.rpc("create_customer_subscription",{p_plan_type:$("plan").value,p_items:items,p_delivery_instructions:$("instructions").value.trim()||null});
+ if(error)throw error;
+ message("Subscription #"+data+" created. Your first scheduled delivery is tomorrow. Each daily order will be Cash on Delivery.");
+ [...$("products").querySelectorAll("[data-product-id]")].forEach(i=>i.value="0");
+ $("instructions").value="";
+ await loadSubscriptions();
+ }catch(e){message(e.message||"Could not create subscription.","error");}
+ finally{button.disabled=false;button.textContent="Start Subscription";}
+});
+$("subscriptionList").addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-action]");if(!b)return;
+ b.disabled=true;
+ try{
+ const {error}=await db.rpc("update_customer_subscription",{p_subscription_id:Number(b.dataset.id),p_action:b.dataset.action});
+ if(error)throw error;
+ message("Subscription updated.");
+ await loadSubscriptions();
+ }catch(err){message(err.message||"Could not update subscription.","error");b.disabled=false;}
+});
+init().catch(e=>message(e.message||"Could not load subscriptions.","error"));
+</script>
+</body>
+</html>
