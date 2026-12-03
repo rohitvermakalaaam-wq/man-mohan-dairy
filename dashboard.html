@@ -905,7 +905,7 @@ function renderOrderTracking() {
 
     const phone = String(delivery?.delivery_phone || "").replace(/[^\d+]/g, "");
     const savedFeedback = orderFeedbackByOrder[String(order.id)];
-    const feedbackPanel = orderStatus.toLowerCase() !== "delivered" ? "" : savedFeedback ? `
+    const feedbackPanel = deliveryStatus.toLowerCase() !== "delivered" ? "" : savedFeedback ? `
       <div class="tracking-update">
         <b>Your Feedback</b>
         <p><strong>${"★".repeat(Number(savedFeedback.rating))}${"☆".repeat(5 - Number(savedFeedback.rating))}</strong> · ${Number(savedFeedback.rating)}/5</p>
@@ -1011,7 +1011,8 @@ async function submitOrderFeedback(event, orderId) {
   }
 
   const order = currentOrders.find(item => Number(item.id) === Number(orderId));
-  if (!order || String(order.status).toLowerCase() !== "delivered") {
+  const delivery = customerDeliveries[String(orderId)];
+  if (!order || String(delivery?.delivery_status || "").toLowerCase() !== "delivered") {
     message.textContent = "Feedback is available only after delivery.";
     return;
   }
