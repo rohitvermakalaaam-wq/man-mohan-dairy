@@ -1424,3 +1424,50 @@ body{background:#fbfefb!important;color:var(--ink)!important}
   .hero-copy>p{font-size:12px;line-height:1.65}
   .hero-actions .primary-btn{min-width:0;padding:13px 17px}
 }
+
+
+/* Show the complete milk photo in the homepage hero (no cropping or hiding). */
+.hero{
+  position:relative!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(260px,.9fr)!important;
+  align-items:center!important;
+  min-height:520px!important;
+  padding:56px clamp(24px,5vw,64px)!important;
+  overflow:hidden!important;
+  background:linear-gradient(110deg,#f7fcf7 0%,#eaf8eb 58%,#d8f0dc 100%)!important;
+}
+.hero-copy{position:relative!important;z-index:2!important;width:auto!important;max-width:620px!important}
+.hero-art{
+  display:flex!important;position:relative!important;inset:auto!important;
+  width:100%!important;height:100%!important;min-height:420px!important;
+  align-items:center!important;justify-content:center!important;
+  background:transparent!important;overflow:visible!important;
+}
+.hero-art img{
+  display:block!important;width:100%!important;height:100%!important;
+  max-height:500px!important;object-fit:contain!important;
+  object-position:center!important;border-radius:0!important;
+}
+@media(max-width:850px){
+ .hero{
+   grid-template-columns:minmax(0,1fr) minmax(0,.9fr)!important;
+   min-height:470px!important;padding:34px 18px 48px!important;
+ }
+ .hero-copy{width:auto!important;max-width:none!important}
+ .hero-art{min-height:390px!important}
+ .hero-art img{max-height:420px!important}
+}
+@media(max-width:480px){
+ .hero{
+   grid-template-columns:minmax(0,1fr) minmax(0,.82fr)!important;
+   min-height:440px!important;padding:32px 12px 42px!important;
+ }
+ .hero-copy{width:auto!important}
+ .hero h1{font-size:clamp(33px,9vw,43px)!important;line-height:.98!important}
+ .hero-tagline{font-size:16px!important}
+ .hero-copy>p{font-size:11px!important;line-height:1.45!important}
+ .hero-actions .primary-btn{padding:11px 13px!important;font-size:11px!important}
+ .hero-art{min-height:340px!important}
+ .hero-art img{max-height:360px!important}
+}
