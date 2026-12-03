@@ -189,6 +189,7 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
 
   <section class="card">
     <h2>Live Order Tracking</h2>
+    <p id="customerLiveUpdateStatus" class="muted" role="status">Live updates: Connecting…</p>
     <div id="orderTracking">
       <p class="empty">Loading tracking information...</p>
     </div>
@@ -1339,6 +1340,36 @@ el("notificationBell").addEventListener("click", () => {
 
 /* REALTIME UPDATES */
 
+const customerRealtimeStates = {
+  orders: "CONNECTING",
+  notifications: "CONNECTING",
+  deliveries: "CONNECTING"
+};
+
+function updateCustomerRealtimeStatus(channel, status) {
+  customerRealtimeStates[channel] = status;
+
+  const label = el("customerLiveUpdateStatus");
+  if (!label) return;
+
+  const values = Object.values(customerRealtimeStates);
+  const connected = values.filter(value => value === "SUBSCRIBED").length;
+  const failed = values.some(value =>
+    ["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(value)
+  );
+
+  if (connected === values.length) {
+    label.textContent = "Live updates: Connected";
+    label.style.color = "#174b35";
+  } else if (failed) {
+    label.textContent = "Live updates: Connection issue. Refresh this page to reconnect.";
+    label.style.color = "#b42318";
+  } else {
+    label.textContent = "Live updates: Connecting…";
+    label.style.color = "";
+  }
+}
+
 function subscribeToOrderUpdates() {
   if (ordersChannel) db.removeChannel(ordersChannel);
   if (notificationsChannel) db.removeChannel(notificationsChannel);
@@ -1355,7 +1386,7 @@ function subscribeToOrderUpdates() {
       await loadOrders();
       await loadNotifications();
     })
-    .subscribe();
+    .subscribe(status => updateCustomerRealtimeStatus("orders", status));
 
   notificationsChannel = db
     .channel("customer-notifications-" + currentUser.id)
@@ -1367,7 +1398,7 @@ function subscribeToOrderUpdates() {
     }, async () => {
       await loadNotifications();
     })
-    .subscribe();
+    .subscribe(status => updateCustomerRealtimeStatus("notifications", status));
 
   deliveriesChannel = db
     .channel("customer-deliveries-" + currentUser.id)
@@ -1379,7 +1410,7 @@ function subscribeToOrderUpdates() {
       await loadCustomerDeliveries();
       await loadNotifications();
     })
-    .subscribe();
+    .subscribe(status => updateCustomerRealtimeStatus("deliveries", status));
 }
 
 /* LOGOUT */
