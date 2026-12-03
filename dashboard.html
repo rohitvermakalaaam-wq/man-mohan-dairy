@@ -691,7 +691,7 @@ el("markAllReadButton").addEventListener("click", async () => {
 async function loadOrders() {
   const { data, error } = await db
     .from("orders")
-    .select("id,total_amount,status,created_at,delivery_instructions,payment_method,payment_status")
+    .select("id,total_amount,delivery_charge,status,created_at,delivery_instructions,payment_method,payment_status")
     .eq("customer_id", currentUser.id)
     .order("created_at", { ascending: false });
 
@@ -715,7 +715,7 @@ async function loadOrders() {
       <tr>
         <td>#${escapeHTML(order.id)}</td>
         <td>${formatDate(order.created_at)}</td>
-        <td>${money(order.total_amount)}</td>
+        <td><div>${money(order.total_amount)}</div><small class="muted">Delivery: ${money(order.delivery_charge)}</small></td>
         <td><span class="status">${escapeHTML(order.status || "Pending")}</span></td>
         <td>${escapeHTML(String(order.payment_method || "COD").toUpperCase() === "COD" ? "Cash on Delivery" : (order.payment_method || "Other"))}</td>
         <td><span class="status">${escapeHTML(String(order.payment_status || "Pending").toLowerCase() === "paid" ? "Collected" : "Pending")}</span></td>
@@ -988,7 +988,9 @@ async function loadOrderHistory(orders) {
           <span class="status">${escapeHTML(order.status || "Pending")}</span>
         </p>
 
-        <p>Total: <strong>${money(order.total_amount)}</strong></p>
+        <p>Items Subtotal: <strong>${money(Number(order.total_amount||0)-Number(order.delivery_charge||0))}</strong></p>
+        <p>Delivery Charge: <strong>${money(order.delivery_charge)}</strong></p>
+        <p>Grand Total: <strong>${money(order.total_amount)}</strong></p>
         <p>Payment: <strong>${escapeHTML(String(order.payment_method || "COD").toUpperCase() === "COD" ? "Cash on Delivery" : (order.payment_method || "Other"))}</strong></p>
         <p>Payment Status: <span class="status">${escapeHTML(String(order.payment_status || "Pending").toLowerCase() === "paid" ? "Collected" : "Pending")}</span></p>
 
@@ -1093,7 +1095,9 @@ function viewOrderDetails(orderId) {
       <p><b>Order Status:</b>
         <span class="status">${escapeHTML(order.status || "Pending")}</span>
       </p>
-      <p><b>Total:</b> ${money(order.total_amount)}</p>
+      <p><b>Items Subtotal:</b> ${money(Number(order.total_amount||0)-Number(order.delivery_charge||0))}</p>
+      <p><b>Delivery Charge:</b> ${money(order.delivery_charge)}</p>
+      <p><b>Grand Total:</b> ${money(order.total_amount)}</p>
       <p><b>Payment Method:</b> ${escapeHTML(String(order.payment_method || "COD").toUpperCase() === "COD" ? "Cash on Delivery" : (order.payment_method || "Other"))}</p>
       <p><b>Payment Status:</b> ${escapeHTML(String(order.payment_status || "Pending").toLowerCase() === "paid" ? "Collected" : "Pending")}</p>
     </div>
@@ -1303,6 +1307,8 @@ function printOrderInvoice(orderId) {
       </table>
 
       <div class="total">
+        <div style="font-size:14px;color:#536258;margin-bottom:8px;">Items Subtotal: ${money(Number(order.total_amount||0)-Number(order.delivery_charge||0))}</div>
+        <div style="font-size:14px;color:#536258;margin-bottom:8px;">Delivery Charge: ${money(order.delivery_charge)}</div>
         <b>Grand Total: ${money(order.total_amount)}</b>
       </div>
 
