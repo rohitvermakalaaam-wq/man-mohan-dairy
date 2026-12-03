@@ -86,13 +86,18 @@
 
     .milk-stock-page .muted { color: #777; }
 
-    .milk-stock-page button {
+    .milk-stock-page button,
+    .milk-stock-page .action-link {
       border: 0;
       border-radius: 8px;
       padding: 10px 15px;
       background: #174b35;
       color: white;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      font: inherit;
+      font-size: 14px;
     }
 
     .milk-stock-page button:disabled {
@@ -134,7 +139,10 @@
       </span>
       <p id="message" class="muted">Loading inventory...</p>
     </div>
-    <button id="refreshBtn">Refresh Inventory</button>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="action-link" href="milk-collection.html">Record Milk Collection</a>
+      <button id="refreshBtn" type="button">Refresh Inventory</button>
+    </div>
   </div>
 
   <div class="stats">
@@ -166,6 +174,7 @@
     <p id="stockStatus" class="status">Loading...</p>
     <p class="muted">
       Low stock warning appears when available milk is 10 litres or less.
+      Record farmer deliveries through Milk Collection; saved collections update this balance automatically.
     </p>
     <p class="muted" id="lastUpdated">Last updated: —</p>
   </div>
