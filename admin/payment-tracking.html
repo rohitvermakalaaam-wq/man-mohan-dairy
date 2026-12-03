@@ -410,7 +410,7 @@ async function savePayment(orderId,button) {
     const {data,error} = await db
       .from("orders")
       .update({
-        payment_status:newStatus,
+        payment_status:newStatus === "paid" ? "Paid" : "Pending",
         payment_collected_at:newStatus === "paid" ? new Date().toISOString() : null
       })
       .eq("id",orderId)
