@@ -797,9 +797,28 @@ async function placeOrder(button) {
 
     if (error) throw error;
 
-    const confirmedSubtotal = getCartTotal(entries);
-    const confirmedDeliveryCharge = 5;
-    const confirmedGrandTotal = confirmedSubtotal + confirmedDeliveryCharge;
+    // Read the saved server-calculated total; never present the browser's
+    // possibly stale product prices as the confirmed order amount.
+    let savedOrderSummary = null;
+    const { data: savedOrder, error: savedOrderError } = await db
+      .from("orders")
+      .select("total_amount, delivery_charge")
+      .eq("id", data)
+      .eq("customer_id", currentUser.id)
+      .maybeSingle();
+
+    if (!savedOrderError && savedOrder) {
+      const grandTotal = Number(savedOrder.total_amount);
+      const deliveryFee = Number(savedOrder.delivery_charge ?? 0);
+
+      if (Number.isFinite(grandTotal) && Number.isFinite(deliveryFee)) {
+        savedOrderSummary = {
+          subtotal: Math.max(0, grandTotal - deliveryFee),
+          deliveryCharge: deliveryFee,
+          total: grandTotal
+        };
+      }
+    }
 
     cart = {};
 
@@ -816,24 +835,28 @@ async function placeOrder(button) {
         <strong>#${escapeHTML(data)}</strong>.
       </p>
 
-      <div class="checkout-section">
-        <h3>Order Payment Summary</h3>
-        <div class="checkout-item">
-          <span>Items Subtotal</span>
-          <strong>${money(confirmedSubtotal)}</strong>
+      ${savedOrderSummary ? `
+        <div class="checkout-section">
+          <h3>Order Payment Summary</h3>
+          <div class="checkout-item">
+            <span>Items Subtotal</span>
+            <strong>${money(savedOrderSummary.subtotal)}</strong>
+          </div>
+          <div class="checkout-item">
+            <span>Delivery Charge</span>
+            <strong>${money(savedOrderSummary.deliveryCharge)}</strong>
+          </div>
+          <div class="checkout-total">
+            <strong>Total to Pay on Delivery</strong>
+            <strong>${money(savedOrderSummary.total)}</strong>
+          </div>
+          <p><strong>Payment Method:</strong> ${PAYMENT_METHOD}</p>
+          <p><strong>Payment Status:</strong> Pending</p>
+          <p>Please pay when your order is delivered.</p>
         </div>
-        <div class="checkout-item">
-          <span>Delivery Charge</span>
-          <strong>${money(confirmedDeliveryCharge)}</strong>
-        </div>
-        <div class="checkout-total">
-          <strong>Total to Pay on Delivery</strong>
-          <strong>${money(confirmedGrandTotal)}</strong>
-        </div>
-        <p><strong>Payment Method:</strong> ${PAYMENT_METHOD}</p>
-        <p><strong>Payment Status:</strong> Pending</p>
-        <p>Please pay when your order is delivered.</p>
-      </div>
+      ` : `
+        <p>Your confirmed order total is available in My Orders.</p>
+      `}
 
       <p>
         Your order status is Pending.
