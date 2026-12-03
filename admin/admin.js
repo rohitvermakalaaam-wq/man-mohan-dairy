@@ -1054,7 +1054,9 @@ function renderOrders() {
             <td>#${escapeHTML(order.id)}</td>
 
             <td>
-              ${escapeHTML(customer?.full_name || "Customer")}
+              <strong>${escapeHTML(customer?.full_name || "Customer")}</strong>
+              <div class="analytics-note">${escapeHTML(customer?.phone || "Phone unavailable")}</div>
+              <div class="analytics-note">${escapeHTML([customer?.area, customer?.city].filter(Boolean).join(", ") || "Address not added")}</div>
             </td>
 
             <td>
@@ -1248,6 +1250,9 @@ function viewOrder(id) {
 
   const customer = getCustomer(order.customer_id);
   const items = getOrderItems(order.id);
+  const deliveryCharge = Number(order.delivery_charge || 0);
+  const orderTotal = Number(order.total_amount || 0);
+  const itemsSubtotal = Math.max(0, orderTotal - deliveryCharge);
 
   $("orderModalTitle").textContent = "Order #" + order.id;
 
@@ -1333,7 +1338,12 @@ function viewOrder(id) {
         </table>
       </div>
 
-      <h3>Total: ${money(order.total_amount)}</h3>
+      <hr>
+
+      <h3>Payment Summary</h3>
+      <p><strong>Items Subtotal:</strong> ${money(itemsSubtotal)}</p>
+      <p><strong>Delivery Charge:</strong> ${money(deliveryCharge)}</p>
+      <h3>Grand Total: ${money(orderTotal)}</h3>
 
       <p class="analytics-note">
         This is an order invoice, not a GST tax invoice.
