@@ -316,6 +316,18 @@ function getStatus(orderId) {
   return getDelivery(orderId)?.delivery_status || "Not Assigned";
 }
 
+function getAllowedDeliveryStatuses(currentStatus) {
+  const transitions = {
+    "Not Assigned": ["Not Assigned", "Assigned"],
+    "Assigned": ["Assigned", "Picked Up"],
+    "Picked Up": ["Picked Up", "Out for Delivery"],
+    "Out for Delivery": ["Out for Delivery", "Delivered", "Delivery Failed"],
+    "Delivered": ["Delivered"],
+    "Delivery Failed": ["Delivery Failed", "Assigned"]
+  };
+  return transitions[currentStatus] || ["Not Assigned", "Assigned"];
+}
+
 function isCancelled(order) {
   return String(order.status || "").toLowerCase() === "cancelled";
 }
@@ -594,7 +606,8 @@ function renderDeliveries() {
       customer.pincode
     ].filter(Boolean).join(", ");
 
-    const options = STATUSES.map(option => `
+    const allowedStatuses = getAllowedDeliveryStatuses(status);
+    const options = allowedStatuses.map(option => `
       <option value="${esc(option)}"
         ${status === option ? "selected" : ""}>
         ${esc(option)}
