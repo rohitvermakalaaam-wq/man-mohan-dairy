@@ -308,6 +308,40 @@ footer{color:#87948b;padding:30px 15px}
  .notification-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
  tbody tr{gap:0 8px;padding:7px 9px}
 }
+
+/* Clear separated customer dashboard navigation and sections */
+.dashboard-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:22px 0 28px}
+.shortcut-card{min-width:0;display:flex;align-items:center;gap:12px;padding:17px 15px;background:#fff;border:1px solid #e1e9e2;border-radius:15px;color:#234332;text-decoration:none;text-align:left;box-shadow:0 5px 18px #173c2609;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.shortcut-card:hover{transform:translateY(-2px);border-color:#b8cdbd;box-shadow:0 9px 24px #173c2614}
+.shortcut-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:#edf4ee;color:#174b35;font-size:23px}
+.shortcut-card strong,.shortcut-card small{display:block}
+.shortcut-card strong{font-size:14px;line-height:1.3}
+.shortcut-card small{margin-top:4px;color:#7a887f;font-size:11px;line-height:1.35}
+.shortcut-arrow{margin-left:auto;color:#8a9a8e;font-size:18px}
+.dashboard-section{margin:0 0 22px!important;padding:25px!important;border:1px solid #e2eae3!important;border-radius:18px!important;background:#fff!important;box-shadow:0 8px 25px #163b2709!important}
+.section-heading{margin:0 0 19px;padding:0 0 15px;border-bottom:1px solid #edf1ed}
+.section-kicker{display:block;margin-bottom:6px;color:#8a9a8e;font-size:10px;font-weight:800;letter-spacing:.14em}
+.section-heading h2{margin:0!important;font-size:22px!important;color:#174b35}
+.section-heading p{margin:6px 0 0;color:#78867d;font-size:13px}
+#profileSection{max-width:100%}
+#notificationsSection{max-width:100%}
+#supportSection>a,#subscriptionsSection>a{margin-top:8px}
+#ordersSection .table-wrap{margin-top:5px}
+#trackingSection #customerLiveUpdateStatus{margin:0 0 16px}
+#historySection .invoice-note{margin-top:18px}
+@media(max-width:760px){
+ .dashboard-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 21px}
+ .shortcut-card{padding:13px 11px;gap:9px;border-radius:13px}
+ .shortcut-icon{width:36px;height:36px;flex-basis:36px;font-size:20px}
+ .shortcut-card strong{font-size:12px}
+ .shortcut-card small{font-size:10px}
+ .shortcut-arrow{font-size:15px}
+ .dashboard-section{padding:18px!important;margin-bottom:15px!important;border-radius:15px!important}
+ .section-heading{margin-bottom:15px;padding-bottom:12px}
+ .section-heading h2{font-size:19px!important}
+}
+@media(max-width:360px){.dashboard-shortcuts{grid-template-columns:1fr}.shortcut-card{padding:12px}}
+
 </style>
 </head>
 
@@ -316,11 +350,6 @@ footer{color:#87948b;padding:30px 15px}
 <header>
   <h1>Man Mohan Dairy</h1>
   <div class="header-actions">
-    <button type="button" class="notification-bell" id="notificationBell" aria-label="Open notifications; 0 unread">
-      <span aria-hidden="true">♢</span> Notifications <span class="bell-count" id="headerUnreadCount">0</span>
-    </button>
-    <a href="index.html">Home</a>
-    <a href="support.html">Customer Support</a>
     <button type="button" class="secondary" onclick="logout()" style="margin:0">Logout</button>
   </div>
 </header>
@@ -334,10 +363,15 @@ footer{color:#87948b;padding:30px 15px}
 
   <div id="pageMessage"></div>
 
-  <div class="grid">
+  <nav class="dashboard-shortcuts" aria-label="Customer dashboard sections">
+    <a class="shortcut-card" href="index.html"><span class="shortcut-icon">⌂</span><span><strong>Home</strong><small>Browse dairy products</small></span><span class="shortcut-arrow">↗</span></a>
+    <button class="shortcut-card" type="button" id="notificationBell" aria-label="Open notifications; 0 unread"><span class="shortcut-icon">♢</span><span><strong>Notifications</strong><small><span id="headerUnreadCount">0</span> unread updates</small></span><span class="shortcut-arrow">↗</span></button>
+    <a class="shortcut-card" href="support.html"><span class="shortcut-icon">✉</span><span><strong>Customer Support</strong><small>Get help with an order</small></span><span class="shortcut-arrow">↗</span></a>
+    <a class="shortcut-card" href="subscriptions.html"><span class="shortcut-icon">◷</span><span><strong>Subscriptions</strong><small>Manage daily deliveries</small></span><span class="shortcut-arrow">↗</span></a>
+  </nav>
 
-    <section class="card">
-      <h2>My Profile</h2>
+  <section class="card dashboard-section" id="profileSection">
+      <div class="section-heading"><span class="section-kicker">ACCOUNT</span><h2>My Profile</h2><p>Keep your contact and delivery address up to date.</p></div>
       <form id="profileForm">
         <label for="fullName">Full Name</label>
         <input id="fullName" required maxlength="100">
@@ -361,9 +395,9 @@ footer{color:#87948b;padding:30px 15px}
         <button type="submit" id="profileSaveButton">Save Profile</button>
         <div id="profileMessage" aria-live="polite"></div>
       </form>
-    </section>
+  </section>
 
-    <section class="card" id="notificationsSection">
+  <section class="card dashboard-section" id="notificationsSection">
       <div class="notification-toolbar">
         <h2 style="margin:0">Notifications</h2>
         <span class="notification-count" id="unreadCount">0 Unread</span>
@@ -394,24 +428,22 @@ footer{color:#87948b;padding:30px 15px}
       <div id="notifications">
         <p class="empty">Loading notifications...</p>
       </div>
-    </section>
+  </section>
 
-  </div>
-
-  <section class="card">
-    <h2>Customer Support</h2>
+  <section class="card dashboard-section" id="supportSection">
+    <div class="section-heading"><span class="section-kicker">HELP CENTRE</span><h2>Customer Support</h2>
     <p class="muted">Need help with an order, delivery, product or account? Create a support request and follow replies here.</p>
     <a href="support.html" style="display:inline-block;background:#174b35;color:white;text-decoration:none;padding:11px 16px;border-radius:8px;font-weight:600">Open Customer Support</a>
   </section>
 
-  <section class="card">
-    <h2>Daily Delivery Subscriptions</h2>
+  <section class="card dashboard-section" id="subscriptionsSection">
+    <div class="section-heading"><span class="section-kicker">RECURRING DELIVERIES</span><h2>Daily Delivery Subscriptions</h2>
     <p class="muted">Choose a weekly 7-day or monthly 30-day plan and manage your scheduled daily deliveries.</p>
     <a href="subscriptions.html" style="display:inline-block;background:#174b35;color:white;text-decoration:none;padding:11px 16px;border-radius:8px;font-weight:600">Manage My Subscriptions</a>
   </section>
 
-  <section class="card">
-    <h2>My Orders</h2>
+  <section class="card dashboard-section" id="ordersSection">
+    <div class="section-heading"><span class="section-kicker">YOUR PURCHASES</span><h2>My Orders</h2>
     <div class="table-wrap">
       <table>
         <thead>
@@ -431,8 +463,8 @@ footer{color:#87948b;padding:30px 15px}
     </div>
   </section>
 
-  <section class="card">
-    <h2>Live Order Tracking</h2>
+  <section class="card dashboard-section" id="trackingSection">
+    <div class="section-heading"><span class="section-kicker">DELIVERY UPDATES</span><h2>Live Order Tracking</h2>
     <p id="customerLiveUpdateStatus" class="muted" role="status">Live updates: Connecting…</p>
     <div id="orderTracking">
       <p class="empty">Loading tracking information...</p>
@@ -440,8 +472,8 @@ footer{color:#87948b;padding:30px 15px}
     <p class="muted">Delivery updates appear here when your order is updated.</p>
   </section>
 
-  <section class="card">
-    <h2>Order History & Invoices</h2>
+  <section class="card dashboard-section" id="historySection">
+    <div class="section-heading"><span class="section-kicker">PAST PURCHASES</span><h2>Order History & Invoices</h2>
     <div id="invoiceHistory">
       <p class="empty">Loading order history...</p>
     </div>
