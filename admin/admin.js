@@ -11,6 +11,7 @@ let customers = [];
 let orderItems = [];
 let currentAdmin = null;
 let selectedOrder = null;
+let adminOrdersChannel = null;
 
 const $ = id => document.getElementById(id);
 
@@ -147,6 +148,7 @@ async function openAdmin(user) {
     showMessage("Admin login successful.");
 
     await loadDashboard();
+    startAdminOrderAlerts();
   } catch (error) {
     await db.auth.signOut();
 
@@ -187,6 +189,11 @@ $("loginForm").addEventListener("submit", async event => {
 });
 
 $("logoutButton").addEventListener("click", async () => {
+  if (adminOrdersChannel) {
+    await db.removeChannel(adminOrdersChannel);
+    adminOrdersChannel = null;
+  }
+
   await db.auth.signOut();
 
   currentAdmin = null;
@@ -200,6 +207,11 @@ $("logoutButton").addEventListener("click", async () => {
 
 db.auth.onAuthStateChange(event => {
   if (event === "SIGNED_OUT") {
+    if (adminOrdersChannel) {
+      db.removeChannel(adminOrdersChannel);
+      adminOrdersChannel = null;
+    }
+
     currentAdmin = null;
 
     if ($("adminApp")) $("adminApp").hidden = true;
@@ -520,6 +532,82 @@ function renderStockAlerts() {
       </span>
     </div>
   `).join("");
+}
+
+// ---------------- LIVE NEW-ORDER ALERTS ----------------
+
+function showNewOrderAlert(order) {
+  let toast = $("newOrderAlertToast");
+
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "newOrderAlertToast";
+    toast.setAttribute("role", "alert");
+    toast.style.cssText = "position:fixed;right:18px;top:18px;z-index:99999;max-width:min(420px,calc(100vw - 36px));background:#174b35;color:#fff;padding:16px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;gap:14px;align-items:flex-start;font:600 14px/1.5 system-ui";
+    document.body.appendChild(toast);
+  }
+
+  const orderId = order?.id ?? "New";
+  const amount = Number(order?.total_amount || 0);
+  toast.replaceChildren();
+
+  const message = document.createElement("div");
+  message.textContent = "New order received · Order #" + orderId + (amount ? " · " + money(amount) : "");
+  const link = document.createElement("a");
+  link.href = "#orders";
+  link.textContent = "View orders";
+  link.style.cssText = "display:block;color:#fff;text-decoration:underline;margin-top:5px";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "×";
+  close.setAttribute("aria-label", "Dismiss new order alert");
+  close.style.cssText = "border:0;background:transparent;color:#fff;font-size:22px;cursor:pointer;line-height:1";
+  close.addEventListener("click", () => toast.remove());
+
+  message.appendChild(link);
+  toast.append(message, close);
+
+  if ("Notification" in window && Notification.permission === "granted") {
+    try {
+      new Notification("New Man Mohan Dairy Order", {
+        body: "Order #" + orderId + " received" + (amount ? " · " + money(amount) : "")
+      });
+    } catch (error) {
+      console.warn("Browser notification could not be shown:", error);
+    }
+  }
+}
+
+function startAdminOrderAlerts() {
+  if (!currentAdmin || adminOrdersChannel) return;
+
+  adminOrdersChannel = db
+    .channel("admin-live-new-orders-" + currentAdmin.id)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "orders"
+      },
+      async payload => {
+        const newOrder = payload?.new || {};
+        showNewOrderAlert(newOrder);
+
+        try {
+          await loadDashboard();
+          showMessage("New order #" + newOrder.id + " received. Order list updated.");
+        } catch (error) {
+          console.error("New order dashboard refresh failed:", error);
+          showMessage("New order received, but dashboard refresh failed. Please refresh.", true);
+        }
+      }
+    )
+    .subscribe(status => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        showMessage("Live order alerts disconnected. Refresh the dashboard to reconnect.", true);
+      }
+    });
 }
 
 // ---------------- LOAD DATABASE ----------------
