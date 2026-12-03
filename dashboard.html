@@ -404,6 +404,23 @@ footer{color:#87948b;padding:30px 15px}
  #historySection .order-actions button{width:100%;margin:0}
 }
 
+
+/* Click-to-open account menu: keep dashboard content tucked away until selected */
+[hidden]{display:none!important}
+.dashboard-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:24px 0 30px}
+.shortcut-card{width:100%;min-height:86px;cursor:pointer;font:inherit;text-align:left}
+.shortcut-card.selected{border-color:#174b35;background:#f0f6f0;box-shadow:0 0 0 2px #174b3512}
+.shortcut-card .shortcut-arrow{font-size:25px;line-height:1}
+.dashboard-section[hidden]{display:none!important}
+.dashboard-section:not([hidden]){animation:panelIn .22s ease-out;scroll-margin-top:14px}
+@keyframes panelIn{from{opacity:.55;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){
+ .dashboard-shortcuts{grid-template-columns:1fr;gap:10px;margin:18px 0 24px}
+ .shortcut-card{min-height:74px;padding:13px 14px}
+ .shortcut-card strong{font-size:14px}
+ .shortcut-card small{font-size:11px}
+}
+
 </style>
 </head>
 
@@ -425,14 +442,17 @@ footer{color:#87948b;padding:30px 15px}
 
   <div id="pageMessage"></div>
 
-  <nav class="dashboard-shortcuts" aria-label="Customer dashboard sections">
-    <a class="shortcut-card" href="index.html"><span class="shortcut-icon">⌂</span><span><strong>Home</strong><small>Browse dairy products</small></span><span class="shortcut-arrow">↗</span></a>
-    <button class="shortcut-card" type="button" id="notificationBell" aria-label="Open notifications; 0 unread"><span class="shortcut-icon">♢</span><span><strong>Notifications</strong><small><span id="headerUnreadCount">0</span> unread updates</small></span><span class="shortcut-arrow">↗</span></button>
-    <a class="shortcut-card" href="support.html"><span class="shortcut-icon">✉</span><span><strong>Customer Support</strong><small>Get help with an order</small></span><span class="shortcut-arrow">↗</span></a>
-    <a class="shortcut-card" href="subscriptions.html"><span class="shortcut-icon">◷</span><span><strong>Subscriptions</strong><small>Manage daily deliveries</small></span><span class="shortcut-arrow">↗</span></a>
+  <nav class="dashboard-shortcuts" aria-label="My account menu">
+    <button class="shortcut-card" type="button" data-dashboard-panel="profileSection"><span class="shortcut-icon">♙</span><span><strong>My Profile</strong><small>Personal & delivery details</small></span><span class="shortcut-arrow">›</span></button>
+    <button class="shortcut-card" type="button" data-dashboard-panel="notificationsSection" id="notificationBell"><span class="shortcut-icon">♢</span><span><strong>Notifications</strong><small><span id="headerUnreadCount">0</span> unread updates</small></span><span class="shortcut-arrow">›</span></button>
+    <button class="shortcut-card" type="button" data-dashboard-panel="supportSection"><span class="shortcut-icon">✉</span><span><strong>Customer Support</strong><small>Help with orders & delivery</small></span><span class="shortcut-arrow">›</span></button>
+    <button class="shortcut-card" type="button" data-dashboard-panel="subscriptionsSection"><span class="shortcut-icon">◷</span><span><strong>Subscriptions</strong><small>Manage daily deliveries</small></span><span class="shortcut-arrow">›</span></button>
+    <button class="shortcut-card" type="button" data-dashboard-panel="ordersSection"><span class="shortcut-icon">▤</span><span><strong>My Orders</strong><small>Recent orders & payment</small></span><span class="shortcut-arrow">›</span></button>
+    <button class="shortcut-card" type="button" data-dashboard-panel="trackingSection"><span class="shortcut-icon">⌖</span><span><strong>Live Order Tracking</strong><small>Delivery progress updates</small></span><span class="shortcut-arrow">›</span></button>
+    <button class="shortcut-card" type="button" data-dashboard-panel="historySection"><span class="shortcut-icon">▧</span><span><strong>Order History & Invoices</strong><small>Past orders & receipts</small></span><span class="shortcut-arrow">›</span></button>
   </nav>
 
-  <section class="card dashboard-section" id="profileSection">
+  <section class="card dashboard-section" id="profileSection" hidden>
       <div class="section-heading profile-section-heading"><span class="section-kicker">ACCOUNT</span><h2>My Profile</h2><p>Manage your contact and delivery address.</p></div>
       <div id="profileSummary" class="profile-summary" hidden>
         <div class="profile-summary-top"><div><span class="profile-status"><span class="profile-status-dot"></span> Profile saved</span><h3 id="profileSummaryName">Customer</h3><p id="profileSummaryPhone"></p></div><button type="button" class="secondary profile-edit-button" id="editProfileButton">Edit Profile</button></div>
@@ -468,7 +488,7 @@ footer{color:#87948b;padding:30px 15px}
       </form>
   </section>
 
-  <section class="card dashboard-section" id="notificationsSection">
+  <section class="card dashboard-section" id="notificationsSection" hidden>
       <div class="notification-toolbar">
         <h2 style="margin:0">Notifications</h2>
         <span class="notification-count" id="unreadCount">0 Unread</span>
@@ -501,19 +521,19 @@ footer{color:#87948b;padding:30px 15px}
       </div>
   </section>
 
-  <section class="card dashboard-section" id="supportSection">
+  <section class="card dashboard-section" id="supportSection" hidden>
     <div class="section-heading"><span class="section-kicker">HELP CENTRE</span><h2>Customer Support</h2></div>
     <p class="muted">Need help with an order, delivery, product or account? Create a support request and follow replies here.</p>
     <a href="support.html" style="display:inline-block;background:#174b35;color:white;text-decoration:none;padding:11px 16px;border-radius:8px;font-weight:600">Open Customer Support</a>
   </section>
 
-  <section class="card dashboard-section" id="subscriptionsSection">
+  <section class="card dashboard-section" id="subscriptionsSection" hidden>
     <div class="section-heading"><span class="section-kicker">RECURRING DELIVERIES</span><h2>Daily Delivery Subscriptions</h2></div>
     <p class="muted">Choose a weekly 7-day or monthly 30-day plan and manage your scheduled daily deliveries.</p>
     <a href="subscriptions.html" style="display:inline-block;background:#174b35;color:white;text-decoration:none;padding:11px 16px;border-radius:8px;font-weight:600">Manage My Subscriptions</a>
   </section>
 
-  <section class="card dashboard-section" id="ordersSection">
+  <section class="card dashboard-section" id="ordersSection" hidden>
     <div class="section-heading"><span class="section-kicker">YOUR PURCHASES</span><h2>My Orders</h2></div>
     <div class="table-wrap">
       <table>
@@ -534,7 +554,7 @@ footer{color:#87948b;padding:30px 15px}
     </div>
   </section>
 
-  <section class="card dashboard-section" id="trackingSection">
+  <section class="card dashboard-section" id="trackingSection" hidden>
     <div class="section-heading"><span class="section-kicker">DELIVERY UPDATES</span><h2>Live Order Tracking</h2></div>
     <p id="customerLiveUpdateStatus" class="muted" role="status">Live updates: Connecting…</p>
     <div id="orderTracking">
@@ -543,7 +563,7 @@ footer{color:#87948b;padding:30px 15px}
     <p class="muted">Delivery updates appear here when your order is updated.</p>
   </section>
 
-  <section class="card dashboard-section" id="historySection">
+  <section class="card dashboard-section" id="historySection" hidden>
     <div class="section-heading"><span class="section-kicker">PAST PURCHASES</span><h2>Order History & Invoices</h2></div>
     <div id="invoiceHistory">
       <p class="empty">Loading order history...</p>
@@ -1839,11 +1859,26 @@ function printOrderInvoice(orderId) {
   printWindow.document.close();
 }
 
-/* NOTIFICATION BELL SHORTCUT */
-el("notificationBell").addEventListener("click", () => {
-  el("notificationsSection").scrollIntoView({ behavior: "smooth", block: "start" });
-  el("notificationsSection").setAttribute("tabindex", "-1");
-  el("notificationsSection").focus({ preventScroll: true });
+/* CUSTOMER DASHBOARD: open one selected menu panel at a time */
+function openDashboardPanel(panelId) {
+  const panels = ["profileSection","notificationsSection","supportSection","subscriptionsSection","ordersSection","trackingSection","historySection"];
+  const target = el(panelId);
+  if (!target) return;
+  const shouldOpen = target.hidden;
+  panels.forEach(id => { const panel = el(id); if (panel) panel.hidden = true; });
+  document.querySelectorAll("[data-dashboard-panel]").forEach(button => {
+    button.classList.remove("selected");
+    button.setAttribute("aria-expanded","false");
+  });
+  if (shouldOpen) {
+    target.hidden = false;
+    const trigger = document.querySelector('[data-dashboard-panel="' + panelId + '"]');
+    if (trigger) { trigger.classList.add("selected"); trigger.setAttribute("aria-expanded","true"); }
+    target.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+}
+document.querySelectorAll("[data-dashboard-panel]").forEach(button => {
+  button.addEventListener("click", () => openDashboardPanel(button.dataset.dashboardPanel));
 });
 
 /* REALTIME UPDATES */
