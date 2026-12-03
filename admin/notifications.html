@@ -60,6 +60,21 @@ th{background:#f4f8f4;color:#415348}.muted{font-size:12px;color:#748078}.pill{di
     <p id="pushStatus" class="message muted" role="status">Loading device registrations...</p>
   </section>
   <section class="card">
+    <h2>Push Delivery Health — Last 24 Hours</h2>
+    <p class="muted">Based on recorded provider outcomes. Acceptance does not confirm that a notification was displayed or read.</p>
+    <div class="health-grid">
+      <div class="health-item"><span>Device Attempts</span><strong id="healthAttempts">—</strong></div>
+      <div class="health-item"><span>Accepted Requests</span><strong id="healthSent">—</strong></div>
+      <div class="health-item"><span>Failed / Expired</span><strong id="healthFailed">—</strong></div>
+      <div class="health-item"><span>Failure Rate</span><strong id="healthRate">—</strong></div>
+      <div class="health-item"><span>No-device Events</span><strong id="healthNoDevices">—</strong></div>
+      <div class="health-item"><span>Latest Delivery Log</span><strong id="healthLastLog" style="font-size:15px">—</strong></div>
+    </div>
+    <p><span id="pushHealthStatus" class="health-status">Loading</span></p>
+    <p id="healthAdvice" class="muted">Loading delivery health...</p>
+  </section>
+
+  <section class="card">
     <h2>Push Notification Analytics</h2>
     <p class="muted">Summary of the latest 500 delivery records currently loaded below. These figures measure provider request outcomes, not customer opens or views.</p>
     <div class="stats">
@@ -85,6 +100,24 @@ th{background:#f4f8f4;color:#415348}.muted{font-size:12px;color:#748078}.pill{di
       </table>
     </div>
   </section>
+  <section class="card">
+    <h2>Automatic Push Retry Queue</h2>
+    <p class="muted">Shows notifications waiting for automatic retry, currently processing, completed, or permanently failed. The scheduler checks for due retries every minute.</p>
+    <div class="stats">
+      <article class="stat"><span>Pending</span><strong id="retryPending">—</strong></article>
+      <article class="stat"><span>Processing</span><strong id="retryProcessing">—</strong></article>
+      <article class="stat"><span>Completed</span><strong id="retryCompleted">—</strong></article>
+      <article class="stat"><span>Failed / Cancelled</span><strong id="retryFailed">—</strong></article>
+    </div>
+    <p id="retryQueueMessage" class="message muted" role="status">Loading retry queue...</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Created</th><th>Customer ID</th><th>Notification ID</th><th>Attempts</th><th>Next Retry</th><th>Status</th><th>Last Error</th></tr></thead>
+        <tbody id="retryQueueRows"><tr><td colspan="7" class="empty">Loading retry jobs...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
   <section class="card">
     <h2>Push Delivery Logs</h2>
     <p class="muted">Aggregate send results recorded by the push service. “Sent” means the browser push service accepted the request; it does not prove the notification was displayed or read.</p>
