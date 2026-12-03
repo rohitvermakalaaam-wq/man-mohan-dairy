@@ -395,7 +395,15 @@
       );
     });
 
-    document.querySelectorAll("[data-shop-category]").forEach(button => {\n      button.addEventListener("click", () => {\n        const target = document.querySelector(`#filters [data-category="${button.dataset.shopCategory}"]`);\n        if (target) target.click();\n        document.getElementById("shop").scrollIntoView({ behavior: "smooth" });\n      });\n    });\n\n    mobileMenu.querySelectorAll("a").forEach(link => {
+    document.querySelectorAll("[data-shop-category]").forEach(button => {
+      button.addEventListener("click", () => {
+        const target = document.querySelector(`#filters [data-category="${button.dataset.shopCategory}"]`);
+        if (target) target.click();
+        document.getElementById("shop").scrollIntoView({ behavior: "smooth" });
+      });
+    });
+
+    mobileMenu.querySelectorAll("a").forEach(link => {
       link.addEventListener("click", closeMobileMenu);
     });
 
