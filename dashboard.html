@@ -121,7 +121,8 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
         <input id="area" maxlength="100" required autocomplete="address-level3">
 
         <label for="city">City</label>
-        <input id="city" maxlength="100" required autocomplete="address-level2">
+        <input id="city" value="Lakhimpur Kheri" maxlength="100" required readonly aria-describedby="cityHelp" autocomplete="address-level2">
+        <small id="cityHelp" class="muted">Delivery is available across all areas of Lakhimpur Kheri.</small>
 
         <label for="pincode">PIN Code</label>
         <input id="pincode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="postal-code">
@@ -310,7 +311,7 @@ function readProfileForm() {
     phone: el("phone").value.trim(),
     address_line: el("addressLine").value.trim(),
     area: el("area").value.trim(),
-    city: el("city").value.trim(),
+    city: "Lakhimpur Kheri",
     pincode: el("pincode").value.trim()
   };
 }
@@ -339,7 +340,7 @@ async function loadProfile() {
   el("phone").value = data.phone || "";
   el("addressLine").value = data.address_line || "";
   el("area").value = data.area || "";
-  el("city").value = data.city || "";
+  el("city").value = "Lakhimpur Kheri";
   el("pincode").value = data.pincode || "";
 }
 
