@@ -1479,6 +1479,7 @@ async function startCustomerLiveLocation(orderId) {
       return;
     }
     customerLiveLocations[String(orderId)] = { order_id: Number(orderId), is_sharing: true, updated_at: payload.updated_at };
+    renderOrderTracking();
     setLiveLocationStatus(orderId, "Live location is being shared. Last update: " + new Date(payload.updated_at).toLocaleTimeString("en-IN"));
   }, error => {
     const messages = {
@@ -1521,8 +1522,8 @@ async function stopCustomerLiveLocation(orderId) {
     return;
   }
   customerLiveLocations[String(id)] = { order_id: id, is_sharing: false, updated_at: new Date().toISOString() };
-  setLiveLocationStatus(id, "Live location sharing stopped.");
   renderOrderTracking();
+  setLiveLocationStatus(id, "Live location sharing stopped.");
 }
 
 el("orderTracking").addEventListener("click", event => {
