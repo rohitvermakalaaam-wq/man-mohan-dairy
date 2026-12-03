@@ -1024,6 +1024,25 @@ if (exportDailyCodCsvButton) {
 
 // ---------------- PRODUCTS ----------------
 
+function getProductStockLabel(product) {
+  if (!product.track_stock) {
+    return '<span class="muted">Not tracked</span>';
+  }
+
+  const quantity = Math.max(0, Number(product.stock_quantity) || 0);
+  const threshold = Math.max(0, Number(product.low_stock_threshold) || 0);
+
+  if (quantity <= 0) {
+    return '<strong style="color:#b42318">Out of stock</strong><br><small>0 units</small>';
+  }
+
+  if (quantity <= threshold) {
+    return '<strong style="color:#946200">Low stock</strong><br><small>' + quantity + ' units</small>';
+  }
+
+  return '<strong style="color:#24633d">In stock</strong><br><small>' + quantity + ' units</small>';
+}
+
 function renderProducts() {
   const list = $("productList");
   if (!list) return;
@@ -1041,6 +1060,8 @@ function renderProducts() {
 
         <td>${escapeHTML(product.unit || "—")}</td>
         <td>${money(product.price)}</td>
+
+        <td>${getProductStockLabel(product)}</td>
 
         <td>
           ${product.is_available ? "Available" : "Hidden"}
@@ -1061,7 +1082,7 @@ function renderProducts() {
         </td>
       </tr>
     `).join("")
-    : '<tr><td colspan="5">No products found.</td></tr>';
+    : '<tr><td colspan="6">No products found.</td></tr>';
 }
 
 $("showProductFormButton").addEventListener("click", () => {
@@ -1131,10 +1152,13 @@ $("productForm").addEventListener("submit", async event => {
 
   try {
     const result = id
-      ? await db.from("products").update(product).eq("id", id)
-      : await db.from("products").insert(product);
+      ? await db.from("products").update(product).eq("id", id).select("id").maybeSingle()
+      : await db.from("products").insert(product).select("id").maybeSingle();
 
     if (result.error) throw result.error;
+    if (!result.data?.id) {
+      throw new Error("Product was not saved. Please check admin permissions and try again.");
+    }
 
     $("productForm").reset();
     $("productForm").hidden = true;
