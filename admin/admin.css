@@ -424,3 +424,26 @@ footer {
     padding: 25px;
   }
 }
+
+/* Professional responsive admin navigation */
+.sidebar{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+.navigation{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px 12px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+.navigation a{display:flex;align-items:center;min-height:42px;line-height:1.35;overflow-wrap:anywhere}
+.navigation a:focus-visible,.logout-button:focus-visible,.mobile-nav-toggle:focus-visible{outline:3px solid #d7e9a8;outline-offset:2px}
+.mobile-nav-toggle{display:none;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:10px 14px;border:1px solid rgba(255,255,255,.25);border-radius:10px;background:rgba(255,255,255,.12);color:#fff}
+.logout-button{flex:0 0 auto;width:100%;min-height:44px}
+@media(max-width:650px){
+.sidebar{width:100%;position:sticky;top:0;z-index:20;height:auto;max-height:100dvh;padding:12px 14px;overflow:visible;box-shadow:0 6px 22px rgba(12,40,25,.16)}
+.brand{min-height:48px;justify-content:space-between}
+.mobile-nav-toggle{display:inline-flex;flex:0 0 auto;margin-left:auto}
+.navigation{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;max-height:min(62dvh,520px);overflow-y:auto;margin-top:12px;padding:10px 2px;border-top:1px solid rgba(255,255,255,.16)}
+.sidebar.nav-open .navigation{display:grid}
+.navigation a{min-width:0;min-height:44px;padding:10px 11px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:rgba(255,255,255,.055);font-size:12px;white-space:normal}
+.navigation a.active{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.28)}
+.logout-button{display:none;width:100%;margin-top:5px;text-align:center}
+.sidebar.nav-open .logout-button{display:block}
+.main-content{margin-left:0;padding:18px 14px 28px}
+.topbar-actions{display:flex;flex-wrap:wrap;gap:9px;width:100%}
+.topbar-actions>*{max-width:100%}
+}
+@media(min-width:651px){.sidebar{height:100vh}.navigation{flex:1 1 auto}.main-content{min-width:0}}
