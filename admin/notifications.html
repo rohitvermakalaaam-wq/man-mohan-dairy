@@ -196,7 +196,8 @@ async function load(){
   }
   page=0;render();say("Notification history updated.");
   await loadPushRegistrations();
-  await loadDeliveryLogs();\n  await loadRetryQueue();
+  await loadDeliveryLogs();
+  await loadRetryQueue();
  }catch(e){say("Could not load notifications: "+(e.message||e),true);$("rows").innerHTML='<tr><td colspan="6" class="empty">Unable to load notification history.</td></tr>';}
  finally{$("refresh").disabled=false;}
 }
@@ -485,7 +486,8 @@ function startRealtime(){
  channel=db.channel("admin-customer-notification-history")
   .on("postgres_changes",{event:"*",schema:"public",table:"notifications"},()=>load())
   .on("postgres_changes",{event:"*",schema:"public",table:"push_subscriptions"},()=>loadPushRegistrations())
-  .on("postgres_changes",{event:"INSERT",schema:"public",table:"push_delivery_logs"},()=>loadDeliveryLogs())\n  .on("postgres_changes",{event:"*",schema:"public",table:"push_retry_queue"},()=>loadRetryQueue())
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"push_delivery_logs"},()=>loadDeliveryLogs())
+  .on("postgres_changes",{event:"*",schema:"public",table:"push_retry_queue"},()=>loadRetryQueue())
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")say("Live updates unavailable. Use Refresh to reload.",true);});
 }
 async function init(){if(!await checkAdmin())return;await load();startRealtime();}
