@@ -552,8 +552,13 @@ async function startCheckout() {
 
       ${summary}
 
+      <div class="checkout-item">
+        <span>Delivery Charge</span>
+        <strong style="color:#174b35;">FREE</strong>
+      </div>
+
       <div class="checkout-total">
-        <strong>Order Total</strong>
+        <strong>Total to Pay</strong>
         <strong>${money(total)}</strong>
       </div>
     </div>
