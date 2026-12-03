@@ -640,8 +640,17 @@ async function enableAdminBrowserAlerts() {
 $("enableBrowserAlertsButton")?.addEventListener("click", enableAdminBrowserAlerts);
 updateBrowserAlertsButton();
 
+function setLiveOrderAlertStatus(message, isError = false) {
+  const status = $("liveOrderAlertStatus");
+  if (!status) return;
+  status.textContent = "Live alerts: " + message;
+  status.style.color = isError ? "#b42318" : "#174b35";
+}
+
 function startAdminOrderAlerts() {
   if (!currentAdmin || adminOrdersChannel) return;
+
+  setLiveOrderAlertStatus("Connecting…");
 
   adminOrdersChannel = db
     .channel("admin-live-new-orders-" + currentAdmin.id)
@@ -666,8 +675,13 @@ function startAdminOrderAlerts() {
       }
     )
     .subscribe(status => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      if (status === "SUBSCRIBED") {
+        setLiveOrderAlertStatus("Connected");
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        setLiveOrderAlertStatus("Disconnected", true);
         showMessage("Live order alerts disconnected. Refresh the dashboard to reconnect.", true);
+      } else {
+        setLiveOrderAlertStatus("Connecting…");
       }
     });
 }
