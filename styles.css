@@ -270,3 +270,73 @@ body{background:#fbfdfb;color:var(--ink)}
  .subscribe-card{min-width:0;padding:21px}
  .footer{padding:22px 18px}
 }
+
+
+/* Exact selected concept: category circles, delivery ribbon and subscription feature */
+.category-showcase{padding:36px clamp(18px,4vw,58px) 34px;background:#fbfefb}
+.category-title{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:25px}
+.category-title span{height:1px;width:min(14vw,110px);background:linear-gradient(90deg,transparent,#07833e)}
+.category-title span:last-child{transform:rotate(180deg)}
+.category-title h2{font:700 clamp(25px,3vw,36px)/1.15 "Playfair Display",serif;color:#064526;margin:0;white-space:nowrap}
+.category-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;max-width:900px;margin:0 auto}
+.category-tile{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:9px;cursor:pointer;color:#123d27;font:600 14px "DM Sans",sans-serif;padding:5px;min-width:0}
+.category-art{width:clamp(82px,11vw,124px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:clamp(37px,5vw,55px);border:2px solid #b7e477;box-shadow:inset 0 0 0 5px #fff,0 5px 16px #245a2512;transition:transform .2s}
+.category-tile:hover .category-art{transform:translateY(-4px) scale(1.03)}
+.milk-art{background:radial-gradient(circle at 35% 30%,#fff,#d9f1ff 70%)}
+.curd-art{background:radial-gradient(circle at 35% 30%,#fff,#edf3d8 70%)}
+.paneer-art{background:radial-gradient(circle at 35% 30%,#fff,#e2f3d4 70%)}
+.butter-art{background:radial-gradient(circle at 35% 30%,#fff9d7,#f4edaa 70%)}
+.snacks-art{background:radial-gradient(circle at 35% 30%,#fff1d8,#e5efc9 70%)}
+.home-delivery-promo{position:relative;overflow:hidden;display:flex;align-items:center;gap:clamp(12px,3vw,34px);margin:4px clamp(16px,3vw,40px) 34px;padding:22px clamp(18px,4vw,42px);min-height:150px;border-radius:20px;color:#fff;background:radial-gradient(ellipse at 12% 110%,#58b94a 0%,transparent 38%),linear-gradient(105deg,#064526,#07823c 65%,#0b6b37);box-shadow:0 12px 28px #06452625}
+.home-delivery-promo:before,.home-delivery-promo:after{content:"";position:absolute;border-radius:50%;background:#ffffff0d}
+.home-delivery-promo:before{width:230px;height:230px;right:7%;top:-150px}
+.home-delivery-promo:after{width:160px;height:160px;left:22%;bottom:-125px}
+.promo-scooter,.promo-home,.promo-copy,.promo-button{position:relative;z-index:1}
+.promo-scooter{font-size:clamp(42px,6vw,70px);filter:drop-shadow(0 5px 4px #002b1538)}
+.promo-copy{flex:1;min-width:0}
+.promo-copy>span{font-size:10px;letter-spacing:.18em;font-weight:800;color:#c8f2a4}
+.promo-copy h2{font:700 clamp(23px,3vw,34px)/1.1 "Playfair Display",serif;margin:7px 0}
+.promo-copy p{font-size:11px;color:#e2f4e4;margin:0;line-height:1.5}
+.promo-button{display:inline-flex;align-items:center;gap:14px;white-space:nowrap;text-decoration:none;color:#064526;background:#d7ff43;padding:13px 19px;border-radius:30px;font-size:12px;font-weight:800}
+.promo-home{font-size:clamp(35px,5vw,62px)}
+.subscription-showcase{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:25px;margin:0 clamp(16px,3vw,40px) 38px;padding:clamp(23px,4vw,38px);border-radius:22px;background:linear-gradient(110deg,#eff9d4,#e1f5bb 58%,#c9eaa1);min-height:205px}
+.subscription-showcase:after{content:"";position:absolute;width:250px;height:250px;right:10%;top:-180px;border-radius:50%;background:#fff7}
+.subscription-copy{position:relative;z-index:1;max-width:610px}
+.subscription-label{display:inline-block;background:#087b3d;color:white;border-radius:30px;padding:8px 14px;font-size:10px;font-weight:800;letter-spacing:.04em}
+.subscription-copy h2{font:700 clamp(27px,3.5vw,40px)/1.1 "Playfair Display",serif;color:#064526;margin:12px 0 9px}
+.subscription-copy p{max-width:510px;font-size:13px;line-height:1.6;color:#315a3d;margin:0 0 17px}
+.subscription-button{display:inline-flex;gap:15px;align-items:center;text-decoration:none;background:#064526;color:#fff;padding:13px 19px;border-radius:30px;font-size:12px;font-weight:800}
+.subscription-art{position:relative;z-index:1;display:flex;align-items:center;gap:4px;font-size:clamp(54px,8vw,100px);filter:drop-shadow(0 8px 8px #356b2522)}
+.shop-section{padding-top:32px}
+.section-heading{margin-bottom:5px}
+@media(max-width:700px){
+ .category-showcase{padding:28px 14px 27px}
+ .category-title{gap:10px;margin-bottom:19px}
+ .category-title h2{font-size:25px}
+ .category-list{gap:6px}
+ .category-tile{font-size:11px;gap:7px}
+ .category-art{width:clamp(57px,16vw,91px);font-size:clamp(29px,8vw,43px)}
+ .home-delivery-promo{margin:2px 12px 24px;padding:18px 15px;gap:10px;min-height:130px;border-radius:16px}
+ .promo-scooter{font-size:39px}
+ .promo-copy>span{font-size:8px}
+ .promo-copy h2{font-size:20px}
+ .promo-copy p{font-size:9px}
+ .promo-button{padding:10px 12px;font-size:10px;gap:7px}
+ .promo-home{display:none}
+ .subscription-showcase{margin:0 12px 28px;padding:22px 18px;min-height:170px;border-radius:17px;gap:8px}
+ .subscription-copy h2{font-size:26px}
+ .subscription-copy p{font-size:11px;max-width:270px}
+ .subscription-label{font-size:8px;padding:7px 10px}
+ .subscription-button{padding:11px 14px;font-size:10px}
+ .subscription-art{font-size:48px;flex-direction:column}
+ .shop-section{padding-top:27px}
+}
+@media(max-width:390px){
+ .category-art{width:56px}
+ .category-tile{font-size:10px}
+ .home-delivery-promo{gap:8px}
+ .promo-scooter{font-size:33px}
+ .promo-copy h2{font-size:18px}
+ .promo-button{font-size:9px;padding:9px 10px}
+ .subscription-art{font-size:39px}
+}
