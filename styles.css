@@ -452,3 +452,176 @@ body{background:#092d20;color:#f4f1e8}
  .benefits{background:#103a29}
  .home-delivery-promo{background:linear-gradient(110deg,#d7c99a,#a99360)}
 }
+
+
+/* Reference-matched Man Mohan Dairy homepage refresh */
+:root{
+  --green:#087a3d;
+  --deep:#064526;
+  --lime:#dff2c9;
+  --cream:#f7fcf7;
+  --ink:#153526;
+  --muted:#63796c;
+  --line:#e3eee5;
+}
+html,body{background:#f8fcf9;color:var(--ink)}
+.topline{background:#064526;color:#f4fff5;padding:10px 14px;font-size:11px;letter-spacing:.025em}
+.header{height:82px;background:#fff;padding:0 clamp(16px,4vw,60px);box-shadow:0 4px 18px #0b472010;border-bottom:1px solid #e8f0e8}
+.brand-mark{width:48px;height:48px;border-radius:50%;background:#07532e;color:#fff;font-size:20px}
+.brand strong{font-family:"Playfair Display",serif;font-size:19px;letter-spacing:-.025em;color:#064526}
+.brand small{font-size:9px;letter-spacing:.14em;color:#718476}
+.cart-button{background:#fff;border:1px solid #dcebdd;border-radius:30px;padding:9px 15px;color:#064526}
+.cart-count{background:#07532e}
+.mobile-menu-button{width:44px;height:44px;border-radius:11px;background:#f5f9f5;border:1px solid #dcebdd;color:#064526}
+.mobile-menu{background:#fff;box-shadow:0 14px 28px #0b47201c}
+.mobile-menu a{color:#164b32;border-color:#e8eee8}
+.hero{
+  position:relative;isolation:isolate;overflow:hidden;
+  padding:clamp(42px,6vw,76px) clamp(22px,5vw,70px) 62px;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:3%;
+  background:
+    radial-gradient(ellipse at 85% 30%,#7bd44e 0%,#c8efb2 27%,transparent 55%),
+    linear-gradient(112deg,#f7fff8 0%,#e8f8e9 48%,#d7f1d6 100%);
+}
+.hero:before{content:"";position:absolute;z-index:-1;width:50vw;height:50vw;right:-10%;top:-25%;border-radius:50%;background:radial-gradient(circle,#3ebd4d 0%,#168b42 45%,transparent 70%);opacity:.16}
+.hero-copy{position:relative;z-index:2}
+.hero .eyebrow{display:inline-flex;align-items:center;background:#078b43;color:#fff;border-radius:30px;padding:9px 15px;font-size:12px;letter-spacing:.02em}
+.hero .dot{display:none}
+.hero h1{font:700 clamp(48px,6vw,78px)/.98 "Playfair Display",serif;letter-spacing:-.045em;color:#064526;margin:22px 0 15px}
+.hero h1 em{color:#064526;font-style:normal}
+.hero-tagline{font:700 clamp(22px,2.5vw,31px)/1.2 "Playfair Display",serif;color:#07532e;margin:0 0 12px}
+.hero-copy>p{font-size:clamp(14px,1.5vw,17px);line-height:1.55;color:#345c43;max-width:420px;margin:0}
+.hero-actions{margin-top:25px}
+.hero-actions .primary-btn{background:#07833e;color:#fff;border-radius:30px;padding:15px 24px;font-size:14px;box-shadow:0 8px 18px #07833e2b}
+.hero-art{position:relative;max-width:620px;width:100%;justify-self:end;align-self:stretch;min-height:340px;display:flex;align-items:center}
+.hero-art>img{width:100%;height:clamp(320px,38vw,470px);object-fit:cover;object-position:center;border-radius:24px 24px 82px 24px;border:1px solid #ffffff90;box-shadow:0 22px 50px #06452628}
+.floating-card,.hero-stamp{display:none!important}
+.benefits{
+  position:relative;z-index:3;margin:-26px clamp(14px,3vw,40px) 0;
+  background:#fff;border:1px solid #e7f0e7;border-radius:18px;
+  padding:18px clamp(12px,3vw,30px);box-shadow:0 12px 35px #154d2515;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px
+}
+.benefits>div{justify-content:center;border-right:1px solid #e7eee7;padding:4px 12px;gap:11px}
+.benefits>div:last-child{border-right:0}
+.benefit-icon{width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:#eaf6e5;color:#087b3d;font-size:22px}
+.benefits strong{font-size:12px;color:#173d28}
+.benefits small{font-size:10px;color:#657a6b;line-height:1.4}
+.category-showcase{background:#fbfefb;padding:38px clamp(18px,4vw,58px) 35px}
+.category-title{gap:16px;margin-bottom:24px}
+.category-title h2{font-size:clamp(26px,3vw,36px);color:#064526}
+.category-title span{height:2px;background:linear-gradient(90deg,transparent,#07833e)}
+.category-list{max-width:920px;gap:17px}
+.category-tile{color:#123d27;font-size:14px;gap:9px}
+.category-art{width:clamp(88px,11vw,128px);border:2px solid #b8df82;box-shadow:inset 0 0 0 5px #fff,0 5px 16px #245a2512}
+.home-delivery-promo{
+  margin:4px clamp(14px,3vw,40px) 30px;min-height:150px;padding:22px clamp(18px,4vw,42px);
+  border-radius:20px;background:radial-gradient(ellipse at 12% 110%,#58b94a 0%,transparent 38%),linear-gradient(105deg,#064526,#07823c 65%,#0b6b37);
+}
+.promo-scooter{font-size:clamp(45px,6vw,72px)}
+.promo-copy>span{color:#c8f2a4}
+.promo-copy h2{font:700 clamp(23px,3vw,34px)/1.1 "Playfair Display",serif;color:#fff}
+.promo-copy p{color:#e2f4e4}
+.promo-button{background:#d7ff43;color:#064526;border-radius:30px;padding:13px 19px}
+.promo-home{font-size:clamp(40px,5vw,64px)}
+.subscription-showcase{
+  margin:0 clamp(14px,3vw,40px) 34px;min-height:205px;padding:clamp(23px,4vw,38px);
+  border-radius:22px;background:linear-gradient(110deg,#eff9d4,#e1f5bb 58%,#c9eaa1);
+  border:1px solid #d7eabf;box-shadow:0 8px 22px #245d2410
+}
+.subscription-label{background:#087b3d;color:#fff}
+.subscription-copy h2{font:700 clamp(27px,3.5vw,40px)/1.1 "Playfair Display",serif;color:#064526}
+.subscription-copy p{color:#315a3d;font-size:13px;line-height:1.6}
+.subscription-button{background:#064526;color:#fff;border-radius:30px}
+.subscription-art{font-size:clamp(58px,8vw,102px)}
+.shop-section{background:#fbfefb;padding:34px clamp(20px,4vw,58px) 72px}
+.section-heading{justify-content:center;text-align:center;position:relative;margin-bottom:18px}
+.section-heading>div:first-child{width:100%}
+.section-heading .eyebrow{display:none}
+.section-heading h2{font:700 clamp(28px,3.3vw,38px)/1.2 "Playfair Display",serif;color:#064526;margin:0 0 7px}
+.section-heading p{font-size:12px;color:#6b7d70}
+.search-wrap{position:absolute;right:0;bottom:0;background:#fff}
+.filters{justify-content:center}
+.product-grid{gap:17px}
+.product-card{background:#fff;border:1px solid #e4eee3;box-shadow:0 5px 18px #1247250c}
+.product-image{background:#f1f8ef}
+.product-info h3{color:#173d28}
+.price{color:#087b3d}
+.add-btn{background:#e8f5e5;color:#087b3d}
+.footer{background:#f1f8f1;border-color:#e4eee4}
+@media(max-width:850px){
+  .hero{grid-template-columns:1fr;padding:34px 20px 46px;gap:22px}
+  .hero-copy{max-width:680px}
+  .hero h1{font-size:clamp(47px,9vw,62px)}
+  .hero-art{justify-self:center;max-width:680px;min-height:0}
+  .hero-art>img{height:clamp(260px,62vw,390px);width:100%;border-radius:22px 22px 65px 22px}
+  .benefits{margin:-16px 12px 0;padding:14px 7px;gap:2px}
+  .benefits>div{padding:5px 6px;gap:6px}
+  .benefit-icon{width:34px;height:34px;flex-basis:34px;font-size:18px}
+  .benefits strong{font-size:10px}
+  .benefits small{font-size:9px}
+  .category-showcase{padding:30px 14px 28px}
+  .category-list{gap:6px}
+  .category-tile{font-size:11px;gap:7px}
+  .category-art{width:clamp(58px,16vw,94px);font-size:clamp(29px,8vw,43px)}
+  .home-delivery-promo{margin:2px 12px 24px;padding:18px 15px;gap:10px;min-height:130px}
+  .promo-scooter{font-size:39px}
+  .promo-copy>span{font-size:8px}
+  .promo-copy h2{font-size:20px}
+  .promo-copy p{font-size:9px}
+  .promo-button{padding:10px 12px;font-size:10px;gap:7px}
+  .promo-home{display:none}
+  .subscription-showcase{margin:0 12px 28px;padding:22px 18px;min-height:170px;gap:8px}
+  .subscription-copy h2{font-size:26px}
+  .subscription-copy p{font-size:11px;max-width:270px}
+  .subscription-label{font-size:8px;padding:7px 10px}
+  .subscription-button{padding:11px 14px;font-size:10px}
+  .subscription-art{font-size:48px;flex-direction:column}
+  .shop-section{padding:28px 18px 54px}
+  .section-heading{flex-direction:column;align-items:center;gap:14px}
+  .search-wrap{position:static;width:100%;max-width:420px}
+  .filters{justify-content:flex-start}
+}
+@media(max-width:480px){
+  .topline{font-size:9px;padding:9px 10px}
+  .header{height:70px;padding:0 14px}
+  .brand-mark{width:39px;height:39px}
+  .brand strong{font-size:16px}
+  .brand small{font-size:7px}
+  .cart-button{padding:7px 9px;font-size:12px;gap:7px}
+  .mobile-menu-button{width:40px;height:40px}
+  .hero{padding:30px 18px 38px;gap:20px}
+  .hero .eyebrow{font-size:9px;padding:8px 12px}
+  .hero h1{font-size:44px;margin:17px 0 12px}
+  .hero-tagline{font-size:22px}
+  .hero-copy>p{font-size:13px}
+  .hero-actions{margin-top:20px}
+  .hero-actions .primary-btn{width:auto;min-width:150px}
+  .hero-art>img{height:245px;border-radius:20px 20px 54px 20px}
+  .benefits{margin:-13px 9px 0;padding:12px 4px;border-radius:14px}
+  .benefits>div{flex-direction:column;text-align:center;gap:5px;padding:3px}
+  .benefit-icon{width:31px;height:31px;flex-basis:31px}
+  .benefits strong{font-size:9px}
+  .benefits small{font-size:8px}
+  .category-showcase{padding:27px 12px 25px}
+  .category-title{gap:9px;margin-bottom:18px}
+  .category-title h2{font-size:24px}
+  .category-list{gap:5px}
+  .category-art{width:clamp(55px,16vw,78px);font-size:clamp(27px,7vw,36px)}
+  .category-tile{font-size:10px}
+  .home-delivery-promo{margin:2px 10px 22px;padding:17px 12px;gap:8px;min-height:122px}
+  .promo-scooter{font-size:32px}
+  .promo-copy h2{font-size:17px}
+  .promo-copy p{font-size:8px}
+  .promo-button{font-size:9px;padding:9px 10px}
+  .subscription-showcase{margin:0 10px 24px;padding:20px 15px;min-height:160px}
+  .subscription-copy h2{font-size:23px}
+  .subscription-copy p{font-size:10px;max-width:240px}
+  .subscription-art{font-size:39px}
+  .shop-section{padding:25px 15px 48px}
+  .section-heading h2{font-size:27px}
+  .product-grid{gap:10px}
+  .product-image{height:137px}
+  .product-info{padding:10px}
+}
