@@ -137,6 +137,8 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
 
       <div class="notification-filters">
         <button type="button" class="active" data-filter="all">All</button>
+        <button type="button" data-filter="orders">Order Updates</button>
+        <button type="button" data-filter="support">Support</button>
         <button type="button" data-filter="unread">Unread</button>
         <button type="button" data-filter="read">Read</button>
       </div>
@@ -558,6 +560,10 @@ function renderNotifications() {
     visible = allNotifications.filter(item => !item.is_read);
   } else if (notificationFilter === "read") {
     visible = allNotifications.filter(item => item.is_read);
+  } else if (notificationFilter === "orders") {
+    visible = allNotifications.filter(item => item.order_id !== null && item.order_id !== undefined);
+  } else if (notificationFilter === "support") {
+    visible = allNotifications.filter(item => item.order_id === null || item.order_id === undefined);
   }
 
   if (!allNotifications.length) {
@@ -566,8 +572,14 @@ function renderNotifications() {
   }
 
   if (!visible.length) {
+    const emptyLabels = {
+      unread: "unread",
+      read: "read",
+      orders: "order update",
+      support: "support"
+    };
     container.innerHTML =
-      `<p class="empty">No ${notificationFilter} notifications.</p>`;
+      `<p class="empty">No ${emptyLabels[notificationFilter] || ""} notifications found.</p>`;
     return;
   }
 
