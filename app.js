@@ -41,6 +41,11 @@ function isTrue(value) {
   return value === true || value === "true" || value === 1;
 }
 
+function isLakhimpurDeliveryCity(city) {
+  const normalized = String(city || "").toLowerCase().replace(/[^a-z]/g, "");
+  return normalized === "lakhimpur" || normalized === "lakhimpurkheri";
+}
+
 function getCategory(name) {
   const n = String(name || "").toLowerCase();
 
@@ -524,6 +529,13 @@ async function startCheckout() {
     return;
   }
 
+  if (!isLakhimpurDeliveryCity(profile.city)) {
+    alert(
+      "Sorry, delivery is currently available only within Lakhimpur Kheri city. Orders from outside Lakhimpur Kheri cannot be placed."
+    );
+    return;
+  }
+
   const subtotal = getCartTotal(entries);
   const deliveryCharge = 5;
   const total = subtotal + deliveryCharge;
@@ -578,7 +590,7 @@ async function startCheckout() {
 
     <div class="checkout-section">
       <h3>Delivery Address</h3>
-      <p><strong>Delivery available across all areas of Lakhimpur Kheri · ₹5 per order.</strong></p>
+      <p><strong>Delivery is available only within Lakhimpur Kheri city, across its areas · ₹5 per order.</strong></p>
 
       <p>
         <strong>${escapeHTML(profile.full_name)}</strong><br>
