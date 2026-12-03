@@ -239,7 +239,7 @@ async function fetchAll(table,columns,orderColumn){
 async function loadOrders(){
  const loaded=await fetchAll(
   "orders",
-  "id,customer_id,total_amount,delivery_charge,status,created_at,delivery_instructions,payment_method,payment_status",
+  "id,customer_id,total_amount,delivery_charge,status,created_at,delivery_instructions,payment_method,payment_status,customer_latitude,customer_longitude",
   "created_at"
  );
 
@@ -380,6 +380,17 @@ function renderOrders(){
    customer.pincode
   ].filter(Boolean).join(", ");
 
+  const latitude=Number(order.customer_latitude);
+  const longitude=Number(order.customer_longitude);
+  const hasSharedLocation=
+   order.customer_latitude!==null&&order.customer_latitude!==undefined&&
+   order.customer_longitude!==null&&order.customer_longitude!==undefined&&
+   Number.isFinite(latitude)&&Number.isFinite(longitude)&&
+   latitude>=-90&&latitude<=90&&longitude>=-180&&longitude<=180;
+  const locationHTML=hasSharedLocation
+   ?`<div style="margin-top:6px"><a href="https://www.google.com/maps?q=${latitude},${longitude}" target="_blank" rel="noopener noreferrer">Open shared GPS location ↗</a></div>`
+   :'<div class="muted">GPS location not shared</div>';
+
   const itemHTML=items.length
    ?`<ul class="detail-list">${items.map(item=>`
       <li>
@@ -418,6 +429,7 @@ function renderOrders(){
      <div class="customer-name">${escapeHTML(customer.full_name||"Customer details unavailable")}</div>
      <div>${escapeHTML(customer.phone||"Phone unavailable")}</div>
      <div class="muted">${escapeHTML(address||"Address unavailable")}</div>
+     ${locationHTML}
      ${order.delivery_instructions
       ?`<div class="muted">Instructions: ${escapeHTML(order.delivery_instructions)}</div>`
       :""}
