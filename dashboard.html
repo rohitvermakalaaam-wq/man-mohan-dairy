@@ -112,19 +112,19 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
         <input id="fullName" required maxlength="100">
 
         <label for="phone">Phone Number</label>
-        <input id="phone" type="tel" maxlength="20">
+        <input id="phone" type="tel" maxlength="20" required autocomplete="tel">
 
         <label for="addressLine">Address</label>
-        <textarea id="addressLine" maxlength="300"></textarea>
+        <textarea id="addressLine" maxlength="300" required autocomplete="street-address"></textarea>
 
         <label for="area">Area / Locality</label>
-        <input id="area" maxlength="100">
+        <input id="area" maxlength="100" required autocomplete="address-level3">
 
         <label for="city">City</label>
-        <input id="city" maxlength="100">
+        <input id="city" maxlength="100" required autocomplete="address-level2">
 
         <label for="pincode">PIN Code</label>
-        <input id="pincode" maxlength="10">
+        <input id="pincode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="postal-code">
 
         <button type="submit" id="profileSaveButton">Save Profile</button>
         <div id="profileMessage" aria-live="polite"></div>
