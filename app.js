@@ -12,6 +12,7 @@ let activeCategory = "All";
 let cart = {};
 let currentUser = null;
 let placingOrder = false;
+let selectedDeliveryLocation = null;
 
 const grid = document.getElementById("productGrid");
 const empty = document.getElementById("emptyState");
@@ -454,6 +455,8 @@ function closeModal() {
 async function startCheckout() {
   if (placingOrder) return;
 
+  selectedDeliveryLocation = null;
+
   if (!getCartEntries().length) {
     alert("Your cart is empty. Please add products first.");
     return;
@@ -611,6 +614,14 @@ async function startCheckout() {
           <small>${ONLINE_PAYMENT_ENABLED ? "Payment will be verified securely on the server." : "Online payment is not active yet."}</small>
         </span>
       </label>
+    </div>
+
+    <div class="checkout-section">
+      <h3>Share Delivery Location (Optional)</h3>
+      <p>Share your current GPS location once to help the delivery team find your address.</p>
+      <button type="button" class="secondary-btn" data-share-location>Share My Location</button>
+      <p id="locationShareStatus" role="status" aria-live="polite">Location not shared.</p>
+      <small>Your location is shared only with this order. No background tracking.</small>
     </div>
 
     <div class="checkout-section">
@@ -792,7 +803,9 @@ async function placeOrder(button) {
       "create_customer_order",
       {
         p_items: items,
-        p_delivery_instructions: instructions
+        p_delivery_instructions: instructions,
+        p_customer_latitude: selectedDeliveryLocation?.latitude ?? null,
+        p_customer_longitude: selectedDeliveryLocation?.longitude ?? null
       }
     );
 
@@ -822,6 +835,7 @@ async function placeOrder(button) {
     }
 
     cart = {};
+    selectedDeliveryLocation = null;
 
     renderCart();
     closeCart();
@@ -894,6 +908,45 @@ async function placeOrder(button) {
   }
 }
 
+// ---------------- ONE-TIME CUSTOMER GPS SHARING ----------------
+
+function shareDeliveryLocation(button) {
+  const status = document.getElementById("locationShareStatus");
+
+  if (!navigator.geolocation) {
+    if (status) status.textContent = "Location sharing is not supported by this browser.";
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Getting location...";
+
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      selectedDeliveryLocation = {
+        latitude: Number(position.coords.latitude.toFixed(6)),
+        longitude: Number(position.coords.longitude.toFixed(6))
+      };
+
+      if (status) status.textContent = "Location attached to this order.";
+      button.textContent = "Location Shared ✓";
+      button.disabled = false;
+    },
+    error => {
+      selectedDeliveryLocation = null;
+      const messages = {
+        1: "Location permission was not granted. You can still place your order without sharing it.",
+        2: "Current location is unavailable. You can still place your order without sharing it.",
+        3: "Location request timed out. Please try again or continue without sharing."
+      };
+      if (status) status.textContent = messages[error.code] || "Could not get your location. You can continue without sharing.";
+      button.textContent = "Try Sharing Again";
+      button.disabled = false;
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
 // ---------------- CHECKOUT EVENTS ----------------
 
 document.getElementById("checkoutBtn")
@@ -909,6 +962,12 @@ modal.addEventListener("change", e => {
 });
 
 modal.addEventListener("click", e => {
+  const shareLocationButton = e.target.closest("[data-share-location]");
+  if (shareLocationButton) {
+    shareDeliveryLocation(shareLocationButton);
+    return;
+  }
+
   if (e.target.closest("[data-modal-close]")) {
     closeModal();
     return;
