@@ -797,6 +797,10 @@ async function placeOrder(button) {
 
     if (error) throw error;
 
+    const confirmedSubtotal = getCartTotal(entries);
+    const confirmedDeliveryCharge = 5;
+    const confirmedGrandTotal = confirmedSubtotal + confirmedDeliveryCharge;
+
     cart = {};
 
     renderCart();
@@ -813,19 +817,22 @@ async function placeOrder(button) {
       </p>
 
       <div class="checkout-section">
-        <p>
-          <strong>Payment Method:</strong>
-          ${PAYMENT_METHOD}
-        </p>
-
-        <p>
-          <strong>Payment Status:</strong>
-          Pending
-        </p>
-
-        <p>
-          Please pay when your order is delivered.
-        </p>
+        <h3>Order Payment Summary</h3>
+        <div class="checkout-item">
+          <span>Items Subtotal</span>
+          <strong>${money(confirmedSubtotal)}</strong>
+        </div>
+        <div class="checkout-item">
+          <span>Delivery Charge</span>
+          <strong>${money(confirmedDeliveryCharge)}</strong>
+        </div>
+        <div class="checkout-total">
+          <strong>Total to Pay on Delivery</strong>
+          <strong>${money(confirmedGrandTotal)}</strong>
+        </div>
+        <p><strong>Payment Method:</strong> ${PAYMENT_METHOD}</p>
+        <p><strong>Payment Status:</strong> Pending</p>
+        <p>Please pay when your order is delivered.</p>
       </div>
 
       <p>
