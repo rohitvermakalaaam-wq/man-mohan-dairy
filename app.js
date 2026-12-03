@@ -310,8 +310,15 @@ function renderCart() {
       }).join("")
     : '<div class="cart-empty">Your cart is waiting for a few favourites.</div>';
 
+  const cartSubtotal = getCartTotal(entries);
+  const cartDeliveryCharge = entries.length ? 5 : 0;
+
   document.getElementById("subtotal").textContent =
-    money(getCartTotal(entries));
+    money(cartSubtotal);
+  document.getElementById("cartDeliveryCharge").textContent =
+    money(cartDeliveryCharge);
+  document.getElementById("cartGrandTotal").textContent =
+    money(cartSubtotal + cartDeliveryCharge);
 }
 
 // Add product to cart.
