@@ -513,7 +513,9 @@ async function startCheckout() {
     return;
   }
 
-  const total = getCartTotal(entries);
+  const subtotal = getCartTotal(entries);
+  const deliveryCharge = 5;
+  const total = subtotal + deliveryCharge;
 
   const summary = entries.map(([id, quantity]) => {
     const product = products.find(p =>
@@ -554,7 +556,7 @@ async function startCheckout() {
 
       <div class="checkout-item">
         <span>Delivery Charge</span>
-        <strong style="color:#174b35;">FREE</strong>
+        <strong>${money(deliveryCharge)}</strong>
       </div>
 
       <div class="checkout-total">
