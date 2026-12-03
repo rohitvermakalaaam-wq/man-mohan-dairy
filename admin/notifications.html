@@ -137,7 +137,7 @@ const SUPABASE_KEY="sb_publishable_sEY2QAom4NSLIFuZo6Z78g_2WOgNhXP";
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=50;
-let rows=[],profiles={},page=0,channel=null,deliveryLogs=[];
+let rows=[],profiles={},page=0,channel=null,deliveryLogs=[],retryJobs=[];
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));}
 function date(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("en-IN");}
 function say(t,bad=false){$("message").textContent=t;$("message").className="message "+(bad?"error":"success");}
@@ -163,7 +163,7 @@ async function load(){
   }
   page=0;render();say("Notification history updated.");
   await loadPushRegistrations();
-  await loadDeliveryLogs();
+  await loadDeliveryLogs();\n  await loadRetryQueue();
  }catch(e){say("Could not load notifications: "+(e.message||e),true);$("rows").innerHTML='<tr><td colspan="6" class="empty">Unable to load notification history.</td></tr>';}
  finally{$("refresh").disabled=false;}
 }
@@ -195,7 +195,34 @@ async function loadPushRegistrations(){
 }
 
 
-async function loadDeliveryLogs(){
+
+async function loadRetryQueue(){
+ const message=$("retryQueueMessage");
+ try{
+  const {data,error}=await db.from("push_retry_queue")
+   .select("id,notification_id,user_id,attempt_count,max_attempts,next_attempt_at,status,last_error,created_at,updated_at")
+   .order("created_at",{ascending:false}).limit(200);
+  if(error)throw error;
+  retryJobs=data||[];
+  const count=status=>retryJobs.filter(r=>r.status===status).length;
+  $("retryPending").textContent=count("pending").toLocaleString("en-IN");
+  $("retryProcessing").textContent=count("processing").toLocaleString("en-IN");
+  $("retryCompleted").textContent=count("completed").toLocaleString("en-IN");
+  $("retryFailed").textContent=(count("failed")+count("cancelled")).toLocaleString("en-IN");
+  $("retryQueueRows").innerHTML=retryJobs.length?retryJobs.map(r=>{
+   const cls=r.status==="completed"?"read":(r.status==="pending"||r.status==="processing"?"unread":"");
+   return '<tr><td>'+esc(date(r.created_at))+'</td><td>'+esc(r.user_id||"—")+'</td><td>'+esc(r.notification_id||"—")+'</td><td>'+Number(r.attempt_count||0)+' / '+Number(r.max_attempts||3)+'</td><td>'+esc(date(r.next_attempt_at))+'</td><td><span class="pill '+cls+'">'+esc(r.status||"unknown")+'</span></td><td>'+esc(r.last_error||"—")+'</td></tr>';
+  }).join(""):'<tr><td colspan="7" class="empty">No retry jobs recorded yet.</td></tr>';
+  message.textContent="Loaded "+retryJobs.length+" retry jobs (maximum 200).";
+  message.className="message muted";
+ }catch(e){
+  ["retryPending","retryProcessing","retryCompleted","retryFailed"].forEach(id=>$(id).textContent="—");
+  $("retryQueueRows").innerHTML='<tr><td colspan="7" class="empty">Retry queue is unavailable.</td></tr>';
+  message.textContent="Could not load retry queue. ("+(e.message||e)+")";
+  message.className="message error";
+ }
+}
+\nasync function loadDeliveryLogs(){
  const message=$("deliveryLogMessage");
  try{
   const {data,error}=await db.from("push_delivery_logs")
@@ -398,7 +425,7 @@ function render(){
 }
 ["search","status","kind"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",()=>{page=0;render();}));
 ["deliverySearch","deliveryStatus"].forEach(id=>$(id).addEventListener(id==="deliverySearch"?"input":"change",renderDeliveryLogs));
-$("exportDeliveryCsv").addEventListener("click",exportDeliveryLogsCsv);\n$("reportPeriod").addEventListener("change",renderPushPerformanceReport);\n$("exportPushReport").addEventListener("click",exportPushPerformanceReport);
+$("exportDeliveryCsv").addEventListener("click",exportDeliveryLogsCsv);\n
 $("previous").addEventListener("click",()=>{page=Math.max(0,page-1);render();});
 $("next").addEventListener("click",()=>{page++;render();});
 
@@ -425,7 +452,7 @@ function startRealtime(){
  channel=db.channel("admin-customer-notification-history")
   .on("postgres_changes",{event:"*",schema:"public",table:"notifications"},()=>load())
   .on("postgres_changes",{event:"*",schema:"public",table:"push_subscriptions"},()=>loadPushRegistrations())
-  .on("postgres_changes",{event:"INSERT",schema:"public",table:"push_delivery_logs"},()=>loadDeliveryLogs())
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"push_delivery_logs"},()=>loadDeliveryLogs())\n  .on("postgres_changes",{event:"*",schema:"public",table:"push_retry_queue"},()=>loadRetryQueue())
   .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")say("Live updates unavailable. Use Refresh to reload.",true);});
 }
 async function init(){if(!await checkAdmin())return;await load();startRealtime();}
