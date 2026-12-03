@@ -71,6 +71,12 @@ footer{text-align:center;color:#78847c;padding:25px;font-size:13px}
  .progress-step{font-size:10px}
  .order-detail-box{padding:16px}
 }
+.order-feedback-form{margin-top:16px;padding:14px;border:1px solid #dce8df;border-radius:10px;background:#f8fbf8}
+.order-feedback-form h3{margin:0 0 10px;color:#174b35;font-size:16px}
+.order-feedback-form label{display:block;margin:10px 0 5px;font-weight:600;font-size:13px}
+.order-feedback-form select,.order-feedback-form textarea{width:100%;padding:10px;border:1px solid #cbd8ce;border-radius:7px;font:inherit;background:#fff}
+.order-feedback-form button{margin-top:10px;padding:10px 14px}
+.order-feedback-form button:disabled{opacity:.6}
 </style>
 </head>
 
@@ -234,6 +240,7 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let currentUser = null;
 let currentOrders = [];
+let orderFeedbackByOrder = {};
 let orderItemsByOrder = {};
 let customerDeliveries = {};
 let allNotifications = [];
@@ -707,6 +714,7 @@ async function loadOrders() {
   }
 
   currentOrders = data || [];
+  await loadOrderFeedback();
 
   if (!currentOrders.length) {
     el("ordersList").innerHTML =
@@ -728,6 +736,25 @@ async function loadOrders() {
     loadCustomerDeliveries(),
     loadOrderHistory(currentOrders)
   ]);
+}
+
+async function loadOrderFeedback() {
+  orderFeedbackByOrder = {};
+  if (!currentOrders.length) return;
+
+  const { data, error } = await db
+    .from("order_feedback")
+    .select("id,order_id,rating,feedback,created_at")
+    .in("order_id", currentOrders.map(order => order.id));
+
+  if (error) {
+    console.error("Unable to load order feedback:", error.message);
+    return;
+  }
+
+  (data || []).forEach(item => {
+    orderFeedbackByOrder[String(item.order_id)] = item;
+  });
 }
 
 /* CUSTOMER ORDER CANCELLATION */
@@ -877,6 +904,32 @@ function renderOrderTracking() {
     `).join("");
 
     const phone = String(delivery?.delivery_phone || "").replace(/[^\d+]/g, "");
+    const savedFeedback = orderFeedbackByOrder[String(order.id)];
+    const feedbackPanel = orderStatus.toLowerCase() !== "delivered" ? "" : savedFeedback ? `
+      <div class="tracking-update">
+        <b>Your Feedback</b>
+        <p><strong>${"★".repeat(Number(savedFeedback.rating))}${"☆".repeat(5 - Number(savedFeedback.rating))}</strong> · ${Number(savedFeedback.rating)}/5</p>
+        ${savedFeedback.feedback ? `<p>${escapeHTML(savedFeedback.feedback)}</p>` : ""}
+        <p class="muted">Thank you for sharing your feedback.</p>
+      </div>
+    ` : `
+      <form class="order-feedback-form" onsubmit="submitOrderFeedback(event, ${Number(order.id)})">
+        <h3>Rate Your Order</h3>
+        <label>Rating</label>
+        <select name="rating" required>
+          <option value="">Choose rating</option>
+          <option value="5">5 - Excellent</option>
+          <option value="4">4 - Good</option>
+          <option value="3">3 - Average</option>
+          <option value="2">2 - Poor</option>
+          <option value="1">1 - Very poor</option>
+        </select>
+        <label>Comment (optional)</label>
+        <textarea name="feedback" rows="3" maxlength="1000" placeholder="Tell us about your order..."></textarea>
+        <button type="submit">Submit Feedback</button>
+        <p class="muted" data-feedback-message></p>
+      </form>
+    `;
 
     return `
       <div class="order" id="tracking-order-${escapeHTML(order.id)}">
@@ -938,9 +991,55 @@ function renderOrderTracking() {
           <p class="muted">Delivered: ${formatDate(delivery?.delivered_at)}</p>
           <p class="muted">Last Update: ${formatDate(delivery?.updated_at)}</p>
         </div>
+        ${feedbackPanel}
       </div>
     `;
   }).join("");
+}
+
+async function submitOrderFeedback(event, orderId) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const message = form.querySelector("[data-feedback-message]");
+  const rating = Number(form.elements.rating.value);
+  const feedback = form.elements.feedback.value.trim();
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    message.textContent = "Please choose a rating from 1 to 5.";
+    return;
+  }
+
+  const order = currentOrders.find(item => Number(item.id) === Number(orderId));
+  if (!order || String(order.status).toLowerCase() !== "delivered") {
+    message.textContent = "Feedback is available only after delivery.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Submitting feedback…";
+
+  try {
+    const { data, error } = await db
+      .from("order_feedback")
+      .insert({
+        order_id: order.id,
+        customer_id: currentUser.id,
+        rating,
+        feedback: feedback || null
+      })
+      .select("id,order_id,rating,feedback,created_at")
+      .single();
+
+    if (error) throw error;
+    orderFeedbackByOrder[String(order.id)] = data;
+    renderOrderTracking();
+  } catch (error) {
+    message.textContent = error.code === "23505"
+      ? "Feedback has already been submitted for this order."
+      : (error.message || "Could not submit feedback.");
+    button.disabled = false;
+  }
 }
 
 /* ORDER HISTORY AND INVOICES */
