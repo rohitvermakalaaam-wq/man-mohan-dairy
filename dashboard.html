@@ -732,10 +732,8 @@ async function loadOrders() {
     `).join("");
   }
 
-  await Promise.all([
-    loadCustomerDeliveries(),
-    loadOrderHistory(currentOrders)
-  ]);
+  await loadCustomerDeliveries();
+  await loadOrderHistory(currentOrders);
 }
 
 async function loadOrderFeedback() {
@@ -1078,7 +1076,12 @@ async function loadOrderHistory(orders) {
 
   container.innerHTML = orders.map(order => {
     const items = orderItemsByOrder[String(order.id)] || [];
-    const canCancel = String(order.status || "").toLowerCase() === "pending";
+    const deliveryStatus = String(
+      customerDeliveries[String(order.id)]?.delivery_status || "Not Assigned"
+    ).toLowerCase();
+    const canCancel =
+      String(order.status || "").toLowerCase() === "pending" &&
+      deliveryStatus === "not assigned";
 
     return `
       <div class="order">
