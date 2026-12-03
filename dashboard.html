@@ -613,6 +613,10 @@ let currentProfile = {};
 let ordersChannel = null;
 let notificationsChannel = null;
 let deliveriesChannel = null;
+let customerLiveLocations = {};
+let customerLocationWatchId = null;
+let customerLocationWatchOrderId = null;
+let lastLocationWriteAt = 0;
 
 function el(id) {
   return document.getElementById(id);
@@ -1221,6 +1225,7 @@ function getDeliveryStage(deliveryStatus) {
 async function loadCustomerDeliveries() {
   if (!currentOrders.length) {
     customerDeliveries = {};
+    customerLiveLocations = {};
     renderOrderTracking();
     return;
   }
@@ -1248,6 +1253,20 @@ async function loadCustomerDeliveries() {
     el("orderTracking").innerHTML =
       `<p class="error">Delivery tracking unavailable: ${escapeHTML(error.message)}</p>`;
     return;
+  }
+
+  const { data: locationRows, error: locationError } = await db
+    .from("customer_live_locations")
+    .select("order_id,is_sharing,updated_at")
+    .in("order_id", orderIds);
+
+  customerLiveLocations = {};
+  if (!locationError) {
+    (locationRows || []).forEach(row => {
+      customerLiveLocations[String(row.order_id)] = row;
+    });
+  } else {
+    console.warn("Live location status unavailable:", locationError.message);
   }
 
   customerDeliveries = {};
@@ -1283,6 +1302,10 @@ function renderOrderTracking() {
 
     const isCancelled = orderStatus.toLowerCase() === "cancelled";
     const isFailed = deliveryStatus.toLowerCase() === "delivery failed";
+    const isOrderClosed = ["delivered", "cancelled"].includes(orderStatus.toLowerCase()) || deliveryStatus.toLowerCase() === "delivered";
+    const liveLocation = customerLiveLocations[String(order.id)];
+    const isLocationSharing = Boolean(liveLocation?.is_sharing);
+    const canShareLocation = !isOrderClosed;
     const stage = getDeliveryStage(deliveryStatus);
 
     const progress = steps.map((step, index) => `
@@ -1377,6 +1400,23 @@ function renderOrderTracking() {
           </div>
         ` : ""}
 
+        ${canShareLocation ? `
+          <div class="tracking-update">
+            <b>Share Live Location (Optional)</b>
+            <p class="muted">Share your GPS location with the delivery team for this order. Sharing works only while this dashboard remains open, and you can stop it anytime.</p>
+            <div class="order-actions">
+              <button type="button" data-live-location-start="${Number(order.id)}">${isLocationSharing && customerLocationWatchOrderId !== Number(order.id) ? "Resume Live Sharing" : "Start Live Sharing"}</button>
+              <button type="button" class="secondary" data-live-location-stop="${Number(order.id)}" ${!isLocationSharing && customerLocationWatchOrderId !== Number(order.id) ? "disabled" : ""}>Stop Sharing</button>
+            </div>
+            <p class="muted" id="liveLocationStatus-${Number(order.id)}">${isLocationSharing ? "Sharing was previously enabled. Resume it on this device to send fresh updates." : "Location is not being shared."}</p>
+          </div>
+        ` : `
+          <div class="tracking-update">
+            <b>Live Location Sharing</b>
+            <p class="muted">Sharing is unavailable for completed or cancelled orders.</p>
+          </div>
+        `}
+
         <div class="tracking-update">
           <p class="muted">Order Placed: ${formatDate(order.created_at)}</p>
           <p class="muted">Assigned: ${formatDate(delivery?.assigned_at)}</p>
@@ -1389,6 +1429,92 @@ function renderOrderTracking() {
     `;
   }).join("");
 }
+
+function setLiveLocationStatus(orderId, message) {
+  const node = el("liveLocationStatus-" + Number(orderId));
+  if (node) node.textContent = message;
+}
+
+async function startCustomerLiveLocation(orderId) {
+  const order = currentOrders.find(item => Number(item.id) === Number(orderId));
+  if (!order || ["delivered", "cancelled"].includes(String(order.status || "").toLowerCase()) ||
+      String(customerDeliveries[String(orderId)]?.delivery_status || "").toLowerCase() === "delivered") {
+    setLiveLocationStatus(orderId, "Live sharing is unavailable for this completed order.");
+    return;
+  }
+  if (!navigator.geolocation) {
+    setLiveLocationStatus(orderId, "This browser does not support location sharing.");
+    return;
+  }
+  if (customerLocationWatchId !== null && customerLocationWatchOrderId !== Number(orderId)) {
+    await stopCustomerLiveLocation(customerLocationWatchOrderId);
+  }
+  if (customerLocationWatchId !== null) navigator.geolocation.clearWatch(customerLocationWatchId);
+  customerLocationWatchOrderId = Number(orderId);
+  lastLocationWriteAt = 0;
+  setLiveLocationStatus(orderId, "Waiting for location permission…");
+
+  customerLocationWatchId = navigator.geolocation.watchPosition(async position => {
+    if (Date.now() - lastLocationWriteAt < 8000) return;
+    lastLocationWriteAt = Date.now();
+    const payload = {
+      order_id: Number(orderId),
+      customer_id: currentUser.id,
+      latitude: Number(position.coords.latitude.toFixed(6)),
+      longitude: Number(position.coords.longitude.toFixed(6)),
+      is_sharing: true,
+      updated_at: new Date().toISOString()
+    };
+    const { error } = await db.from("customer_live_locations").upsert(payload, { onConflict: "order_id" });
+    if (error) {
+      setLiveLocationStatus(orderId, "Could not update location: " + error.message);
+      return;
+    }
+    customerLiveLocations[String(orderId)] = { order_id: Number(orderId), is_sharing: true, updated_at: payload.updated_at };
+    setLiveLocationStatus(orderId, "Live location is being shared. Last update: " + new Date(payload.updated_at).toLocaleTimeString("en-IN"));
+  }, error => {
+    const messages = {
+      1: "Location permission was denied. Sharing has stopped.",
+      2: "Your current location is unavailable.",
+      3: "Location request timed out. Please try again."
+    };
+    if (customerLocationWatchId !== null) navigator.geolocation.clearWatch(customerLocationWatchId);
+    customerLocationWatchId = null;
+    customerLocationWatchOrderId = null;
+    setLiveLocationStatus(orderId, messages[error.code] || "Location sharing stopped.");
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+
+async function stopCustomerLiveLocation(orderId) {
+  const id = Number(orderId);
+  if (customerLocationWatchId !== null && customerLocationWatchOrderId === id) {
+    navigator.geolocation.clearWatch(customerLocationWatchId);
+    customerLocationWatchId = null;
+    customerLocationWatchOrderId = null;
+  }
+  const { error } = await db.from("customer_live_locations").upsert({
+    order_id: id,
+    customer_id: currentUser.id,
+    latitude: null,
+    longitude: null,
+    is_sharing: false,
+    updated_at: new Date().toISOString()
+  }, { onConflict: "order_id" });
+  if (error) {
+    setLiveLocationStatus(id, "Could not stop sharing: " + error.message);
+    return;
+  }
+  customerLiveLocations[String(id)] = { order_id: id, is_sharing: false, updated_at: new Date().toISOString() };
+  setLiveLocationStatus(id, "Live location sharing stopped.");
+  renderOrderTracking();
+}
+
+el("orderTracking").addEventListener("click", event => {
+  const startButton = event.target.closest("[data-live-location-start]");
+  const stopButton = event.target.closest("[data-live-location-stop]");
+  if (startButton) startCustomerLiveLocation(startButton.dataset.liveLocationStart);
+  else if (stopButton && !stopButton.disabled) stopCustomerLiveLocation(stopButton.dataset.liveLocationStop);
+});
 
 async function submitOrderFeedback(event, orderId) {
   event.preventDefault();
