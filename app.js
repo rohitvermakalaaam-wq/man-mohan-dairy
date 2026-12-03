@@ -623,8 +623,7 @@ async function startCheckout() {
         <input type="radio" name="checkoutPaymentMethod" value="online" ${ONLINE_PAYMENT_ENABLED ? "" : "disabled"} style="margin-top:4px;">
         <span>
           <strong>📱 Online Payment</strong>
-          <span style="display:block;margin-top:5px;">${ONLINE_PAYMENT_ENABLED ? "Pay securely using the payment gateway." : "Coming soon — secure gateway deployment is pending."}</span>
-          <small>${ONLINE_PAYMENT_ENABLED ? "Payment will be verified securely on the server." : "Online payment is not active yet."}</small>
+          <span style="display:block;margin-top:5px;">${ONLINE_PAYMENT_ENABLED ? "Pay securely using the payment gateway." : "Coming soon"}</span>
         </span>
       </label>
     </div>
