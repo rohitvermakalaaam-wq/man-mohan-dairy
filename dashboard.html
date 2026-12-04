@@ -2018,13 +2018,17 @@ dashboardPanelIds.forEach(id => {
   if (panel) panel.hidden = !isDetailView || id !== requestedPanel;
 });
 const shortcutMenu = document.querySelector(".dashboard-shortcuts");
-if (shortcutMenu) shortcutMenu.hidden = isDetailView;
+// Keep every account option visible, even while one section is open.
+if (shortcutMenu) shortcutMenu.hidden = false;
 const welcomeHeading = document.querySelector(".welcome h2");
-if (welcomeHeading && isDetailView) {
-  const selectedButton = document.querySelector('[data-dashboard-panel="' + requestedPanel + '"]');
+const selectedButton = isDetailView
+  ? document.querySelector('[data-dashboard-panel="' + requestedPanel + '"]')
+  : null;
+if (welcomeHeading) {
   const selectedTitle = selectedButton?.querySelector("strong")?.textContent?.trim();
   welcomeHeading.textContent = selectedTitle || "My Dashboard";
 }
+if (selectedButton) selectedButton.classList.add("selected");
 const backMenuLink = el("backDashboardMenu");
 if (backMenuLink && isDetailView) backMenuLink.style.display = "inline-flex";
 document.querySelectorAll("[data-dashboard-panel]").forEach(button => {
